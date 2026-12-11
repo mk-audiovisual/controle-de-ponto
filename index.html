@@ -3,6 +3,93 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<script>
+/* Repórter de erros — Central MK (tabela erros_mk no Supabase).
+   Desenvolvido por Claudinho Maceió.
+   Escuta erros da página e promessas rejeitadas e manda para a Central.
+   Limites: mesma mensagem no máximo 1x por minuto; teto de 20 envios
+   por sessão; nunca lança exceção; ignora erros do próprio repórter. */
+(function(){
+  "use strict";
+  try {
+    if (window.__mkReporterErros) return;
+    window.__mkReporterErros = true;
+    var SISTEMA = "controle-de-ponto";
+    var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+    var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+    var CHAVES_SESSAO = ["mk-sessao-controle-de-ponto"];
+    var enviados = 0;
+    var ultimos = Object.create(null);
+    function loginSessao(){
+      try {
+        for (var i = 0; i < CHAVES_SESSAO.length; i++) {
+          var bruto = null;
+          try { bruto = localStorage.getItem(CHAVES_SESSAO[i]); } catch (e) {}
+          if (!bruto) continue;
+          try {
+            var s = JSON.parse(bruto);
+            if (s) {
+              var lg = s.login || s.usuarioLogin || s.usuario || s.nome || null;
+              if (lg) return String(lg).slice(0, 120);
+            }
+          } catch (e) { /* sessão que não é JSON: ignora */ }
+        }
+      } catch (e) {}
+      return null;
+    }
+    function reportar(mensagem, detalhe){
+      try {
+        mensagem = String(mensagem || "Erro sem mensagem").slice(0, 500);
+        detalhe = detalhe ? String(detalhe).slice(0, 2000) : null;
+        if (mensagem.indexOf("erros_mk") !== -1) return;
+        if (detalhe && detalhe.indexOf("__mkReporterErros") !== -1) return;
+        var agora = Date.now();
+        if (ultimos[mensagem] && (agora - ultimos[mensagem]) < 60000) return;
+        if (enviados >= 20) return;
+        ultimos[mensagem] = agora;
+        enviados++;
+        var corpo = {
+          sistema: SISTEMA,
+          login: loginSessao(),
+          mensagem: mensagem,
+          detalhe: detalhe,
+          pagina: String(location.href || "").slice(0, 500)
+        };
+        var p = fetch(SB_URL + "/rest/v1/erros_mk", {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            "apikey": SB_KEY,
+            "Authorization": "Bearer " + SB_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify(corpo)
+        });
+        if (p && p.catch) p.catch(function(){});
+      } catch (e) { /* o repórter nunca lança exceção */ }
+    }
+    window.addEventListener("error", function(ev){
+      try {
+        if (!ev) return;
+        var msg = ev.message || (ev.error && ev.error.message) || "Erro";
+        var det = (ev.error && ev.error.stack) ||
+          ((ev.filename || "") + ":" + (ev.lineno || "") + ":" + (ev.colno || ""));
+        reportar(msg, det);
+      } catch (e) {}
+    });
+    window.addEventListener("unhandledrejection", function(ev){
+      try {
+        var r = ev ? ev.reason : null;
+        var msg = (r && r.message) || String(r || "Promessa rejeitada sem tratamento");
+        var det = (r && r.stack) || null;
+        reportar(msg, det);
+      } catch (e) {}
+    });
+  } catch (e) { /* o repórter nunca lança exceção */ }
+})();
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
 <title>Controle de Ponto — MK</title>
