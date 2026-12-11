@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<!-- Controle de Ponto — MK Audiovisual | Desenvolvido por Claudinho Maceió -->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>Controle de Ponto — MK</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<style>
+:root{--dourado:#d4af37;--dourado-claro:#f5d76e;--fundo:#0b1220;--fundo2:#111a2e;--texto:#e8ecf4;--texto-dim:#aab4c8;--cartao:#ffffff;--cartao-texto:#1e293b;--linha:#e2e8f0;--verde:#16a34a;--vermelho:#dc2626;--azul:#2563eb;--laranja:#d97706}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:var(--cartao-texto)}
+header{background:linear-gradient(135deg,#0b1220,#1a2440);color:var(--texto);padding:14px 16px 10px;border-bottom:3px solid var(--dourado)}
+header .linha1{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header h1{font-size:20px;margin:0;color:var(--dourado-claro)}
+header h1 small{display:block;font-size:11px;color:var(--texto-dim);font-weight:400;letter-spacing:1px}
+#pt-usuario{font-size:12px;color:var(--texto-dim);text-align:right}
+#pt-usuario b{color:var(--texto)}
+#pt-sync-status{display:inline-block;margin-top:6px;font-size:12px;background:#0a0f1e;border:1px solid #33415e;border-radius:20px;padding:4px 10px;color:var(--texto-dim)}
+#pt-sync-status.ok{color:#7be495;border-color:#16a34a}
+#pt-sync-status.erro{color:#ff8a8a;border-color:#dc2626}
+nav{display:flex;gap:6px;padding:10px 12px;background:#fff;border-bottom:1px solid var(--linha);overflow-x:auto;position:sticky;top:0;z-index:50}
+nav button{flex:1;min-width:86px;padding:10px 6px;border:1px solid var(--linha);background:#f8fafc;border-radius:10px;font-size:13px;font-weight:600;color:#334155;cursor:pointer;white-space:nowrap}
+nav button.ativo{background:var(--dourado);border-color:var(--dourado);color:#111}
+main{max-width:900px;margin:0 auto;padding:14px 12px 40px}
+section.aba{display:none}
+section.aba.ativa{display:block;animation:aparecer .3s ease}
+@keyframes aparecer{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.cartao{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.cartao h2{margin:0 0 4px;font-size:17px}
+.cartao h3{margin:14px 0 8px;font-size:15px}
+.cartao p{margin:6px 0;color:#475569;font-size:14px;line-height:1.5}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#334155}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;background:#fff;color:#1e293b}
+input[type="time"]{font-size:16px}
+input[type="checkbox"]{width:auto}
+.btn{display:inline-block;padding:12px 18px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;text-align:center}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-dourado{background:var(--dourado);color:#111}
+.btn-verde{background:var(--verde);color:#fff}
+.btn-vermelho{background:var(--vermelho);color:#fff}
+.btn-azul{background:var(--azul);color:#fff}
+.btn-cinza{background:#e2e8f0;color:#334155}
+.btn-grande{width:100%;padding:18px;font-size:19px;margin-top:10px}
+.btn-linha{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn-linha .btn{flex:1;min-width:130px}
+.aviso{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
+.erro{background:#fee2e2;border:1px solid #dc2626;color:#7f1d1d;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
+.sucesso{background:#dcfce7;border:1px solid #16a34a;color:#14532d;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
+#pt-video-wrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:62vh;margin:0 auto}
+#pt-video{width:100%;height:100%;object-fit:cover;display:block}
+#pt-overlay{position:absolute;inset:0;width:100%;height:100%}
+#pt-reconhecido{text-align:center;margin-top:12px}
+#pt-reconhecido .nome{font-size:24px;font-weight:800;color:#111}
+#pt-reconhecido .conf{font-size:13px;color:#64748b}
+#pt-proximo{font-size:14px;color:#475569;text-align:center;margin-top:4px}
+#pt-proximo b{color:#111}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{border:1px solid var(--linha);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.lista .topo{display:flex;gap:10px;align-items:center}
+.lista img.foto{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--dourado);background:#0b1220}
+.lista .quem{flex:1;min-width:0}
+.lista .quem b{font-size:15px;display:block}
+.lista .quem span{font-size:12px;color:#64748b}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acoes button{padding:8px 12px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;font-size:13px;font-weight:600;cursor:pointer}
+.acoes button.perigo{border-color:#fecaca;color:#b91c1c;background:#fef2f2}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;background:#e2e8f0;color:#334155}
+.tag.ativo{background:#dcfce7;color:#14532d}
+.tag.inativo{background:#fee2e2;color:#7f1d1d}
+.tag.tipo-entrada{background:#dcfce7;color:#14532d}
+.tag.tipo-saida_almoco,.tag.tipo-retorno_almoco{background:#fef3c7;color:#78350f}
+.tag.tipo-saida{background:#dbeafe;color:#1e3a8a}
+.tag.tipo-saida_hora_extra{background:#ede9fe;color:#4c1d95}
+table{width:100%;border-collapse:collapse;font-size:13px}
+table th,table td{border:1px solid var(--linha);padding:7px 6px;text-align:center}
+table th{background:#f1f5f9;font-size:12px}
+table td.esq,table th.esq{text-align:left}
+.totais{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.totais .caixa{flex:1;min-width:110px;background:#f8fafc;border:1px solid var(--linha);border-radius:10px;padding:10px;text-align:center}
+.totais .caixa b{display:block;font-size:19px}
+.totais .caixa span{font-size:11px;color:#64748b}
+#pt-assinatura{width:100%;height:150px;border:2px dashed #94a3b8;border-radius:12px;background:#fff;touch-action:none}
+.foto-verif{width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--linha)}
+.foto-cadastro{width:100%;max-width:280px;border-radius:12px;border:2px solid var(--dourado);display:block;margin:8px auto}
+#pt-foto-video{width:100%;max-width:280px;border-radius:12px;background:#000;display:block;margin:8px auto}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:#0a0f1e;color:var(--dourado-claro)}
+.discreto{font-size:12px;color:#94a3b8;background:none;border:none;text-decoration:underline;cursor:pointer;padding:6px}
+footer{color:#64748b}
+/* Trava de login da Central (mesmo padrão do Almoxarifado) */
+#mk-gate{position:fixed;inset:0;z-index:2147483647;background:#0b1220;color:#e8ecf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+#mk-gate *{box-sizing:border-box}
+#mk-gate .mk-box{width:100%;max-width:360px;background:#111a2e;border:1px solid #d4af37;border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#mk-gate h1{font-size:20px;margin:0 0 6px;color:#f5d76e}
+#mk-gate p{font-size:14px;color:#aab4c8;margin:0 0 14px;line-height:1.5}
+#mk-gate input{width:100%;padding:12px;border-radius:10px;border:1px solid #33415e;background:#0a0f1e;color:#fff;font-size:16px;margin-bottom:10px}
+#mk-gate button{width:100%;padding:12px;border-radius:10px;border:none;background:#d4af37;color:#111;font-weight:bold;font-size:16px;cursor:pointer}
+#mk-gate button:disabled{opacity:.5;cursor:not-allowed}
+#mk-gate .mk-link{background:none;border:none;color:#7fb3ff;font-size:13px;cursor:pointer;margin-top:12px;padding:6px;width:auto}
+#mk-gate .mk-err{color:#ff8a8a;font-size:13px;min-height:18px;margin:4px 0 8px}
+#mk-gate .mk-ok{color:#7be495;font-size:13px;min-height:18px;margin:4px 0 8px}
+#mk-gate .mk-logo{font-size:40px;margin-bottom:8px}
+#mk-gate .mk-spin{width:34px;height:34px;border:3px solid #33415e;border-top-color:#d4af37;border-radius:50%;margin:14px auto;animation:mkspin 1s linear infinite}
+@keyframes mkspin{to{transform:rotate(360deg)}}
+#pt-modal-sair{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px}
+#pt-modal-sair .caixa{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%}
+#pt-modal-sair h3{margin:0 0 8px}
+</style>
+</head>
+<body>
+
+<div id="mk-gate" role="dialog" aria-label="Acesso restrito">
+  <div class="mk-box" id="mk-gate-check">
+    <div class="mk-logo">🔒</div>
+    <h1>Verificando acesso...</h1>
+    <div class="mk-spin"></div>
+    <p>Um momento, conferindo com a Central.</p>
+  </div>
+  <div class="mk-box" id="mk-gate-locked" style="display:none">
+    <div class="mk-logo">⛔</div>
+    <h1>Sistema travado</h1>
+    <p>Este sistema foi travado pelo administrador. Fale com o Claudinho para liberar o acesso.</p>
+  </div>
+  <div class="mk-box" id="mk-gate-login" style="display:none">
+    <div class="mk-logo">🔐</div>
+    <h1>Entrar no sistema</h1>
+    <p>Digite seu login e sua senha para continuar.</p>
+    <input id="mk-gate-user" type="text" placeholder="Usuário" autocomplete="username" autocapitalize="off">
+    <input id="mk-gate-pass" type="password" placeholder="Senha" autocomplete="current-password">
+    <div class="mk-err" id="mk-gate-err"></div>
+    <button id="mk-gate-btn" type="button">Entrar</button>
+    <button class="mk-link" id="mk-gate-forgot-link" type="button">Esqueci a senha</button>
+  </div>
+  <div class="mk-box" id="mk-gate-forgot" style="display:none">
+    <div class="mk-logo">🔑</div>
+    <h1>Esqueci a senha</h1>
+    <p>Digite seu login e uma nova senha. O administrador precisa aprovar na Central.</p>
+    <input id="mk-gate-fuser" type="text" placeholder="Usuário" autocomplete="username" autocapitalize="off">
+    <input id="mk-gate-fpass" type="password" placeholder="Nova senha" autocomplete="new-password">
+    <div class="mk-err" id="mk-gate-ferr"></div>
+    <div class="mk-ok" id="mk-gate-fok"></div>
+    <button id="mk-gate-fbtn" type="button">Pedir nova senha</button>
+    <button class="mk-link" id="mk-gate-back-link" type="button">Voltar para o login</button>
+  </div>
+</div>
+
+<header>
+  <div class="linha1">
+    <h1>Controle de Ponto — MK<small>MK AUDIOVISUAL • RECONHECIMENTO FACIAL</small></h1>
+    <div id="pt-usuario"></div>
+  </div>
+  <span id="pt-sync-status">Ainda não sincronizado.</span>
+  <span class="pill" id="pt-hoje"></span>
+</header>
+
+<nav id="pt-nav">
+  <button type="button" class="nav-btn ativo" data-tab="ponto">📷 Ponto</button>
+  <button type="button" class="nav-btn" data-tab="funcionarios">👥 Funcionários</button>
+  <button type="button" class="nav-btn" data-tab="registros">🗂️ Registros</button>
+  <button type="button" class="nav-btn" data-tab="relatorios">📊 Relatórios</button>
+  <button type="button" class="nav-btn" data-tab="configuracoes">⚙️ Configurações</button>
+</nav>
+
+<main>
+<!-- ==================== ABA PONTO ==================== -->
+<section class="aba ativa" id="aba-ponto">
+  <div class="cartao">
+    <h2>Bater o ponto</h2>
+    <p>Olhe para a câmera. O sistema reconhece seu rosto e libera os botões de entrada e saída.</p>
+    <div id="pt-video-wrap">
+      <video id="pt-video" autoplay muted playsinline></video>
+      <canvas id="pt-overlay"></canvas>
+    </div>
+    <div id="pt-aviso-camera"></div>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-azul" id="pt-btn-camera">Ligar câmera</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-camera-off" disabled>Desligar câmera</button>
+    </div>
+    <div id="pt-reconhecido"></div>
+    <div id="pt-proximo"></div>
+    <label for="pt-tipo-manual">Tipo da batida (o sistema sugere o próximo da sequência)</label>
+    <select id="pt-tipo-manual">
+      <option value="entrada">Entrada</option>
+      <option value="saida_almoco">Saída almoço</option>
+      <option value="retorno_almoco">Retorno almoço</option>
+      <option value="saida">Saída</option>
+      <option value="saida_hora_extra">Saída hora extra</option>
+    </select>
+    <button type="button" class="btn btn-verde btn-grande" id="pt-btn-bater" disabled>✓ Registrar batida</button>
+    <button type="button" class="btn btn-dourado btn-grande" id="pt-btn-extra" style="display:none">🌙 Registrar saída hora extra</button>
+    <div id="pt-msg-ponto"></div>
+  </div>
+  <div class="cartao">
+    <h2>Batidas de hoje</h2>
+    <div id="pt-hoje-lista"><p>Nenhuma batida registrada hoje.</p></div>
+  </div>
+  <div style="text-align:center">
+    <button type="button" class="discreto" id="pt-btn-sair-modo" style="display:none">Sair do modo ponto</button>
+  </div>
+</section>
+
+<!-- ==================== ABA FUNCIONÁRIOS ==================== -->
+<section class="aba" id="aba-funcionarios">
+  <div class="cartao">
+    <h2 id="pt-form-titulo">Cadastrar funcionário</h2>
+    <p>Área do RH. A foto é tirada pela câmera do celular dentro do sistema e o rosto é cadastrado para o reconhecimento. Sem rosto detectado na foto, o cadastro não é salvo.</p>
+    <div id="pt-msg-func"></div>
+    <input type="hidden" id="pt-func-id">
+    <label for="pt-func-nome">Nome completo *</label>
+    <input id="pt-func-nome" type="text" placeholder="Ex.: Maria Silva" autocomplete="off">
+    <label for="pt-func-cargo">Cargo *</label>
+    <input id="pt-func-cargo" type="text" placeholder="Ex.: Auxiliar de eventos" autocomplete="off">
+    <label>Foto do rosto *</label>
+    <video id="pt-foto-video" autoplay muted playsinline style="display:none"></video>
+    <img id="pt-foto-previa" class="foto-cadastro" style="display:none" alt="Foto do funcionário">
+    <canvas id="pt-foto-canvas" style="display:none"></canvas>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-azul" id="pt-btn-foto-camera">📷 Tirar foto pela câmera</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-foto-tirar" style="display:none">📸 Capturar foto</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-foto-galeria">🖼️ Enviar foto da galeria</button>
+    </div>
+    <input type="file" id="pt-foto-arquivo" accept="image/*" style="display:none">
+    <div id="pt-foto-status"></div>
+    <label for="pt-func-almoco-saida">Saída do almoço</label>
+    <input id="pt-func-almoco-saida" type="time" value="12:00">
+    <label for="pt-func-almoco-retorno">Retorno do almoço</label>
+    <input id="pt-func-almoco-retorno" type="time" value="13:00">
+    <label><input id="pt-func-ativo" type="checkbox" checked> Funcionário ativo</label>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-dourado" id="pt-btn-salvar-func">💾 Salvar funcionário</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-cancelar-func">Cancelar</button>
+    </div>
+  </div>
+  <div class="cartao">
+    <h2>Funcionários cadastrados</h2>
+    <input id="pt-busca-func" type="text" placeholder="Buscar por nome ou cargo..." autocomplete="off">
+    <div id="pt-lista-func" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ==================== ABA REGISTROS ==================== -->
+<section class="aba" id="aba-registros">
+  <div class="cartao">
+    <h2>Registros de ponto</h2>
+    <p>O RH pode corrigir a hora e o tipo da batida ou excluir um registro. A exclusão fica registrada com quem excluiu.</p>
+    <label for="pt-reg-data">Data</label>
+    <input id="pt-reg-data" type="date">
+    <label for="pt-reg-func">Funcionário</label>
+    <select id="pt-reg-func"><option value="">Todos</option></select>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-azul" id="pt-btn-filtrar-reg">Filtrar</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-hoje-reg">Hoje</button>
+    </div>
+  </div>
+  <div class="cartao">
+    <div id="pt-lista-reg"></div>
+  </div>
+</section>
+
+<!-- ==================== ABA RELATÓRIOS ==================== -->
+<section class="aba" id="aba-relatorios">
+  <div class="cartao">
+    <h2>Fechamento quinzenal</h2>
+    <p>Escolha o funcionário e a quinzena (1 a 15 ou 16 até o fim do mês). O fechamento gera a grade dia a dia, os totais e as horas extras.</p>
+    <label for="pt-rel-func">Funcionário</label>
+    <select id="pt-rel-func"></select>
+    <label for="pt-rel-mes">Mês</label>
+    <input id="pt-rel-mes" type="month">
+    <label for="pt-rel-quinzena">Quinzena</label>
+    <select id="pt-rel-quinzena">
+      <option value="1">1ª quinzena — dias 1 a 15</option>
+      <option value="2">2ª quinzena — dias 16 ao fim do mês</option>
+    </select>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-azul" id="pt-btn-montar-rel">Ver fechamento</button>
+    </div>
+  </div>
+  <div class="cartao" id="pt-rel-resultado" style="display:none">
+    <h2 id="pt-rel-titulo">Fechamento</h2>
+    <div style="overflow-x:auto"><table id="pt-rel-tabela">
+      <thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Retorno</th><th>Saída</th><th>Horas</th><th>Extras</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="totais">
+      <div class="caixa"><b id="pt-rel-total-dias">0</b><span>dias trabalhados</span></div>
+      <div class="caixa"><b id="pt-rel-total-horas">0h00</b><span>horas na quinzena</span></div>
+      <div class="caixa"><b id="pt-rel-total-extras">0h00</b><span>horas extras</span></div>
+    </div>
+    <h3>Assinatura do funcionário</h3>
+    <p>Assine com o dedo na tela. A assinatura fica guardada no fechamento e sai impressa nos PDFs.</p>
+    <canvas id="pt-assinatura"></canvas>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-cinza" id="pt-btn-limpar-ass">Limpar assinatura</button>
+    </div>
+    <div id="pt-msg-fechamento"></div>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-dourado" id="pt-btn-salvar-fechamento">💾 Salvar fechamento assinado</button>
+    </div>
+    <h3>Baixar em PDF</h3>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-vermelho" id="pt-btn-pdf-cartao">📄 Cartão de ponto (clássico)</button>
+      <button type="button" class="btn btn-vermelho" id="pt-btn-pdf-relatorio">📄 Relatório completo</button>
+    </div>
+    <div id="pt-msg-pdf"></div>
+  </div>
+  <div class="cartao">
+    <h2>Fechamentos salvos</h2>
+    <div id="pt-lista-fechamentos"></div>
+  </div>
+</section>
+
+<!-- ==================== ABA CONFIGURAÇÕES ==================== -->
+<section class="aba" id="aba-configuracoes">
+  <div class="cartao">
+    <h2>Sincronização</h2>
+    <p>Os dados sincronizam com o banco da MK (Supabase) a cada 1 minuto e sempre que o aplicativo volta para a tela. Funciona offline: as batidas ficam guardadas no aparelho e sobem quando a internet voltar.</p>
+    <p id="pt-conf-status">Ainda não sincronizado.</p>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-azul" id="pt-btn-sync">🔄 Sincronizar agora</button>
+    </div>
+    <p id="pt-conf-pendentes" style="font-size:13px;color:#64748b"></p>
+  </div>
+  <div class="cartao">
+    <h2>Modo ponto (quiosque)</h2>
+    <p>Quando ligado, o aplicativo abre direto na câmera e esconde as outras abas neste aparelho. Para sair, é preciso a senha do login atual.</p>
+    <label><input id="pt-conf-quiosque" type="checkbox"> Modo ponto (só câmera neste aparelho)</label>
+  </div>
+  <div class="cartao">
+    <h2>Backup dos dados</h2>
+    <p>Exporte uma cópia de segurança (funcionários, registros e fechamentos) num arquivo JSON. O arquivo contém as fotos em base64 — guarde num lugar seguro.</p>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-dourado" id="pt-btn-exportar">⬇️ Exportar backup (JSON)</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-importar">⬆️ Importar backup (JSON)</button>
+    </div>
+    <input type="file" id="pt-arquivo-backup" accept="application/json,.json" style="display:none">
+    <div id="pt-msg-backup"></div>
+  </div>
+  <div class="cartao">
+    <h2>Sobre este sistema</h2>
+    <p><b>Controle de Ponto — MK</b> • Código na Central: <b>controle-de-ponto</b></p>
+    <p>Jornada padrão: 8 horas por dia. Horas acima de 8h no dia contam como hora extra. O almoço de cada funcionário pode ser ajustado no cadastro dele.</p>
+    <div class="aviso"><b>Limite honesto:</b> o reconhecimento facial neste aparelho usa a biblioteca face-api.js e <b>não é antifraude de nível bancário</b> — uma foto da pessoa pode enganar o sistema. A localização em tempo real e a foto de verificação gravada em cada batida ajudam a conferir depois. Os modelos do face-api.js precisam de internet na primeira vez; depois ficam no cache do aplicativo.</div>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-vermelho" id="pt-btn-sair">Sair (encerrar sessão)</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="pt-modal-sair">
+  <div class="caixa">
+    <h3>Sair do modo ponto</h3>
+    <p style="font-size:14px;color:#475569">Digite a senha do login atual para liberar as outras abas neste aparelho.</p>
+    <label for="pt-sair-senha">Senha</label>
+    <input id="pt-sair-senha" type="password" autocomplete="current-password">
+    <div class="erro" id="pt-sair-erro" style="display:none"></div>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-dourado" id="pt-sair-confirmar">Confirmar</button>
+      <button type="button" class="btn btn-cinza" id="pt-sair-cancelar">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Desenvolvido por Claudinho Maceió | Crédito do desenvolvedor registrado no código -->
+<footer id="mk-dev-credit" style="text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75">Desenvolvido por <b>Claudinho Maceió</b></footer>
+
+<script>
+/* PT-PURE-INICIO — funções puras do Controle de Ponto (sem DOM, sem rede).
+   O mesmo bloco é extraído pelo teste em test/teste-puro.js e rodado no Node. */
+(function(){
+"use strict";
+var LIMIAR_RECONHECIMENTO = 0.6;
+var JORNADA_MIN = 480; /* 8 horas por dia */
+var ORDEM_TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida"];
+var ROTULO_TIPO = {
+  entrada: "Entrada",
+  saida_almoco: "Saída almoço",
+  retorno_almoco: "Retorno almoço",
+  saida: "Saída",
+  saida_hora_extra: "Saída hora extra"
+};
+function hhmmParaMin(hhmm){
+  if(!hhmm) return null;
+  var p = String(hhmm).split(":");
+  if(p.length < 2) return null;
+  var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+  if(isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
+}
+function horaParaMin(hora){
+  if(!hora) return null;
+  return hhmmParaMin(String(hora).slice(0, 5));
+}
+function minParaHhmm(min){
+  if(min == null || isNaN(min)) return "--:--";
+  min = Math.max(0, Math.round(min));
+  var h = Math.floor(min / 60), m = min % 60;
+  return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+}
+function formatarDuracao(min){
+  if(min == null || isNaN(min) || min <= 0) return "0h00";
+  min = Math.round(min);
+  var h = Math.floor(min / 60), m = min % 60;
+  return h + "h" + (m < 10 ? "0" : "") + m;
+}
+function ultimoDiaDoMes(ano, mes){
+  return new Date(ano, mes, 0).getDate();
+}
+function quinzenaRange(ano, mes, quinzena){
+  ano = Number(ano); mes = Number(mes);
+  var ini, fim;
+  if(Number(quinzena) === 2){
+    ini = 16;
+    fim = ultimoDiaDoMes(ano, mes);
+  } else {
+    ini = 1;
+    fim = 15;
+  }
+  function iso(dia){
+    return ano + "-" + (mes < 10 ? "0" : "") + mes + "-" + (dia < 10 ? "0" : "") + dia;
+  }
+  return { inicio: iso(ini), fim: iso(fim) };
+}
+function diasDaQuinzena(ano, mes, quinzena){
+  var r = quinzenaRange(ano, mes, quinzena);
+  var out = [];
+  var ini = parseInt(r.inicio.slice(8, 10), 10);
+  var fim = parseInt(r.fim.slice(8, 10), 10);
+  for(var d = ini; d <= fim; d++){
+    out.push(ano + "-" + (mes < 10 ? "0" : "") + mes + "-" + (d < 10 ? "0" : "") + d);
+  }
+  return out;
+}
+/* Horas do dia a partir das batidas. Pares: entrada->saída almoço e
+   retorno almoço->saída (ou saída hora extra). Sem registro de almoço,
+   vale entrada->saída. Extras = o que passar de 8h no dia. */
+function calcularHorasDia(registros){
+  var porTipo = {};
+  (registros || []).forEach(function(r){
+    if(r && r.tipo && r.hora) porTipo[r.tipo] = r.hora;
+  });
+  var min = 0;
+  var e = horaParaMin(porTipo.entrada);
+  var sa = horaParaMin(porTipo.saida_almoco);
+  var ra = horaParaMin(porTipo.retorno_almoco);
+  var s = horaParaMin(porTipo.saida);
+  var she = horaParaMin(porTipo.saida_hora_extra);
+  var saidaFinal = (s != null) ? s : she;
+  if(e != null && sa != null && sa > e) min += sa - e;
+  if(ra != null && saidaFinal != null && saidaFinal > ra) min += saidaFinal - ra;
+  if(e != null && saidaFinal != null && sa == null && ra == null && saidaFinal > e) min += saidaFinal - e;
+  var extras = Math.max(0, min - JORNADA_MIN);
+  return { trabalhadasMin: min, extrasMin: extras };
+}
+/* Próximo tipo esperado na sequência do dia. null = dia já completo. */
+function proximoTipo(registros){
+  var feitos = {};
+  (registros || []).forEach(function(r){ if(r && r.tipo) feitos[r.tipo] = true; });
+  if(feitos.saida || feitos.saida_hora_extra) return null;
+  if(!feitos.entrada) return "entrada";
+  if(!feitos.saida_almoco) return "saida_almoco";
+  if(!feitos.retorno_almoco) return "retorno_almoco";
+  return "saida";
+}
+/* Fim esperado do expediente: entrada + 8h de trabalho + duração do almoço. */
+function fimEsperado(entradaHHMM, almocoSaida, almocoRetorno){
+  var e = hhmmParaMin(entradaHHMM);
+  if(e == null) return null;
+  var aS = hhmmParaMin(almocoSaida || "12:00");
+  var aR = hhmmParaMin(almocoRetorno || "13:00");
+  var almocoMin = (aS != null && aR != null && aR > aS) ? (aR - aS) : 60;
+  return minParaHhmm(e + JORNADA_MIN + almocoMin);
+}
+function ehHoraExtra(entradaHHMM, almocoSaida, almocoRetorno, agoraHHMM){
+  var fim = fimEsperado(entradaHHMM, almocoSaida, almocoRetorno);
+  if(!fim) return false;
+  var f = hhmmParaMin(fim), a = hhmmParaMin(agoraHHMM);
+  return (f != null && a != null && a >= f);
+}
+function distanciaEuclidiana(a, b){
+  if(!a || !b || a.length !== b.length) return Infinity;
+  var soma = 0;
+  for(var i = 0; i < a.length; i++){
+    var d = a[i] - b[i];
+    soma += d * d;
+  }
+  return Math.sqrt(soma);
+}
+/* Melhor correspondência entre um descritor e os funcionários cadastrados.
+   Devolve null quando ninguém está dentro do limiar (0,6). */
+function melhorCorrespondencia(descritor, funcionarios){
+  var melhor = null, melhorDist = Infinity;
+  (funcionarios || []).forEach(function(f){
+    if(!f || !f.ativo || !f.descritor || !f.descritor.length) return;
+    var d = distanciaEuclidiana(descritor, f.descritor);
+    if(d < melhorDist){ melhorDist = d; melhor = f; }
+  });
+  if(!melhor || melhorDist > LIMIAR_RECONHECIMENTO) return null;
+  return { funcionario: melhor, distancia: melhorDist, confianca: Math.max(0, Math.min(1, 1 - melhorDist)) };
+}
+function rotuloTipo(tipo){ return ROTULO_TIPO[tipo] || tipo || ""; }
+function hojeISO(){
+  var n = new Date();
+  return n.getFullYear() + "-" + ((n.getMonth() + 1) < 10 ? "0" : "") + (n.getMonth() + 1) + "-" + (n.getDate() < 10 ? "0" : "") + n.getDate();
+}
+function horaAgora(){
+  var n = new Date();
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return p(n.getHours()) + ":" + p(n.getMinutes()) + ":" + p(n.getSeconds());
+}
+var PURE = {
+  LIMIAR_RECONHECIMENTO: LIMIAR_RECONHECIMENTO,
+  JORNADA_MIN: JORNADA_MIN,
+  ORDEM_TIPOS: ORDEM_TIPOS,
+  hhmmParaMin: hhmmParaMin,
+  horaParaMin: horaParaMin,
+  minParaHhmm: minParaHhmm,
+  formatarDuracao: formatarDuracao,
+  ultimoDiaDoMes: ultimoDiaDoMes,
+  quinzenaRange: quinzenaRange,
+  diasDaQuinzena: diasDaQuinzena,
+  calcularHorasDia: calcularHorasDia,
+  proximoTipo: proximoTipo,
+  fimEsperado: fimEsperado,
+  ehHoraExtra: ehHoraExtra,
+  distanciaEuclidiana: distanciaEuclidiana,
+  melhorCorrespondencia: melhorCorrespondencia,
+  rotuloTipo: rotuloTipo,
+  hojeISO: hojeISO,
+  horaAgora: horaAgora
+};
+if(typeof module !== "undefined" && module.exports){ module.exports = PURE; }
+else if(typeof window !== "undefined"){ window.PT_PURE = PURE; }
+})();
+/* PT-PURE-FIM */
+</script>
+
+<script>
+/* ==========================================================================
+   Controle de Ponto — MK Audiovisual (aplicativo principal)
+   Estado local em localStorage; sincronização com o Supabase fica no
+   script seguinte (padrão Almoxarifado: outbox, upsert, pull LWW, 60 s).
+   ========================================================================== */
+(function(){
+"use strict";
+var P = window.PT_PURE;
+var STATE_KEY = "pt-state-v1";
+var QUIOSQUE_KEY = "pt-quiosque-v1";
+var APP = "controle-de-ponto";
+var ABAS_TODAS = ["ponto", "funcionarios", "registros", "relatorios", "configuracoes"];
+var FACE_LIB_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js";
+var MODEL_BASES = [
+  "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/",
+  "https://unpkg.com/@vladmandic/face-api@1.7.14/model/",
+  "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/",
+  "https://justadudewhohacks.github.io/face-api.js/models"
+];
+var JSPDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function uid(prefix){
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+}
+function agoraISO(){ return new Date().toISOString(); }
+function dataBr(iso){
+  if(!iso) return "";
+  var p = String(iso).split("-");
+  return (p.length === 3) ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+}
+function horaCurta(h){ return String(h || "").slice(0, 5); }
+function mostrarMsg(el, texto, tipo){
+  if(!el) return;
+  el.className = tipo || "";
+  el.textContent = texto;
+  if(texto){ setTimeout(function(){ if(el.textContent === texto){ el.textContent = ""; el.className = ""; } }, 6000); }
+}
+function carregarScript(src){
+  return new Promise(function(resolve, reject){
+    var ex = document.querySelector('script[src="' + src + '"]');
+    if(ex){ resolve(); return; }
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ reject(new Error("falha ao carregar " + src)); };
+    document.head.appendChild(s);
+  });
+}
+async function sha256hex(str){
+  var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+}
+
+/* ---------------- estado local ---------------- */
+function estadoVazio(){
+  return { employees: [], records: [], closures: [], criadoEm: agoraISO() };
+}
+var state = estadoVazio();
+function salvarEstado(){
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch(e){}
+  try { if(window.__ptSbOnLocalChange) window.__ptSbOnLocalChange(); } catch(e){}
+}
+function carregarEstado(){
+  try {
+    var raw = localStorage.getItem(STATE_KEY);
+    if(raw){
+      var s = JSON.parse(raw);
+      if(s && Array.isArray(s.employees) && Array.isArray(s.records)){
+        state = s;
+        if(!Array.isArray(state.closures)) state.closures = [];
+      }
+    }
+  } catch(e){}
+}
+window.PT = {
+  get state(){ return state; },
+  salvar: salvarEstado,
+  carregar: carregarEstado
+};
+
+/* ---------------- sessão / abas liberadas ---------------- */
+function sessaoAtual(){
+  try {
+    var s = JSON.parse(localStorage.getItem("mk-sessao-" + APP) || "null");
+    if(s && s.nome && s.exp && Date.now() < s.exp) return s;
+  } catch(e){}
+  return null;
+}
+function abasLiberadas(){
+  var s = sessaoAtual();
+  if(!s || !s.abas || !s.abas.length) return ABAS_TODAS.slice();
+  return ABAS_TODAS.filter(function(t){ return s.abas.indexOf(t) !== -1; });
+}
+function quiosqueLigado(){
+  try { return localStorage.getItem(QUIOSQUE_KEY) === "1"; } catch(e){ return false; }
+}
+function aplicarPermissoesAbas(){
+  var ok = abasLiberadas();
+  var quiosque = quiosqueLigado();
+  document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){
+    var tab = b.getAttribute("data-tab");
+    var visivel = quiosque ? (tab === "ponto") : (ok.indexOf(tab) !== -1);
+    b.style.display = visivel ? "" : "none";
+  });
+  $("pt-btn-sair-modo").style.display = quiosque ? "" : "none";
+  var abaAtiva = document.querySelector("section.aba.ativa");
+  var tabAtiva = abaAtiva ? abaAtiva.id.replace("aba-", "") : "ponto";
+  var permitido = quiosque ? (tabAtiva === "ponto") : (ok.indexOf(tabAtiva) !== -1);
+  if(!permitido){ mostrarAba(quiosque ? "ponto" : (ok[0] || "ponto")); }
+  var s = sessaoAtual();
+  $("pt-usuario").innerHTML = s ? ("Olá, <b>" + esc(s.nome) + "</b><br>" + esc(s.login || "")) : "";
+}
+window.aplicarPermissoesAbas = aplicarPermissoesAbas;
+
+function mostrarAba(tab){
+  document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){
+    b.classList.toggle("ativo", b.getAttribute("data-tab") === tab);
+  });
+  document.querySelectorAll("section.aba").forEach(function(s){
+    s.classList.toggle("ativa", s.id === "aba-" + tab);
+  });
+  if(tab === "ponto"){ if(window.__ptAtualizarReconhecido) window.__ptAtualizarReconhecido(); if(window.__ptRenderHoje) window.__ptRenderHoje(); }
+  if(tab === "funcionarios"){ renderFuncionarios(); }
+  if(tab === "registros"){ if(window.__ptRenderRegistros) window.__ptRenderRegistros(); }
+  if(tab === "relatorios"){ if(window.__ptRenderFechamentos) window.__ptRenderFechamentos(); }
+  if(tab === "configuracoes"){ if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync(); }
+  if(tab !== "ponto"){ if(window.__ptPararCameraPonto) window.__ptPararCameraPonto(); }
+}
+
+/* ---------------- face-api.js ---------------- */
+var facePronto = false;
+var faceCarregando = null;
+function carregarFaceApi(){
+  if(facePronto) return Promise.resolve(true);
+  if(faceCarregando) return faceCarregando;
+  faceCarregando = (async function(){
+    if(!navigator.onLine && !window.faceapi){
+      throw new Error("A primeira carga do reconhecimento facial precisa de internet.");
+    }
+    await carregarScript(FACE_LIB_URL);
+    if(!window.faceapi) throw new Error("Não consegui carregar o reconhecimento facial.");
+    var ultimoErro = null;
+    for(var i = 0; i < MODEL_BASES.length; i++){
+      try {
+        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_BASES[i]);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_BASES[i]);
+        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_BASES[i]);
+        facePronto = true;
+        return true;
+      } catch(e){ ultimoErro = e; }
+    }
+    throw ultimoErro || new Error("Não consegui carregar os modelos de rosto.");
+  })();
+  faceCarregando.then(function(){}, function(){ faceCarregando = null; });
+  return faceCarregando;
+}
+async function descritorDeImagem(imgEl){
+  var det = await faceapi.detectSingleFace(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+    .withFaceLandmarks().withFaceDescriptor();
+  if(!det || !det.descriptor) return null;
+  return { descritor: Array.from(det.descriptor), caixa: det.detection.box };
+}
+function redimensionarFoto(imgEl, larguraMax, qualidade){
+  var w = imgEl.naturalWidth || imgEl.width || 0;
+  var h = imgEl.naturalHeight || imgEl.height || 0;
+  if(!w || !h) return null;
+  var escala = Math.min(1, larguraMax / w);
+  var c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * escala));
+  c.height = Math.max(1, Math.round(h * escala));
+  c.getContext("2d").drawImage(imgEl, 0, 0, c.width, c.height);
+  var q = qualidade || 0.82;
+  var url = c.toDataURL("image/jpeg", q);
+  var tentativas = 0;
+  while(url.length > 135000 && tentativas < 4){
+    q -= 0.12;
+    url = c.toDataURL("image/jpeg", Math.max(0.4, q));
+    tentativas++;
+  }
+  return url;
+}
+function arquivoParaImagem(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("Não consegui ler essa imagem.")); };
+    img.src = url;
+  });
+}
+
+/* ---------------- funcionários ---------------- */
+var fotoAtual = null; /* { base64, descritor } */
+var fotoStream = null;
+function limparFormFuncionario(){
+  $("pt-func-id").value = "";
+  $("pt-func-nome").value = "";
+  $("pt-func-cargo").value = "";
+  $("pt-func-almoco-saida").value = "12:00";
+  $("pt-func-almoco-retorno").value = "13:00";
+  $("pt-func-ativo").checked = true;
+  $("pt-form-titulo").textContent = "Cadastrar funcionário";
+  fotoAtual = null;
+  $("pt-foto-previa").style.display = "none";
+  $("pt-foto-previa").src = "";
+  $("pt-foto-status").textContent = "";
+  pararCameraFoto();
+}
+async function processarFotoCadastro(imgEl){
+  var st = $("pt-foto-status");
+  st.textContent = "Procurando o rosto na foto...";
+  try {
+    await carregarFaceApi();
+  } catch(e){
+    st.textContent = "";
+    mostrarMsg($("pt-msg-func"), "Não consegui carregar o reconhecimento facial: " + (e.message || e) + " Conecte na internet e tente de novo.", "erro");
+    return;
+  }
+  var base64 = redimensionarFoto(imgEl, 480, 0.82);
+  var img2 = new Image();
+  img2.src = base64;
+  await new Promise(function(res){ img2.onload = res; img2.onerror = res; });
+  var r;
+  try { r = await descritorDeImagem(img2); }
+  catch(e){ r = null; }
+  if(!r){
+    fotoAtual = null;
+    st.textContent = "";
+    mostrarMsg($("pt-msg-func"), "Não encontrei nenhum rosto nessa foto. Tire outra foto de frente, com boa luz, só com o funcionário.", "erro");
+    return;
+  }
+  fotoAtual = { base64: base64, descritor: r.descritor };
+  var prev = $("pt-foto-previa");
+  prev.src = base64;
+  prev.style.display = "";
+  st.textContent = "Rosto detectado. Confira a foto e salve o cadastro.";
+  mostrarMsg($("pt-msg-func"), "Rosto detectado. Agora preencha o nome e o cargo e toque em Salvar funcionário.", "sucesso");
+}
+async function ligarCameraFoto(){
+  var v = $("pt-foto-video");
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    mostrarMsg($("pt-msg-func"), "Este aparelho ou navegador não tem câmera disponível aqui. Use o botão de enviar foto da galeria.", "erro");
+    return;
+  }
+  try {
+    fotoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    v.srcObject = fotoStream;
+    v.style.display = "";
+    $("pt-btn-foto-tirar").style.display = "";
+    await v.play().catch(function(){});
+  } catch(e){
+    mostrarMsg($("pt-msg-func"), "Não consegui abrir a câmera. Verifique a permissão do navegador ou envie uma foto da galeria.", "erro");
+  }
+}
+function pararCameraFoto(){
+  if(fotoStream){ fotoStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); fotoStream = null; }
+  var v = $("pt-foto-video");
+  if(v){ v.srcObject = null; v.style.display = "none"; }
+  $("pt-btn-foto-tirar").style.display = "none";
+}
+async function salvarFuncionario(){
+  var nome = ($("pt-func-nome").value || "").trim();
+  var cargo = ($("pt-func-cargo").value || "").trim();
+  var almocoSaida = $("pt-func-almoco-saida").value || "12:00";
+  var almocoRetorno = $("pt-func-almoco-retorno").value || "13:00";
+  var ativo = $("pt-func-ativo").checked;
+  if(!nome || !cargo){ mostrarMsg($("pt-msg-func"), "Preencha o nome e o cargo.", "erro"); return; }
+  var id = $("pt-func-id").value || uid("emp");
+  var existente = null;
+  state.employees.forEach(function(e){ if(e.id === id) existente = e; });
+  if(!existente && !fotoAtual){
+    mostrarMsg($("pt-msg-func"), "Tire a foto do rosto ou envie uma foto da galeria antes de salvar.", "erro");
+    return;
+  }
+  var agora = agoraISO();
+  var emp = existente || { id: id, criadoEm: agora };
+  emp.nome = nome;
+  emp.cargo = cargo;
+  emp.almocoSaida = almocoSaida;
+  emp.almocoRetorno = almocoRetorno;
+  emp.ativo = ativo;
+  if(fotoAtual){
+    emp.foto = fotoAtual.base64;
+    emp.descritor = fotoAtual.descritor;
+  }
+  emp.atualizadoEm = agora;
+  if(!existente) state.employees.push(emp);
+  salvarEstado();
+  limparFormFuncionario();
+  renderFuncionarios();
+  mostrarMsg($("pt-msg-func"), "Funcionário salvo: " + nome + ".", "sucesso");
+  try { if(window.__mkLogUso) window.__mkLogUso("cadastrou-funcionario"); } catch(e){}
+}
+function editarFuncionario(id){
+  var emp = null;
+  state.employees.forEach(function(e){ if(e.id === id) emp = e; });
+  if(!emp) return;
+  $("pt-func-id").value = emp.id;
+  $("pt-func-nome").value = emp.nome || "";
+  $("pt-func-cargo").value = emp.cargo || "";
+  $("pt-func-almoco-saida").value = emp.almocoSaida || "12:00";
+  $("pt-func-almoco-retorno").value = emp.almocoRetorno || "13:00";
+  $("pt-func-ativo").checked = emp.ativo !== false;
+  $("pt-form-titulo").textContent = "Editar funcionário";
+  fotoAtual = null;
+  if(emp.foto){
+    var prev = $("pt-foto-previa");
+    prev.src = emp.foto;
+    prev.style.display = "";
+    $("pt-foto-status").textContent = "Foto atual mantida. Para trocar, tire outra foto ou envie uma da galeria.";
+  }
+  mostrarAba("funcionarios");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function alternarAtivo(id){
+  state.employees.forEach(function(e){
+    if(e.id === id){ e.ativo = e.ativo === false; e.atualizadoEm = agoraISO(); }
+  });
+  salvarEstado();
+  renderFuncionarios();
+}
+function excluirFuncionario(id){
+  var emp = null;
+  state.employees.forEach(function(e){ if(e.id === id) emp = e; });
+  if(!emp) return;
+  var temRegistro = state.records.some(function(r){ return r.funcionarioId === id; });
+  if(temRegistro){
+    alert("Este funcionário já tem batidas registradas e não pode ser excluído. Desative o cadastro dele.");
+    return;
+  }
+  if(!confirm("Excluir o funcionário " + emp.nome + "?")) return;
+  state.employees = state.employees.filter(function(e){ return e.id !== id; });
+  salvarEstado();
+  if(window.__ptSbRegistrarExclusao){
+    window.__ptSbRegistrarExclusao("funcionario", "pt_employees", id, "funcionario", "Funcionário excluído: " + emp.nome);
+  }
+  renderFuncionarios();
+}
+function nomeFuncionario(id){
+  var emp = null;
+  state.employees.forEach(function(e){ if(e.id === id) emp = e; });
+  return emp ? emp.nome : "(funcionário removido)";
+}
+function renderFuncionarios(){
+  var busca = (($("pt-busca-func").value || "").trim().toLowerCase());
+  var lista = state.employees.slice().sort(function(a, b){ return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"); });
+  if(busca){
+    lista = lista.filter(function(e){
+      return (String(e.nome || "").toLowerCase().indexOf(busca) !== -1) || (String(e.cargo || "").toLowerCase().indexOf(busca) !== -1);
+    });
+  }
+  var box = $("pt-lista-func");
+  if(!lista.length){
+    box.innerHTML = "<p>Nenhum funcionário cadastrado ainda.</p>";
+    return;
+  }
+  box.innerHTML = lista.map(function(e){
+    var foto = e.foto ? '<img class="foto" src="' + e.foto + '" alt="Foto de ' + esc(e.nome) + '">' : '<img class="foto" src="./icon-192.png" alt="">';
+    return '<li><div class="topo">' + foto + '<div class="quem"><b>' + esc(e.nome) + '</b><span>' + esc(e.cargo || "") + ' • Almoço ' + esc(e.almocoSaida || "12:00") + '–' + esc(e.almocoRetorno || "13:00") + '</span><br><span class="tag ' + (e.ativo === false ? "inativo" : "ativo") + '">' + (e.ativo === false ? "Inativo" : "Ativo") + '</span></div></div>' +
+      '<div class="acoes"><button type="button" data-editar="' + e.id + '">Editar</button>' +
+      '<button type="button" data-alternar="' + e.id + '">' + (e.ativo === false ? "Ativar" : "Desativar") + '</button>' +
+      '<button type="button" class="perigo" data-excluir="' + e.id + '">Excluir</button></div></li>';
+  }).join("");
+  box.querySelectorAll("[data-editar]").forEach(function(b){ b.addEventListener("click", function(){ editarFuncionario(b.getAttribute("data-editar")); }); });
+  box.querySelectorAll("[data-alternar]").forEach(function(b){ b.addEventListener("click", function(){ alternarAtivo(b.getAttribute("data-alternar")); }); });
+  box.querySelectorAll("[data-excluir]").forEach(function(b){ b.addEventListener("click", function(){ excluirFuncionario(b.getAttribute("data-excluir")); }); });
+}
+/* expõe para os outros blocos de script (fiação dos botões e da navegação) */
+window.__ptCarregarFace = carregarFaceApi;
+window.__ptLigarCameraFoto = ligarCameraFoto;
+window.__ptPararCameraFoto = pararCameraFoto;
+window.__ptProcessarFotoCadastro = processarFotoCadastro;
+window.__ptArquivoParaImagem = arquivoParaImagem;
+window.__ptSalvarFuncionario = salvarFuncionario;
+window.__ptLimparFormFuncionario = limparFormFuncionario;
+window.__ptRenderFuncionarios = renderFuncionarios;
+})();
+</script>
+
+<script>
+/* ---------------- bater o ponto (câmera + reconhecimento) ---------------- */
+(function(){
+"use strict";
+var P = window.PT_PURE;
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+var pontoStream = null;
+var pontoTimer = null;
+var reconhecido = null; /* { funcionario, distancia, confianca } */
+var reconhecidoFoto = null;
+var detectando = false;
+
+function avisoCamera(html, tipo){
+  var el = $("pt-aviso-camera");
+  el.innerHTML = html ? ('<div class="' + (tipo || "aviso") + '">' + html + "</div>") : "";
+}
+async function ligarCameraPonto(){
+  var v = $("pt-video");
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    avisoCamera("Este aparelho ou navegador não suporta câmera aqui. O aplicativo continua funcionando nas outras abas.", "aviso");
+    return;
+  }
+  avisoCamera("Carregando o reconhecimento facial... (na primeira vez precisa de internet)", "aviso");
+  try {
+    await window.__ptCarregarFace();
+  } catch(e){
+    avisoCamera("Não consegui carregar o reconhecimento facial: " + esc(e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.", "erro");
+    return;
+  }
+  try {
+    pontoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    v.srcObject = pontoStream;
+    await v.play().catch(function(){});
+    $("pt-btn-camera").disabled = true;
+    $("pt-btn-camera-off").disabled = false;
+    avisoCamera("");
+    iniciarDeteccao();
+  } catch(e){
+    avisoCamera("Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.", "erro");
+  }
+}
+function pararCameraPonto(){
+  if(pontoTimer){ clearInterval(pontoTimer); pontoTimer = null; }
+  if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); pontoStream = null; }
+  var v = $("pt-video");
+  if(v){ v.srcObject = null; }
+  var cv = $("pt-overlay");
+  if(cv){ var ctx = cv.getContext("2d"); if(ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
+  $("pt-btn-camera").disabled = false;
+  $("pt-btn-camera-off").disabled = true;
+  reconhecido = null;
+  reconhecidoFoto = null;
+  atualizarReconhecido();
+}
+window.__ptPararCameraPonto = pararCameraPonto;
+window.__ptLigarCameraPonto = ligarCameraPonto;
+
+function desenharCaixa(box, cor, texto){
+  var v = $("pt-video");
+  var cv = $("pt-overlay");
+  if(!v || !cv) return;
+  var w = v.videoWidth || v.clientWidth || 640;
+  var h = v.videoHeight || v.clientHeight || 480;
+  cv.width = w; cv.height = h;
+  var ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+  if(!box) return;
+  ctx.strokeStyle = cor || "#d4af37";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(box.x, box.y, box.width, box.height);
+  if(texto){
+    ctx.fillStyle = cor || "#d4af37";
+    ctx.font = "bold 20px system-ui, sans-serif";
+    ctx.fillText(texto, box.x + 4, box.y - 8 > 20 ? box.y - 8 : box.y + 24);
+  }
+}
+async function detectarUmaVez(){
+  if(detectando || !pontoStream) return;
+  var v = $("pt-video");
+  if(!v || v.readyState < 2) return;
+  detectando = true;
+  try {
+    var det = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+      .withFaceLandmarks().withFaceDescriptor();
+    if(!det || !det.descriptor){
+      reconhecido = null;
+      reconhecidoFoto = null;
+      desenharCaixa(null);
+      atualizarReconhecido();
+      return;
+    }
+    var desc = Array.from(det.descriptor);
+    var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false && e.descritor && e.descritor.length; });
+    var match = P.melhorCorrespondencia(desc, ativos);
+    if(match){
+      reconhecido = match;
+      desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome);
+    } else {
+      reconhecido = null;
+      desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
+    }
+    atualizarReconhecido();
+  } catch(e){
+    /* ignora falha isolada da detecção; o próximo ciclo tenta de novo */
+  }
+  detectando = false;
+}
+function iniciarDeteccao(){
+  if(pontoTimer) clearInterval(pontoTimer);
+  detectarUmaVez();
+  pontoTimer = setInterval(detectarUmaVez, 1200);
+}
+function registrosHojeDe(funcionarioId){
+  var hoje = P.hojeISO();
+  return window.PT.state.records.filter(function(r){ return r.funcionarioId === funcionarioId && r.data === hoje; });
+}
+function atualizarReconhecido(){
+  var box = $("pt-reconhecido");
+  var btn = $("pt-btn-bater");
+  var btnExtra = $("pt-btn-extra");
+  var proxEl = $("pt-proximo");
+  btnExtra.style.display = "none";
+  if(!reconhecido){
+    box.innerHTML = '<p style="color:#64748b">Aguardando um rosto na câmera...</p>';
+    btn.disabled = true;
+    proxEl.textContent = "";
+    return;
+  }
+  var f = reconhecido.funcionario;
+  var conf = Math.round((reconhecido.confianca || 0) * 100);
+  box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
+  var hoje = registrosHojeDe(f.id);
+  var prox = P.proximoTipo(hoje);
+  if(prox === null){
+    proxEl.innerHTML = "Dia completo: todas as batidas de hoje já foram registradas.";
+    btn.disabled = true;
+    return;
+  }
+  btn.disabled = false;
+  var sel = $("pt-tipo-manual");
+  sel.value = prox;
+  proxEl.innerHTML = "Próxima batida esperada: <b>" + esc(P.rotuloTipo(prox)) + "</b>";
+  if(prox === "saida"){
+    var entrada = null;
+    hoje.forEach(function(r){ if(r.tipo === "entrada") entrada = r.hora; });
+    if(entrada && P.ehHoraExtra(horaCurta(entrada), f.almocoSaida, f.almocoRetorno, horaAgoraCurta())){
+      btnExtra.style.display = "";
+    }
+  }
+}
+function horaAgoraCurta(){
+  var n = new Date();
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return p(n.getHours()) + ":" + p(n.getMinutes());
+}
+function horaCurta(h){ return String(h || "").slice(0, 5); }
+window.__ptAtualizarReconhecido = atualizarReconhecido;
+window.__ptRenderHoje = renderHoje;
+window.__ptRenderRegistros = renderRegistros;
+
+function fotoVerificacao(){
+  var v = $("pt-video");
+  if(!v || !v.videoWidth) return null;
+  var c = document.createElement("canvas");
+  var escala = Math.min(1, 320 / v.videoWidth);
+  c.width = Math.round(v.videoWidth * escala);
+  c.height = Math.round(v.videoHeight * escala);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.75);
+}
+function posicaoAtual(){
+  return new Promise(function(resolve){
+    if(!navigator.geolocation){ resolve({ lat: null, lng: null, negada: true }); return; }
+    var feito = false;
+    function fim(v){ if(!feito){ feito = true; resolve(v); } }
+    navigator.geolocation.getCurrentPosition(
+      function(pos){ fim({ lat: pos.coords.latitude, lng: pos.coords.longitude, negada: false }); },
+      function(){ fim({ lat: null, lng: null, negada: true }); },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+    setTimeout(function(){ fim({ lat: null, lng: null, negada: true }); }, 9000);
+  });
+}
+async function registrarBatida(tipoForcado){
+  if(!reconhecido){ return; }
+  var tipo = tipoForcado || $("pt-tipo-manual").value;
+  var f = reconhecido.funcionario;
+  var btn = $("pt-btn-bater");
+  var btnExtra = $("pt-btn-extra");
+  btn.disabled = true; btnExtra.disabled = true;
+  mostrarMsg($("pt-msg-ponto"), "Registrando batida...", "");
+  var pos = await posicaoAtual();
+  var rec = {
+    id: "reg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+    funcionarioId: f.id,
+    data: P.hojeISO(),
+    hora: P.horaAgora(),
+    tipo: tipo,
+    latitude: pos.lat,
+    longitude: pos.lng,
+    fotoVerificacao: fotoVerificacao(),
+    confianca: Math.round((reconhecido.confianca || 0) * 100) / 100,
+    registradoEm: new Date().toISOString(),
+    atualizadoEm: new Date().toISOString()
+  };
+  window.PT.state.records.push(rec);
+  window.PT.salvar();
+  var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + ".";
+  if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
+  mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
+  try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
+  btn.disabled = false; btnExtra.disabled = false;
+  atualizarReconhecido();
+  renderHoje();
+}
+function renderHoje(){
+  var hoje = P.hojeISO();
+  var lista = window.PT.state.records.filter(function(r){ return r.data === hoje; })
+    .sort(function(a, b){ return String(a.hora).localeCompare(String(b.hora)); });
+  var box = $("pt-hoje-lista");
+  if(!lista.length){ box.innerHTML = "<p>Nenhuma batida registrada hoje.</p>"; return; }
+  box.innerHTML = "<ul class='lista'>" + lista.map(function(r){
+    return "<li><b>" + esc(nomeFuncionarioLocal(r.funcionarioId)) + "</b> — " + esc(P.rotuloTipo(r.tipo)) + " às <b>" + esc(horaCurta(r.hora)) + "</b></li>";
+  }).join("") + "</ul>";
+}
+function nomeFuncionarioLocal(id){
+  var emp = null;
+  window.PT.state.employees.forEach(function(e){ if(e.id === id) emp = e; });
+  return emp ? emp.nome : "(funcionário removido)";
+}
+$("pt-btn-camera").addEventListener("click", ligarCameraPonto);
+$("pt-btn-camera-off").addEventListener("click", pararCameraPonto);
+$("pt-btn-bater").addEventListener("click", function(){ registrarBatida(null); });
+$("pt-btn-extra").addEventListener("click", function(){ registrarBatida("saida_hora_extra"); });
+$("pt-tipo-manual").addEventListener("change", function(){
+  if(!reconhecido) return;
+  $("pt-proximo").innerHTML = "Tipo escolhido: <b>" + esc(P.rotuloTipo($("pt-tipo-manual").value)) + "</b>";
+});
+
+/* ---------------- registros (RH) ---------------- */
+function linkMapa(lat, lng){
+  if(lat == null || lng == null) return '<span style="color:#94a3b8">sem localização</span>';
+  return '<a href="https://www.google.com/maps?q=' + encodeURIComponent(lat + "," + lng) + '" target="_blank" rel="noopener">Ver no mapa</a>';
+}
+function renderRegistros(){
+  var data = $("pt-reg-data").value || P.hojeISO();
+  var funcId = $("pt-reg-func").value || "";
+  var lista = window.PT.state.records.filter(function(r){
+    return r.data === data && (!funcId || r.funcionarioId === funcId);
+  }).sort(function(a, b){
+    var c = String(a.funcionarioId).localeCompare(String(b.funcionarioId));
+    return c !== 0 ? c : String(a.hora).localeCompare(String(b.hora));
+  });
+  var box = $("pt-lista-reg");
+  if(!lista.length){
+    box.innerHTML = "<p>Nenhum registro neste dia.</p>";
+    return;
+  }
+  box.innerHTML = "<ul class='lista'>" + lista.map(function(r){
+    var foto = r.fotoVerificacao ? '<img class="foto-verif" src="' + r.fotoVerificacao + '" alt="Foto da batida">' : "";
+    return "<li><div class='topo'>" + foto + "<div class='quem'><b>" + esc(nomeFuncionarioLocal(r.funcionarioId)) + "</b><br>" +
+      "<span class='tag tipo-" + esc(r.tipo) + "'>" + esc(P.rotuloTipo(r.tipo)) + "</span> " +
+      "<b>" + esc(horaCurta(r.hora)) + "</b><br>" +
+      "<span>" + esc(linkMapa(r.latitude, r.longitude)) + (r.confianca != null ? " • confiança " + Math.round(r.confianca * 100) + "%" : "") + "</span></div></div>" +
+      "<div class='acoes'><button type='button' data-editar-reg='" + r.id + "'>Editar hora/tipo</button>" +
+      "<button type='button' class='perigo' data-excluir-reg='" + r.id + "'>Excluir</button></div></li>";
+  }).join("") + "</ul>";
+  box.querySelectorAll("[data-editar-reg]").forEach(function(b){
+    b.addEventListener("click", function(){ editarRegistro(b.getAttribute("data-editar-reg")); });
+  });
+  box.querySelectorAll("[data-excluir-reg]").forEach(function(b){
+    b.addEventListener("click", function(){ excluirRegistro(b.getAttribute("data-excluir-reg")); });
+  });
+}
+function editarRegistro(id){
+  var rec = null;
+  window.PT.state.records.forEach(function(r){ if(r.id === id) rec = r; });
+  if(!rec) return;
+  var novaHora = prompt("Nova hora da batida (HH:MM):", horaCurta(rec.hora));
+  if(novaHora === null) return;
+  novaHora = String(novaHora).trim();
+  if(!/^\d{2}:\d{2}$/.test(novaHora)){ alert("Hora inválida. Use o formato HH:MM, por exemplo 08:05."); return; }
+  var novoTipo = prompt("Novo tipo da batida (entrada, saida_almoco, retorno_almoco, saida, saida_hora_extra):", rec.tipo);
+  if(novoTipo === null) return;
+  novoTipo = String(novoTipo).trim();
+  if(["entrada", "saida_almoco", "retorno_almoco", "saida", "saida_hora_extra"].indexOf(novoTipo) === -1){
+    alert("Tipo inválido.");
+    return;
+  }
+  rec.hora = novaHora + ":00";
+  rec.tipo = novoTipo;
+  rec.atualizadoEm = new Date().toISOString();
+  window.PT.salvar();
+  renderRegistros();
+  renderHoje();
+}
+function excluirRegistro(id){
+  var rec = null;
+  window.PT.state.records.forEach(function(r){ if(r.id === id) rec = r; });
+  if(!rec) return;
+  if(!confirm("Excluir esta batida de " + nomeFuncionarioLocal(rec.funcionarioId) + " (" + P.rotuloTipo(rec.tipo) + " às " + horaCurta(rec.hora) + ")?")) return;
+  window.PT.state.records = window.PT.state.records.filter(function(r){ return r.id !== id; });
+  window.PT.salvar();
+  if(window.__ptSbRegistrarExclusao){
+    window.__ptSbRegistrarExclusao("registro", "pt_records", id, "registro",
+      "Batida excluída: " + nomeFuncionarioLocal(rec.funcionarioId) + " — " + P.rotuloTipo(rec.tipo) + " " + dataBrLocal(rec.data) + " " + horaCurta(rec.hora));
+  }
+  renderRegistros();
+  renderHoje();
+}
+function dataBrLocal(iso){
+  if(!iso) return "";
+  var p = String(iso).split("-");
+  return (p.length === 3) ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+}
+$("pt-btn-filtrar-reg").addEventListener("click", renderRegistros);
+$("pt-btn-hoje-reg").addEventListener("click", function(){
+  $("pt-reg-data").value = P.hojeISO();
+  renderRegistros();
+});
+$("pt-reg-func").addEventListener("change", renderRegistros);
+})();
+</script>
+
+<script>
+/* ---------------- relatórios quinzenais + PDFs + assinatura ---------------- */
+(function(){
+"use strict";
+var P = window.PT_PURE;
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+var JSPDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+var fechamentoAtual = null;
+
+function carregarJsPdf(){
+  if(window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+  return new Promise(function(resolve, reject){
+    var s = document.createElement("script");
+    s.src = JSPDF_URL;
+    s.onload = function(){ resolve(!!(window.jspdf && window.jspdf.jsPDF)); };
+    s.onerror = function(){ reject(new Error("offline")); };
+    document.head.appendChild(s);
+  });
+}
+function registrosDoDia(funcionarioId, data){
+  return window.PT.state.records.filter(function(r){ return r.funcionarioId === funcionarioId && r.data === data; });
+}
+function montarFechamento(){
+  var funcId = $("pt-rel-func").value;
+  var mesVal = $("pt-rel-mes").value;
+  var quinzena = $("pt-rel-quinzena").value;
+  if(!funcId){ alert("Escolha um funcionário."); return; }
+  if(!mesVal){ alert("Escolha o mês."); return; }
+  var partes = mesVal.split("-");
+  var ano = Number(partes[0]), mes = Number(partes[1]);
+  var dias = P.diasDaQuinzena(ano, mes, quinzena);
+  var range = P.quinzenaRange(ano, mes, quinzena);
+  var emp = null;
+  window.PT.state.employees.forEach(function(e){ if(e.id === funcId) emp = e; });
+  var linhas = [];
+  var totalMin = 0, totalExtras = 0, diasTrab = 0;
+  dias.forEach(function(dia){
+    var regs = registrosDoDia(funcId, dia);
+    var calc = P.calcularHorasDia(regs);
+    var porTipo = {};
+    regs.forEach(function(r){ porTipo[r.tipo] = r.hora; });
+    if(calc.trabalhadasMin > 0) diasTrab++;
+    totalMin += calc.trabalhadasMin;
+    totalExtras += calc.extrasMin;
+    linhas.push({
+      dia: dia,
+      entrada: porTipo.entrada ? horaCurtaLocal(porTipo.entrada) : "--:--",
+      saidaAlmoco: porTipo.saida_almoco ? horaCurtaLocal(porTipo.saida_almoco) : "--:--",
+      retorno: porTipo.retorno_almoco ? horaCurtaLocal(porTipo.retorno_almoco) : "--:--",
+      saida: (porTipo.saida || porTipo.saida_hora_extra) ? horaCurtaLocal(porTipo.saida || porTipo.saida_hora_extra) : "--:--",
+      saidaExtra: !!porTipo.saida_hora_extra,
+      horasMin: calc.trabalhadasMin,
+      extrasMin: calc.extrasMin,
+      registros: regs
+    });
+  });
+  fechamentoAtual = {
+    funcionarioId: funcId,
+    funcionarioNome: emp ? emp.nome : "",
+    cargo: emp ? emp.cargo : "",
+    periodoInicio: range.inicio,
+    periodoFim: range.fim,
+    linhas: linhas,
+    totalMin: totalMin,
+    totalExtrasMin: totalExtras,
+    diasTrabalhados: diasTrab
+  };
+  $("pt-rel-titulo").textContent = "Fechamento — " + fechamentoAtual.funcionarioNome + " (" + dataBrLocal(range.inicio) + " a " + dataBrLocal(range.fim) + ")";
+  var tbody = document.querySelector("#pt-rel-tabela tbody");
+  tbody.innerHTML = linhas.map(function(l){
+    return "<tr><td>" + esc(l.dia.slice(8, 10)) + "</td><td>" + esc(l.entrada) + "</td><td>" + esc(l.saidaAlmoco) + "</td><td>" + esc(l.retorno) + "</td><td>" + esc(l.saida) + (l.saidaExtra ? " *" : "") + "</td><td>" + esc(P.formatarDuracao(l.horasMin)) + "</td><td>" + esc(P.formatarDuracao(l.extrasMin)) + "</td></tr>";
+  }).join("");
+  $("pt-rel-total-dias").textContent = String(diasTrab);
+  $("pt-rel-total-horas").textContent = P.formatarDuracao(totalMin);
+  $("pt-rel-total-extras").textContent = P.formatarDuracao(totalExtras);
+  $("pt-rel-resultado").style.display = "";
+  setTimeout(iniciarAssinatura, 60);
+  limparAssinatura();
+  $("pt-msg-fechamento").textContent = "";
+}
+function horaCurtaLocal(h){ return String(h || "").slice(0, 5); }
+function dataBrLocal(iso){
+  if(!iso) return "";
+  var p = String(iso).split("-");
+  return (p.length === 3) ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+}
+$("pt-btn-montar-rel").addEventListener("click", montarFechamento);
+
+/* ---- assinatura com o dedo ---- */
+var assCanvas = null, assCtx = null, assDesenhando = false, assTemTinta = false;
+function iniciarAssinatura(){
+  assCanvas = $("pt-assinatura");
+  if(!assCanvas) return;
+  var dpr = window.devicePixelRatio || 1;
+  var rect = assCanvas.getBoundingClientRect();
+  assCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+  assCanvas.height = Math.round(150 * dpr);
+  assCtx = assCanvas.getContext("2d");
+  if(!assCtx) return;
+  assCtx.lineWidth = 2 * dpr;
+  assCtx.lineCap = "round";
+  assCtx.strokeStyle = "#111827";
+  function pos(e){
+    var r = assCanvas.getBoundingClientRect();
+    var t = (e.touches && e.touches[0]) || e;
+    return { x: (t.clientX - r.left) * dpr, y: (t.clientY - r.top) * dpr };
+  }
+  assCanvas.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    assDesenhando = true;
+    var p = pos(e);
+    assCtx.beginPath();
+    assCtx.moveTo(p.x, p.y);
+  });
+  assCanvas.addEventListener("pointermove", function(e){
+    if(!assDesenhando) return;
+    e.preventDefault();
+    var p = pos(e);
+    assCtx.lineTo(p.x, p.y);
+    assCtx.stroke();
+    assTemTinta = true;
+  });
+  function fim(){ assDesenhando = false; }
+  assCanvas.addEventListener("pointerup", fim);
+  assCanvas.addEventListener("pointerleave", fim);
+}
+function limparAssinatura(){
+  if(assCtx && assCanvas){ assCtx.clearRect(0, 0, assCanvas.width, assCanvas.height); }
+  assTemTinta = false;
+}
+function assinaturaBase64(){
+  if(!assCanvas || !assTemTinta) return null;
+  return assCanvas.toDataURL("image/png");
+}
+$("pt-btn-limpar-ass").addEventListener("click", limparAssinatura);
+
+$("pt-btn-salvar-fechamento").addEventListener("click", function(){
+  if(!fechamentoAtual){ alert("Monte o fechamento primeiro."); return; }
+  var ass = assinaturaBase64();
+  if(!ass){
+    if(!confirm("Salvar o fechamento sem assinatura?")) return;
+  }
+  var agora = new Date().toISOString();
+  var fec = {
+    id: "fec-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+    funcionarioId: fechamentoAtual.funcionarioId,
+    periodoInicio: fechamentoAtual.periodoInicio,
+    periodoFim: fechamentoAtual.periodoFim,
+    totalHoras: Math.round(fechamentoAtual.totalMin / 60 * 100) / 100,
+    horasExtras: Math.round(fechamentoAtual.totalExtrasMin / 60 * 100) / 100,
+    assinatura: ass,
+    assinadoEm: ass ? agora : null,
+    criadoEm: agora,
+    atualizadoEm: agora
+  };
+  window.PT.state.closures.push(fec);
+  window.PT.salvar();
+  mostrarMsgLocal($("pt-msg-fechamento"), "Fechamento salvo" + (ass ? " com assinatura." : "."), "sucesso");
+  renderFechamentos();
+  try { if(window.__mkLogUso) window.__mkLogUso("salvou-fechamento"); } catch(e){}
+});
+function mostrarMsgLocal(el, texto, tipo){
+  if(!el) return;
+  el.className = tipo || "";
+  el.textContent = texto;
+}
+function renderFechamentos(){
+  var box = $("pt-lista-fechamentos");
+  var lista = window.PT.state.closures.slice().sort(function(a, b){ return String(b.periodoInicio).localeCompare(String(a.periodoInicio)); });
+  if(!lista.length){ box.innerHTML = "<p>Nenhum fechamento salvo ainda.</p>"; return; }
+  box.innerHTML = "<ul class='lista'>" + lista.map(function(f){
+    var nome = "";
+    window.PT.state.employees.forEach(function(e){ if(e.id === f.funcionarioId) nome = e.nome; });
+    return "<li><b>" + esc(nome || "(funcionário removido)") + "</b><br><span>" + esc(dataBrLocal(f.periodoInicio)) + " a " + esc(dataBrLocal(f.periodoFim)) +
+      " • " + esc(P.formatarDuracao(Math.round((f.totalHoras || 0) * 60))) + " • extras " + esc(P.formatarDuracao(Math.round((f.horasExtras || 0) * 60))) +
+      (f.assinatura ? " • assinado" : " • sem assinatura") + "</span>" +
+      "<div class='acoes'><button type='button' class='perigo' data-excluir-fec='" + f.id + "'>Excluir</button></div></li>";
+  }).join("") + "</ul>";
+  box.querySelectorAll("[data-excluir-fec]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var id = b.getAttribute("data-excluir-fec");
+      var fec = null;
+      window.PT.state.closures.forEach(function(f){ if(f.id === id) fec = f; });
+      if(!fec) return;
+      if(!confirm("Excluir este fechamento?")) return;
+      window.PT.state.closures = window.PT.state.closures.filter(function(f){ return f.id !== id; });
+      window.PT.salvar();
+      if(window.__ptSbRegistrarExclusao){
+        window.__ptSbRegistrarExclusao("fechamento", "pt_closures", id, "fechamento",
+          "Fechamento excluído: " + dataBrLocal(fec.periodoInicio) + " a " + dataBrLocal(fec.periodoFim));
+      }
+      renderFechamentos();
+    });
+  });
+}
+
+/* ---- PDFs (jsPDF) ---- */
+async function garantirJsPdf(){
+  if(window.jspdf && window.jspdf.jsPDF) return true;
+  if(!navigator.onLine){
+    mostrarMsgLocal($("pt-msg-pdf"), "O PDF precisa de internet na primeira vez para carregar. Conecte e tente de novo.", "erro");
+    return false;
+  }
+  try {
+    await carregarJsPdf();
+    return !!(window.jspdf && window.jspdf.jsPDF);
+  } catch(e){
+    mostrarMsgLocal($("pt-msg-pdf"), "Não consegui carregar o gerador de PDF. Verifique a internet e tente de novo.", "erro");
+    return false;
+  }
+}
+function nomeArquivoPdf(tipo){
+  var f = fechamentoAtual;
+  var base = (f.funcionarioNome || "funcionario").replace(/\s+/g, "_");
+  return "cartao-ponto-" + tipo + "-" + base + "-" + f.periodoInicio + "_a_" + f.periodoFim + ".pdf";
+}
+function cabecalhoPdf(doc, titulo){
+  doc.setFillColor(11, 18, 32);
+  doc.rect(0, 0, 210, 28, "F");
+  doc.setTextColor(212, 175, 55);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("MK AUDIOVISUAL", 14, 12);
+  doc.setFontSize(11);
+  doc.setTextColor(245, 215, 110);
+  doc.text(titulo, 14, 21);
+  doc.setTextColor(30, 41, 59);
+}
+function rodapePdf(doc, texto){
+  var paginas = doc.getNumberOfPages();
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  for(var i = 1; i <= paginas; i++){
+    doc.setPage(i);
+    doc.text(texto + " — página " + i + " de " + paginas, 14, 287);
+  }
+}
+function assinaturaNoPdf(doc, y, xIni, largura){
+  var ass = assinaturaBase64();
+  var f = fechamentoAtual;
+  var guardada = null;
+  window.PT.state.closures.forEach(function(c){
+    if(c.funcionarioId === f.funcionarioId && c.periodoInicio === f.periodoInicio && c.periodoFim === f.periodoFim && c.assinatura) guardada = c.assinatura;
+  });
+  var img = ass || guardada;
+  if(img){
+    try { doc.addImage(img, "PNG", xIni, y, largura, 22); } catch(e){}
+    doc.setDrawColor(30, 41, 59);
+    doc.line(xIni, y + 24, xIni + largura, y + 24);
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    doc.text(f.funcionarioNome, xIni + largura / 2, y + 30, { align: "center" });
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Assinatura do funcionário", xIni + largura / 2, y + 35, { align: "center" });
+  } else {
+    doc.setDrawColor(30, 41, 59);
+    doc.line(xIni, y + 24, xIni + largura, y + 24);
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    doc.text(f.funcionarioNome, xIni + largura / 2, y + 30, { align: "center" });
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Assinatura do funcionário", xIni + largura / 2, y + 35, { align: "center" });
+  }
+  return y + 40;
+}
+$("pt-btn-pdf-cartao").addEventListener("click", async function(){
+  if(!fechamentoAtual){ alert("Monte o fechamento primeiro."); return; }
+  if(!(await garantirJsPdf())) return;
+  var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  var f = fechamentoAtual;
+  cabecalhoPdf(doc, "CARTÃO DE PONTO");
+  var y = 38;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text("Funcionário: " + f.funcionarioNome, 14, y); y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.text("Cargo: " + (f.cargo || ""), 14, y); y += 7;
+  doc.text("Período: " + dataBrLocal(f.periodoInicio) + " a " + dataBrLocal(f.periodoFim), 14, y); y += 10;
+  var cols = [14, 32, 66, 100, 134, 168];
+  var larg = [18, 34, 34, 34, 34, 28];
+  var tit = ["Dia", "Entrada", "Saída almoço", "Retorno", "Saída", "Horas"];
+  doc.setFillColor(241, 245, 249);
+  doc.rect(14, y - 5, 182, 7, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  tit.forEach(function(t, i){ doc.text(t, cols[i] + 2, y); });
+  y += 4;
+  doc.setFont("helvetica", "normal");
+  f.linhas.forEach(function(l){
+    if(y > 250){
+      doc.addPage();
+      y = 20;
+    }
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, y, 196, y);
+    var vals = [l.dia.slice(8, 10), l.entrada, l.saidaAlmoco, l.retorno, l.saida + (l.saidaExtra ? " *" : ""), P.formatarDuracao(l.horasMin)];
+    vals.forEach(function(v, i){ doc.text(String(v), cols[i] + 2, y + 5); });
+    y += 7;
+  });
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, y, 196, y);
+  y += 10;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("Dias trabalhados: " + f.diasTrabalhados + "    Total: " + P.formatarDuracao(f.totalMin) + "    Horas extras: " + P.formatarDuracao(f.totalExtrasMin), 14, y);
+  y += 16;
+  assinaturaNoPdf(doc, y, 55, 100);
+  rodapePdf(doc, "Controle de Ponto — MK Audiovisual • * = saída hora extra");
+  doc.save(nomeArquivoPdf("cartao"));
+  mostrarMsgLocal($("pt-msg-pdf"), "Cartão de ponto baixado.", "sucesso");
+});
+$("pt-btn-pdf-relatorio").addEventListener("click", async function(){
+  if(!fechamentoAtual){ alert("Monte o fechamento primeiro."); return; }
+  if(!(await garantirJsPdf())) return;
+  var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  var f = fechamentoAtual;
+  cabecalhoPdf(doc, "RELATÓRIO COMPLETO DE PONTO");
+  var y = 38;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text("Funcionário: " + f.funcionarioNome, 14, y); y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.text("Cargo: " + (f.cargo || ""), 14, y); y += 7;
+  doc.text("Período: " + dataBrLocal(f.periodoInicio) + " a " + dataBrLocal(f.periodoFim), 14, y); y += 7;
+  doc.text("Dias trabalhados: " + f.diasTrabalhados + "    Total: " + P.formatarDuracao(f.totalMin) + "    Horas extras: " + P.formatarDuracao(f.totalExtrasMin), 14, y);
+  y += 10;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.text("Todos os registros da quinzena", 14, y);
+  y += 6;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  var temAlgo = false;
+  f.linhas.forEach(function(l){
+    l.registros.forEach(function(r){
+      temAlgo = true;
+      if(y > 260){ doc.addPage(); y = 20; }
+      var loc = (r.latitude != null && r.longitude != null) ? (" — " + r.latitude + ", " + r.longitude) : " — sem localização";
+      doc.text(dataBrLocal(r.data) + "  " + horaCurtaLocal(r.hora) + "  " + P.rotuloTipo(r.tipo) + loc, 14, y);
+      y += 5;
+    });
+  });
+  if(!temAlgo){
+    doc.text("Nenhum registro neste período.", 14, y);
+    y += 6;
+  }
+  y += 12;
+  assinaturaNoPdf(doc, y, 55, 100);
+  rodapePdf(doc, "Controle de Ponto — MK Audiovisual");
+  doc.save(nomeArquivoPdf("relatorio"));
+  mostrarMsgLocal($("pt-msg-pdf"), "Relatório completo baixado.", "sucesso");
+});
+window.__ptRenderFechamentos = renderFechamentos;
+window.__ptIniciarAssinatura = iniciarAssinatura;
+})();
+</script>
+
+<script>
+/* ---------------- configurações, backup, quiosque, inicialização ---------------- */
+(function(){
+"use strict";
+var P = window.PT_PURE;
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+var QUIOSQUE_KEY = "pt-quiosque-v1";
+var APP = "controle-de-ponto";
+var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+
+async function sha256hex(str){
+  var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+}
+function mostrarMsg(el, texto, tipo){
+  if(!el) return;
+  el.className = tipo || "";
+  el.textContent = texto;
+}
+function preencherSelectsFuncionarios(){
+  var ativos = window.PT.state.employees.slice().sort(function(a, b){ return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"); });
+  var reg = $("pt-reg-func");
+  var rel = $("pt-rel-func");
+  var regVal = reg.value, relVal = rel.value;
+  reg.innerHTML = '<option value="">Todos</option>' + ativos.map(function(e){
+    return '<option value="' + esc(e.id) + '">' + esc(e.nome) + "</option>";
+  }).join("");
+  rel.innerHTML = ativos.map(function(e){
+    return '<option value="' + esc(e.id) + '">' + esc(e.nome) + "</option>";
+  }).join("");
+  if(regVal) reg.value = regVal;
+  if(relVal) rel.value = relVal;
+}
+function atualizarConfSync(){
+  var st = window.__ptSbStatus ? window.__ptSbStatus() : { texto: "Ainda não sincronizado.", pendentes: 0 };
+  $("pt-conf-status").textContent = st.texto;
+  $("pt-conf-pendentes").textContent = st.pendentes > 0
+    ? (st.pendentes + " alteração(ões) aguardando envio para o banco.")
+    : "Nada pendente para enviar.";
+}
+window.__ptAtualizarConfSync = atualizarConfSync;
+window.__ptPreencherSelects = preencherSelectsFuncionarios;
+
+/* ---- fiação do formulário de funcionário ---- */
+$("pt-btn-foto-camera").addEventListener("click", function(){ window.__ptLigarCameraFoto(); });
+$("pt-btn-foto-tirar").addEventListener("click", function(){
+  var v = $("pt-foto-video");
+  if(!v || !v.videoWidth){ alert("Ligue a câmera primeiro."); return; }
+  var c = document.createElement("canvas");
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  var img = new Image();
+  img.onload = function(){ window.__ptProcessarFotoCadastro(img); };
+  img.src = c.toDataURL("image/jpeg", 0.9);
+});
+$("pt-btn-foto-galeria").addEventListener("click", function(){ $("pt-foto-arquivo").click(); });
+$("pt-foto-arquivo").addEventListener("change", async function(){
+  var f = this.files && this.files[0];
+  this.value = "";
+  if(!f) return;
+  try {
+    var img = await window.__ptArquivoParaImagem(f);
+    window.__ptProcessarFotoCadastro(img);
+  } catch(e){
+    mostrarMsg($("pt-msg-func"), "Não consegui ler essa imagem.", "erro");
+  }
+});
+$("pt-btn-salvar-func").addEventListener("click", function(){ window.__ptSalvarFuncionario(); });
+$("pt-btn-cancelar-func").addEventListener("click", function(){ window.__ptLimparFormFuncionario(); });
+$("pt-busca-func").addEventListener("input", function(){ window.__ptRenderFuncionarios(); });
+
+/* ---- navegação ---- */
+document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){
+  b.addEventListener("click", function(){
+    var tab = b.getAttribute("data-tab");
+    document.querySelectorAll("#pt-nav .nav-btn").forEach(function(x){ x.classList.toggle("ativo", x === b); });
+    document.querySelectorAll("section.aba").forEach(function(s){ s.classList.toggle("ativa", s.id === "aba-" + tab); });
+    if(tab === "ponto"){ if(window.__ptAtualizarReconhecido) window.__ptAtualizarReconhecido(); if(window.__ptRenderHoje) window.__ptRenderHoje(); }
+    if(tab === "funcionarios"){ window.__ptRenderFuncionarios(); }
+    if(tab === "registros"){ if(window.__ptRenderRegistros) window.__ptRenderRegistros(); }
+    if(tab === "relatorios"){ if(window.__ptRenderFechamentos) window.__ptRenderFechamentos(); }
+    if(tab === "configuracoes"){ atualizarConfSync(); }
+    if(tab !== "ponto" && window.__ptPararCameraPonto) window.__ptPararCameraPonto();
+  });
+});
+
+/* ---- sincronização manual ---- */
+$("pt-btn-sync").addEventListener("click", function(){
+  if(window.__ptSbCycle){ window.__ptSbCycle(true); }
+  setTimeout(atualizarConfSync, 500);
+});
+
+/* ---- modo ponto (quiosque) ---- */
+function quiosqueLigado(){
+  try { return localStorage.getItem(QUIOSQUE_KEY) === "1"; } catch(e){ return false; }
+}
+var chkQ = $("pt-conf-quiosque");
+chkQ.checked = quiosqueLigado();
+chkQ.addEventListener("change", function(){
+  try { localStorage.setItem(QUIOSQUE_KEY, chkQ.checked ? "1" : "0"); } catch(e){}
+  if(window.aplicarPermissoesAbas) window.aplicarPermissoesAbas();
+  if(chkQ.checked){
+    document.querySelectorAll("section.aba").forEach(function(s){ s.classList.toggle("ativa", s.id === "aba-ponto"); });
+    document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){ b.classList.toggle("ativo", b.getAttribute("data-tab") === "ponto"); });
+  }
+});
+$("pt-btn-sair-modo").addEventListener("click", function(){
+  $("pt-sair-senha").value = "";
+  $("pt-sair-erro").style.display = "none";
+  $("pt-modal-sair").style.display = "flex";
+  setTimeout(function(){ $("pt-sair-senha").focus(); }, 100);
+});
+$("pt-sair-cancelar").addEventListener("click", function(){ $("pt-modal-sair").style.display = "none"; });
+$("pt-sair-confirmar").addEventListener("click", async function(){
+  var senha = $("pt-sair-senha").value || "";
+  var erro = $("pt-sair-erro");
+  var s = null;
+  try { s = JSON.parse(localStorage.getItem("mk-sessao-" + APP) || "null"); } catch(e){}
+  if(!s || !s.login){
+    erro.textContent = "Não há sessão ativa neste aparelho. Recarregue o aplicativo.";
+    erro.style.display = "";
+    return;
+  }
+  if(!senha){ erro.textContent = "Digite a senha."; erro.style.display = ""; return; }
+  var btn = $("pt-sair-confirmar");
+  btn.disabled = true;
+  try {
+    var hash = await sha256hex(String(s.login).toLowerCase() + "|" + senha);
+    var r = await fetch(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(String(s.login).toLowerCase()) + "&select=senha_hash", {
+      headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY }
+    });
+    if(!r.ok) throw new Error("http " + r.status);
+    var rows = await r.json();
+    if(rows && rows[0] && String(rows[0].senha_hash || "") === hash){
+      try { localStorage.setItem(QUIOSQUE_KEY, "0"); } catch(e){}
+      chkQ.checked = false;
+      $("pt-modal-sair").style.display = "none";
+      if(window.aplicarPermissoesAbas) window.aplicarPermissoesAbas();
+    } else {
+      erro.textContent = "Senha errada.";
+      erro.style.display = "";
+    }
+  } catch(e){
+    erro.textContent = "Sem internet para conferir a senha. Tente de novo com internet.";
+    erro.style.display = "";
+  }
+  btn.disabled = false;
+});
+
+/* ---- backup JSON ---- */
+$("pt-btn-exportar").addEventListener("click", function(){
+  var dados = {
+    sistema: "controle-de-ponto",
+    exportadoEm: new Date().toISOString(),
+    employees: window.PT.state.employees,
+    records: window.PT.state.records,
+    closures: window.PT.state.closures
+  };
+  var blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "controle-de-ponto-backup-" + P.hojeISO() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  mostrarMsg($("pt-msg-backup"), "Backup exportado.", "sucesso");
+});
+$("pt-btn-importar").addEventListener("click", function(){ $("pt-arquivo-backup").click(); });
+$("pt-arquivo-backup").addEventListener("change", function(){
+  var f = this.files && this.files[0];
+  this.value = "";
+  if(!f) return;
+  var leitor = new FileReader();
+  leitor.onload = function(){
+    try {
+      var dados = JSON.parse(String(leitor.result || ""));
+      if(!dados || (!Array.isArray(dados.employees) && !Array.isArray(dados.records))){
+        throw new Error("formato");
+      }
+      if(Array.isArray(dados.employees)) window.PT.state.employees = dados.employees;
+      if(Array.isArray(dados.records)) window.PT.state.records = dados.records;
+      if(Array.isArray(dados.closures)) window.PT.state.closures = dados.closures;
+      window.PT.salvar();
+      preencherSelectsFuncionarios();
+      mostrarMsg($("pt-msg-backup"), "Backup importado. Confira os dados e sincronize.", "sucesso");
+    } catch(e){
+      mostrarMsg($("pt-msg-backup"), "Arquivo inválido. Use um backup exportado por este sistema.", "erro");
+    }
+  };
+  leitor.readAsText(f);
+});
+
+/* ---- sair (encerrar sessão) ---- */
+$("pt-btn-sair").addEventListener("click", function(){
+  if(!confirm("Encerrar a sessão neste aparelho?")) return;
+  try { localStorage.removeItem("mk-sessao-" + APP); } catch(e){}
+  location.reload();
+});
+
+/* ---- service worker ---- */
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+
+/* ---- inicialização ---- */
+function iniciar(){
+  window.PT.carregar();
+  var hoje = P.hojeISO();
+  $("pt-hoje").textContent = "Hoje: " + hoje.split("-").reverse().join("/");
+  $("pt-reg-data").value = hoje;
+  var agora = new Date();
+  var mesVal = agora.getFullYear() + "-" + ((agora.getMonth() + 1) < 10 ? "0" : "") + (agora.getMonth() + 1);
+  $("pt-rel-mes").value = mesVal;
+  $("pt-rel-quinzena").value = agora.getDate() <= 15 ? "1" : "2";
+  preencherSelectsFuncionarios();
+  if(window.aplicarPermissoesAbas) window.aplicarPermissoesAbas();
+  if(window.__ptRenderHoje) window.__ptRenderHoje();
+  if(quiosqueLigado()){
+    document.querySelectorAll("section.aba").forEach(function(s){ s.classList.toggle("ativa", s.id === "aba-ponto"); });
+    document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){ b.classList.toggle("ativo", b.getAttribute("data-tab") === "ponto"); });
+  }
+}
+if(document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", iniciar);
+} else {
+  iniciar();
+}
+})();
+</script>
+
+<script>
+/* Trava de login da Central — Controle de Ponto (mesmo padrão do Almoxarifado).
+   Só pede login se existir login ativo para "controle-de-ponto" na tabela
+   logins. Sessão 12 h; 5 tentativas erradas bloqueiam 15 min; "Esqueci a
+   senha" grava solicitação em reset_solicitacoes para aprovar na Central.
+   Offline usa o último estado guardado. */
+(function(){
+"use strict";
+var APP = "controle-de-ponto";
+var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var SES_KEY = "mk-sessao-" + APP;
+var TRAVA_KEY = "mk-trava-" + APP;
+var LOGINS_KEY = "mk-logins-" + APP;
+var BLOQ_KEY = "mk-bloq-" + APP;
+var SES_HORAS = 12;
+var MAX_TENT = 5;
+var BLOQ_MIN = 15;
+function $(id){ return document.getElementById(id); }
+function lsGet(k){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
+function show(id){ ["mk-gate-check","mk-gate-locked","mk-gate-login","mk-gate-forgot"].forEach(function(x){ var el = $(x); if(el) el.style.display = (x === id) ? "" : "none"; }); }
+function liberar(){ var g = $("mk-gate"); if(g) g.style.display = "none"; }
+function headers(){ return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json" }; }
+function fetchTimeout(url, opts, ms){
+  var c = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var t = null;
+  if(c){ t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 5000); }
+  var o = opts || {};
+  if(c) o.signal = c.signal;
+  return fetch(url, o).then(function(r){ if(t) clearTimeout(t); return r; }, function(e){ if(t) clearTimeout(t); throw e; });
+}
+function sha256hex(str){
+  if(window.crypto && crypto.subtle && crypto.subtle.digest){
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function(buf){
+      return Array.from(new Uint8Array(buf)).map(function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+    });
+  }
+  return Promise.reject(new Error("SHA-256 indisponivel"));
+}
+function temSistema(sistemas, codigo){
+  if(!sistemas) return false;
+  return String(sistemas).split(",").map(function(s){ return s.trim(); }).indexOf(codigo) !== -1;
+}
+function abasDoRegistro(reg){
+  if(!reg || reg.abas == null) return null;
+  var a = reg.abas;
+  if(typeof a === "string"){ try { a = JSON.parse(a); } catch(e){ return null; } }
+  if(!a || typeof a !== "object") return null;
+  var lista = a[APP];
+  if(!Array.isArray(lista) || !lista.length) return null;
+  return lista.map(function(x){ return String(x); });
+}
+function fetchJsonComAbas(url){
+  return fetchTimeout(url, { headers: headers() }, 5000)
+    .then(function(r){
+      if(r.ok) return r.json();
+      if(url.indexOf(",abas") !== -1){
+        return fetchTimeout(url.replace(",abas", ""), { headers: headers() }, 5000)
+          .then(function(r2){ if(!r2.ok) throw new Error("http " + r2.status); return r2.json(); });
+      }
+      throw new Error("http " + r.status);
+    });
+}
+function sessaoValida(){
+  var s = lsGet(SES_KEY);
+  return !!(s && s.nome && s.exp && Date.now() < s.exp);
+}
+function bloqueioAtivo(){
+  var b = lsGet(BLOQ_KEY);
+  if(b && b.ate && Date.now() < b.ate){ return Math.ceil((b.ate - Date.now()) / 60000); }
+  if(b && b.ate && Date.now() >= b.ate){ lsDel(BLOQ_KEY); }
+  return 0;
+}
+function registrarFalha(){
+  var b = lsGet(BLOQ_KEY) || { n: 0, ate: 0 };
+  b.n = (b.n || 0) + 1;
+  if(b.n >= MAX_TENT){ b.ate = Date.now() + BLOQ_MIN * 60000; b.n = 0; }
+  lsSet(BLOQ_KEY, b);
+  return bloqueioAtivo();
+}
+function validarLogin(registro, senhaHash){
+  if(!registro) return false;
+  if(registro.ativo !== true) return false;
+  if(!temSistema(registro.sistemas, APP)) return false;
+  return String(registro.senha_hash || "") === String(senhaHash || "");
+}
+function entrar(){
+  var mins = bloqueioAtivo();
+  var errEl = $("mk-gate-err");
+  if(mins > 0){ errEl.textContent = "Muitas tentativas erradas. Tente novamente em " + mins + " min."; return; }
+  var login = ($("mk-gate-user").value || "").trim().toLowerCase();
+  var senha = $("mk-gate-pass").value || "";
+  if(!login || !senha){ errEl.textContent = "Digite o login e a senha."; return; }
+  var btn = $("mk-gate-btn");
+  btn.disabled = true; btn.textContent = "Entrando...";
+  errEl.textContent = "";
+  sha256hex(login + "|" + senha).then(function(hash){
+    return fetchJsonComAbas(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=senha_hash,sistemas,ativo,nome,abas")
+      .then(function(rows){
+        var reg = (rows && rows[0]) || null;
+        if(validarLogin(reg, hash)){ return { ok: true, nome: reg.nome, abas: abasDoRegistro(reg) }; }
+        return { ok: false };
+      })
+      .catch(function(){
+        var cache = lsGet(LOGINS_KEY) || [];
+        var reg2 = null;
+        for(var i = 0; i < cache.length; i++){ if(cache[i].login === login){ reg2 = cache[i]; break; } }
+        if(reg2 && validarLogin(reg2, hash)){ return { ok: true, nome: reg2.nome, abas: abasDoRegistro(reg2), offline: true }; }
+        if(!reg2){ throw new Error("sem-conexao"); }
+        return { ok: false };
+      });
+  }).then(function(res){
+    btn.disabled = false; btn.textContent = "Entrar";
+    if(res && res.ok){
+      lsSet(SES_KEY, { nome: res.nome, login: login, exp: Date.now() + SES_HORAS * 3600 * 1000, abas: res.abas || null });
+      liberar();
+      if(window.aplicarPermissoesAbas){ try { window.aplicarPermissoesAbas(); } catch(e){} }
+    } else {
+      var m = registrarFalha();
+      if(m > 0){ errEl.textContent = "Login ou senha errados. Aparelho bloqueado por " + BLOQ_MIN + " minutos."; }
+      else { errEl.textContent = "Login ou senha errados."; }
+    }
+  }).catch(function(e){
+    btn.disabled = false; btn.textContent = "Entrar";
+    if(e && e.message === "sem-conexao"){ errEl.textContent = "Sem internet. Verifique a conexao e tente novamente."; }
+    else { errEl.textContent = "Nao consegui verificar. Tente novamente."; }
+  });
+}
+function pedirReset(){
+  var login = ($("mk-gate-fuser").value || "").trim().toLowerCase();
+  var nova = $("mk-gate-fpass").value || "";
+  var errEl = $("mk-gate-ferr"), okEl = $("mk-gate-fok");
+  errEl.textContent = ""; okEl.textContent = "";
+  if(!login || !nova){ errEl.textContent = "Digite o login e a nova senha."; return; }
+  if(nova.length < 4){ errEl.textContent = "A nova senha precisa ter ao menos 4 caracteres."; return; }
+  var btn = $("mk-gate-fbtn");
+  btn.disabled = true; btn.textContent = "Enviando...";
+  fetchTimeout(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=login", { headers: headers() }, 5000)
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(rows){
+      if(!rows || !rows.length){ throw new Error("login-nao-encontrado"); }
+      return sha256hex(login + "|" + nova);
+    })
+    .then(function(hash){
+      return fetchTimeout(SB_URL + "/rest/v1/reset_solicitacoes", { method: "POST", headers: headers(), body: JSON.stringify({ login: login, nova_senha_hash: hash, status: "pendente" }) }, 5000);
+    })
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r; })
+    .then(function(){
+      btn.disabled = false; btn.textContent = "Pedir nova senha";
+      okEl.textContent = "Pedido enviado. O administrador precisa aprovar na Central.";
+    })
+    .catch(function(e){
+      btn.disabled = false; btn.textContent = "Pedir nova senha";
+      if(e && e.message === "login-nao-encontrado"){ errEl.textContent = "Login nao encontrado."; }
+      else { errEl.textContent = "Sem internet ou erro ao enviar. Tente novamente."; }
+    });
+}
+function main(){
+  $("mk-gate-btn").addEventListener("click", entrar);
+  $("mk-gate-user").addEventListener("keydown", function(e){ if(e.key === "Enter"){ $("mk-gate-pass").focus(); } });
+  $("mk-gate-pass").addEventListener("keydown", function(e){ if(e.key === "Enter"){ entrar(); } });
+  $("mk-gate-forgot-link").addEventListener("click", function(){ show("mk-gate-forgot"); });
+  $("mk-gate-back-link").addEventListener("click", function(){ show("mk-gate-login"); });
+  $("mk-gate-fbtn").addEventListener("click", pedirReset);
+  show("mk-gate-check");
+  fetchTimeout(SB_URL + "/rest/v1/sistemas?codigo=eq." + encodeURIComponent(APP) + "&select=travado", { headers: headers() }, 5000)
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(rows){ return !!(rows && rows[0] && rows[0].travado === true); })
+    .catch(function(){ return null; })
+    .then(function(travado){
+      var cache = lsGet(TRAVA_KEY) || {};
+      if(travado === null){ travado = cache.travado === true; }
+      if(travado === true){
+        lsSet(TRAVA_KEY, { travado: true, temLogin: cache.temLogin === true, ts: Date.now() });
+        show("mk-gate-locked");
+        return;
+      }
+      if(sessaoValida()){
+        liberar();
+        if(window.aplicarPermissoesAbas){ try { window.aplicarPermissoesAbas(); } catch(e){} }
+        return;
+      }
+      return fetchJsonComAbas(SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome,abas")
+        .then(function(rows){
+          var lista = (rows || []).filter(function(x){ return temSistema(x.sistemas, APP); });
+          var temLogin = lista.length > 0;
+          lsSet(TRAVA_KEY, { travado: false, temLogin: temLogin, ts: Date.now() });
+          if(temLogin){ lsSet(LOGINS_KEY, lista); show("mk-gate-login"); }
+          else { lsDel(LOGINS_KEY); liberar(); }
+        })
+        .catch(function(){
+          var c2 = lsGet(TRAVA_KEY) || {};
+          if(c2.temLogin === true){ show("mk-gate-login"); }
+          else { liberar(); }
+        });
+    })
+    .catch(function(){ liberar(); });
+}
+try { main(); } catch(e){ try { liberar(); } catch(e2){} }
+})();
+</script>
+
+<script>
+/* ==========================================================================
+   Sincronização Supabase — Controle de Ponto (MK Audiovisual)
+   Projeto: central-uso-mk (pxgseazqbdsiqinrosio)
+   Padrão igual ao do Almoxarifado: outbox offline, upsert, pull "última
+   escrita vence", ciclo de 60 s, botão "Sincronizar agora", indicador de
+   estado e proteção contra aparelho em branco apagar o banco (um aparelho
+   em branco nunca enfileira deletes: o mapa de sincronização é descartado
+   e o próximo pull baixa tudo de novo). Exclusões vão para a tabela
+   compartilhada exp_exclusoes com sistema = 'controle-de-ponto' e servem
+   também de lápide. Cada pull baixa até 1000 linhas por tabela.
+   ========================================================================== */
+(function(){
+"use strict";
+var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var APP = "controle-de-ponto";
+var MAP_KEY = "pt-sb-map-v1";
+var OUT_KEY = "pt-sb-outbox-v1";
+var EXC_KEY = "pt-sb-exc-outbox-v1";
+var CYCLE_MS = 60000;
+var loaded = false;
+var cycling = false;
+var lastStatus = "Ainda não sincronizado.";
+
+function nowIso(){ return new Date().toISOString(); }
+function headers(){ return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" }; }
+function headersUpsert(){ return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "return=minimal,resolution=merge-duplicates" }; }
+function lsGet(k, fb){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch(e){ return fb; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function getMap(){ return lsGet(MAP_KEY, {}); }
+function setMap(m){ lsSet(MAP_KEY, m); }
+function getOutbox(){ return lsGet(OUT_KEY, []); }
+function setOutbox(o){ lsSet(OUT_KEY, o); }
+function getExcOutbox(){ return lsGet(EXC_KEY, []); }
+function setExcOutbox(o){ lsSet(EXC_KEY, o); }
+function fetchTimeout(url, opts, ms){
+  var c = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var t = null;
+  if(c){ t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 8000); }
+  var o = opts || {};
+  if(c) o.signal = c.signal;
+  return fetch(url, o).then(function(r){ if(t) clearTimeout(t); return r; }, function(e){ if(t) clearTimeout(t); throw e; });
+}
+function setStatus(text){
+  lastStatus = text;
+  var el = document.getElementById("pt-sync-status");
+  if(el){
+    el.textContent = text;
+    el.className = text.indexOf("Sincronizado") === 0 ? "ok" : (text.indexOf("Falha") === 0 || text.indexOf("Sem internet") === 0 ? "erro" : "");
+    el.id = "pt-sync-status";
+  }
+  var conf = document.getElementById("pt-conf-status");
+  if(conf){ conf.textContent = text; }
+}
+function porQuem(){
+  var nome = "sem login", login = "sem login";
+  try {
+    var s = JSON.parse(localStorage.getItem("mk-sessao-" + APP) || "null");
+    if(s && s.nome){ nome = s.nome; login = s.login || "sem login"; }
+  } catch(e){}
+  return { nome: nome, login: login };
+}
+
+/* ---- conversão local <-> banco ---- */
+function empToRow(e){ return { id: e.id, nome: e.nome || "", cargo: e.cargo || "", foto: e.foto || null, descritor: e.descritor || null, almoco_saida: e.almocoSaida || "12:00", almoco_retorno: e.almocoRetorno || "13:00", ativo: e.ativo !== false, criado_em: e.criadoEm || nowIso(), atualizado_em: e.atualizadoEm || nowIso() }; }
+function empFromRow(r){ return { id: r.id, nome: r.nome || "", cargo: r.cargo || "", foto: r.foto || null, descritor: r.descritor || null, almocoSaida: r.almoco_saida || "12:00", almocoRetorno: r.almoco_retorno || "13:00", ativo: r.ativo !== false, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
+function recToRow(r){ return { id: r.id, funcionario_id: r.funcionarioId || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: (r.latitude == null ? null : Number(r.latitude)), longitude: (r.longitude == null ? null : Number(r.longitude)), foto_verificacao: r.fotoVerificacao || null, confianca: (r.confianca == null ? null : Number(r.confianca)), registrado_em: r.registradoEm || nowIso(), atualizado_em: r.atualizadoEm || nowIso() }; }
+function recFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: r.latitude, longitude: r.longitude, fotoVerificacao: r.foto_verificacao || null, confianca: r.confianca, registradoEm: r.registrado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
+function fecToRow(f){ return { id: f.id, funcionario_id: f.funcionarioId || "", periodo_inicio: f.periodoInicio || null, periodo_fim: f.periodoFim || null, total_horas: Number(f.totalHoras || 0), horas_extras: Number(f.horasExtras || 0), assinatura: f.assinatura || null, assinado_em: f.assinadoEm || null, criado_em: f.criadoEm || nowIso(), atualizado_em: f.atualizadoEm || nowIso() }; }
+function fecFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", periodoInicio: r.periodo_inicio || null, periodoFim: r.periodo_fim || null, totalHoras: Number(r.total_horas || 0), horasExtras: Number(r.horas_extras || 0), assinatura: r.assinatura || null, assinadoEm: r.assinado_em || null, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
+
+var TABLES = [
+  { key: "employees", table: "pt_employees", keyCol: "id", keyOf: function(e){ return e.id; }, toRow: empToRow, fromRow: empFromRow },
+  { key: "records", table: "pt_records", keyCol: "id", keyOf: function(r){ return r.id; }, toRow: recToRow, fromRow: recFromRow },
+  { key: "closures", table: "pt_closures", keyCol: "id", keyOf: function(f){ return f.id; }, toRow: fecToRow, fromRow: fecFromRow }
+];
+var EXC_LOCAL = { funcionario: "employees", registro: "records", fechamento: "closures" };
+var EXC_KEYOF = { funcionario: function(x){ return x.id; }, registro: function(x){ return x.id; }, fechamento: function(x){ return x.id; } };
+
+function tableOf(key){ for(var i = 0; i < TABLES.length; i++){ if(TABLES[i].key === key) return TABLES[i]; } return null; }
+function localList(key){ if(!window.PT || !window.PT.state) return []; var v = window.PT.state[key]; return Array.isArray(v) ? v : []; }
+
+function onLocalChange(){
+  if(!loaded || !window.PT || !window.PT.state) return;
+  var map = getMap();
+  var outbox = getOutbox();
+  var changed = false;
+  TABLES.forEach(function(t){
+    var list = localList(t.key);
+    var m = map[t.table] || {};
+    if(!list.length && Object.keys(m).length){
+      /* Proteção contra aparelho em branco: lista vazia mas o mapa tem
+         chaves — descarta só o registro antigo; o próximo pull baixa
+         tudo de novo. Nunca enfileira deletes por lista vazia. */
+      map[t.table] = {};
+      changed = true;
+      return;
+    }
+    list.forEach(function(row){
+      var k = t.keyOf(row);
+      if(!k) return;
+      var ts = row.atualizadoEm || row.criadoEm || nowIso();
+      if(m[k] !== ts){
+        m[k] = ts;
+        var exists = false;
+        for(var i = 0; i < outbox.length; i++){ if(outbox[i].table === t.table && String(outbox[i].key) === String(k)){ outbox[i].row = t.toRow(row); exists = true; break; } }
+        if(!exists){ outbox.push({ table: t.table, key: k, row: t.toRow(row) }); }
+        changed = true;
+      }
+    });
+    map[t.table] = m;
+  });
+  if(changed){ setMap(map); setOutbox(outbox); }
+}
+
+function registrarExclusao(listKey, table, key, tipo, resumo){
+  if(!window.PT || !window.PT.state) return;
+  var quem = porQuem();
+  var exc = {
+    id: "exc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+    sistema: APP, tipo: tipo, resumo: resumo || tipo,
+    item_id: String(key), por_nome: quem.nome, por_login: quem.login,
+    criado_em: nowIso(), updated_at: nowIso()
+  };
+  var excOut = getExcOutbox();
+  excOut.push(exc);
+  setExcOutbox(excOut);
+  var map = getMap();
+  if(map[table]){ delete map[table][String(key)]; setMap(map); }
+  var outbox = getOutbox().filter(function(o){ return !(o.table === table && String(o.key) === String(key)); });
+  setOutbox(outbox);
+  try {
+    var localKey = EXC_LOCAL[tipo];
+    if(localKey){
+      var keyOf = EXC_KEYOF[tipo];
+      window.PT.state[localKey] = (window.PT.state[localKey] || []).filter(function(x){ return String(keyOf(x)) !== String(key); });
+    }
+  } catch(e){}
+}
+
+function applyRemoteRow(t, r){
+  var list = localList(t.key);
+  var row = t.fromRow(r);
+  var k = t.keyOf(row);
+  var idx = -1;
+  for(var i = 0; i < list.length; i++){ if(String(t.keyOf(list[i])) === String(k)){ idx = i; break; } }
+  var remoteTs = Date.parse(r.atualizado_em || "") || 0;
+  var localTs = 0;
+  if(idx >= 0){ localTs = Date.parse(list[idx].atualizadoEm || list[idx].criadoEm || "") || 0; }
+  if(idx < 0){ list.push(row); return true; }
+  if(remoteTs > localTs){ list[idx] = row; return true; }
+  return false;
+}
+function applyExclusaoRow(r){
+  if(!r || r.sistema !== APP) return false;
+  var localKey = EXC_LOCAL[r.tipo];
+  if(!localKey || !window.PT || !window.PT.state) return false;
+  var keyOf = EXC_KEYOF[r.tipo];
+  var before = (window.PT.state[localKey] || []).length;
+  window.PT.state[localKey] = (window.PT.state[localKey] || []).filter(function(x){ return String(keyOf(x)) !== String(r.item_id); });
+  var map = getMap();
+  var t = tableOf(localKey);
+  if(t && map[t.table]){ delete map[t.table][String(r.item_id)]; setMap(map); }
+  return (window.PT.state[localKey] || []).length !== before;
+}
+
+function flushOutbox(){
+  var outbox = getOutbox();
+  var excOut = getExcOutbox();
+  var chain = Promise.resolve();
+  outbox.slice().forEach(function(entry){
+    chain = chain.then(function(){
+      return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(entry.row) }, 8000)
+        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); })
+        .then(function(){
+          var cur = getOutbox().filter(function(o){ return !(o.table === entry.table && String(o.key) === String(entry.key)); });
+          setOutbox(cur);
+        })
+        .catch(function(){ /* fica na fila para a próxima tentativa */ });
+    });
+  });
+  excOut.slice().forEach(function(exc){
+    chain = chain.then(function(){
+      return fetchTimeout(SB_URL + "/rest/v1/exp_exclusoes", { method: "POST", headers: headersUpsert(), body: JSON.stringify(exc) }, 8000)
+        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); })
+        .then(function(){
+          var cur = getExcOutbox().filter(function(x){ return x.id !== exc.id; });
+          setExcOutbox(cur);
+        })
+        .catch(function(){});
+    });
+  });
+  return chain;
+}
+function pullAll(){
+  var changed = false;
+  var chain = Promise.resolve();
+  TABLES.forEach(function(t){
+    chain = chain.then(function(){
+      return fetchTimeout(SB_URL + "/rest/v1/" + t.table + "?select=*&limit=1000&order=atualizado_em.desc", { headers: headers() }, 10000)
+        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+        .then(function(rows){
+          (rows || []).forEach(function(r){ if(applyRemoteRow(t, r)) changed = true; });
+          var map = getMap();
+          var m = map[t.table] || {};
+          (rows || []).forEach(function(r){ var k = String(r[t.keyCol]); if(k && !m[k]) m[k] = r.atualizado_em || nowIso(); });
+          map[t.table] = m;
+          setMap(map);
+        })
+        .catch(function(){});
+    });
+  });
+  chain = chain.then(function(){
+    return fetchTimeout(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&limit=1000&order=criado_em.desc", { headers: headers() }, 10000)
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function(rows){ (rows || []).forEach(function(r){ if(applyExclusaoRow(r)) changed = true; }); })
+      .catch(function(){});
+  });
+  return chain.then(function(){ return changed; });
+}
+function maybeRender(){
+  try {
+    if(window.__ptPreencherSelects) window.__ptPreencherSelects();
+    if(window.__ptRenderFuncionarios) window.__ptRenderFuncionarios();
+    if(window.__ptRenderRegistros) window.__ptRenderRegistros();
+    if(window.__ptRenderFechamentos) window.__ptRenderFechamentos();
+    if(window.__ptRenderHoje) window.__ptRenderHoje();
+    if(window.__ptAtualizarReconhecido) window.__ptAtualizarReconhecido();
+    if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync();
+  } catch(e){}
+}
+function cycle(force){
+  if(cycling || !loaded) return Promise.resolve(false);
+  if(!navigator.onLine){ setStatus("Sem internet — dados salvos neste aparelho."); return Promise.resolve(false); }
+  cycling = true;
+  if(force) setStatus("Sincronizando agora...");
+  else setStatus("Sincronizando...");
+  return flushOutbox()
+    .then(function(){ return pullAll(); })
+    .then(function(changed){
+      try { if(window.PT) window.PT.salvar(); } catch(e){}
+      if(changed) maybeRender();
+      setStatus("Sincronizado — " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".");
+      return true;
+    })
+    .catch(function(){ setStatus("Falha na sincronização — tentando de novo em 1 min."); return false; })
+    .then(function(v){ cycling = false; return v; });
+}
+
+window.__ptSbOnLocalChange = onLocalChange;
+window.__ptSbCycle = cycle;
+window.__ptSbRegistrarExclusao = registrarExclusao;
+window.__ptSbStatus = function(){
+  return { texto: lastStatus, pendentes: getOutbox().length + getExcOutbox().length };
+};
+window.__ptSbTables = TABLES.map(function(t){ return t.table; }).concat(["exp_exclusoes"]);
+
+/* marca como carregado depois do primeiro ciclo de leitura local;
+   num aparelho novo, nada é enviado antes do primeiro pull completo */
+function marcarCarregado(){
+  if(loaded) return;
+  loaded = true;
+  try { onLocalChange(); } catch(e){}
+  setTimeout(function(){ cycle(false); }, 1500);
+}
+if(document.readyState === "complete"){ setTimeout(marcarCarregado, 400); }
+else { window.addEventListener("load", function(){ setTimeout(marcarCarregado, 400); }); }
+setInterval(function(){ if(loaded && navigator.onLine){ cycle(false); } }, CYCLE_MS);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && loaded && navigator.onLine){ cycle(false); } });
+window.addEventListener("online", function(){ if(loaded){ cycle(false); } });
+window.addEventListener("focus", function(){ if(loaded && navigator.onLine){ cycle(false); } });
+})();
+</script>
+
+<script>
+/* Rastreador de uso — Central de Uso MK (Supabase) */
+(function(){
+  var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+  var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+  var APP = "controle-de-ponto";
+  var device = null;
+  try {
+    device = localStorage.getItem("mk-device-id");
+    if(!device){ device = "d" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("mk-device-id", device); }
+  } catch(e){ device = "anon"; }
+  function log(event){
+    try {
+      var body = { app: APP, event: event, device: device };
+      try { var s = JSON.parse(localStorage.getItem("mk-sessao-" + APP) || "null"); if(s && s.nome && s.exp && Date.now() < s.exp){ body.usuario = s.nome; } } catch(e){}
+      var hdrs = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
+      fetch(SB_URL + "/rest/v1/uso_mk", { method: "POST", headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" }, body: JSON.stringify(body) }).then(function(r){
+        if(!r.ok && body.usuario){
+          fetch(SB_URL + "/rest/v1/uso_mk", { method: "POST", headers: hdrs, body: JSON.stringify({ app: APP, event: event, device: device }) }).catch(function(){});
+        }
+      }).catch(function(){});
+    } catch(e){}
+  }
+  window.__mkLogUso = log;
+  if(document.readyState === "complete"){ log("abriu"); }
+  else { window.addEventListener("load", function(){ log("abriu"); }); }
+})();
+</script>
+
+<script>
+/* Proteção do crédito do desenvolvedor — recoloca o nome se removerem da tela */
+(function(){
+  var NAME = "Claudinho Maceió";
+  function ensureCredit(){
+    var el = document.getElementById("mk-dev-credit");
+    if(!el || el.textContent.indexOf(NAME) === -1){
+      if(el) el.remove();
+      var f = document.createElement("footer");
+      f.id = "mk-dev-credit";
+      f.style.cssText = "text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75";
+      f.innerHTML = "Desenvolvido por <b>" + NAME + "</b>";
+      document.body.appendChild(f);
+    }
+  }
+  if(document.body){ ensureCredit(); }
+  else { document.addEventListener("DOMContentLoaded", ensureCredit); }
+  if(window.MutationObserver && document.body){
+    new MutationObserver(function(){ ensureCredit(); }).observe(document.body, {childList:true, subtree:true, characterData:true});
+  }
+  setInterval(ensureCredit, 5000);
+})();
+</script>
+
+</body>
+</html>
