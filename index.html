@@ -117,7 +117,7 @@ footer{color:#64748b}
     <div class="mk-logo">🔒</div>
     <h1>Verificando acesso...</h1>
     <div class="mk-spin"></div>
-    <p>Um momento, conferindo com a Central.</p>
+    <p id="mk-gate-check-msg">Um momento, conferindo com a Central.</p>
   </div>
   <div class="mk-box" id="mk-gate-locked" style="display:none">
     <div class="mk-logo">⛔</div>
@@ -585,11 +585,24 @@ function mostrarMsg(el, texto, tipo){
 function carregarScript(src){
   return new Promise(function(resolve, reject){
     var ex = document.querySelector('script[src="' + src + '"]');
-    if(ex){ resolve(); return; }
+    if(ex){
+      /* A tag existe mas a biblioteca não carregou (tentativa anterior
+         falhou): remove a tag velha e tenta baixar de novo, em vez de
+         fingir que carregou. */
+      if(window.faceapi){ resolve(); return; }
+      try { ex.parentNode.removeChild(ex); } catch(e){}
+    }
     var s = document.createElement("script");
     s.src = src;
-    s.onload = function(){ resolve(); };
-    s.onerror = function(){ reject(new Error("falha ao carregar " + src)); };
+    var feito = false;
+    var timer = setTimeout(function(){
+      if(feito) return;
+      feito = true;
+      try { s.parentNode.removeChild(s); } catch(e){}
+      reject(new Error("tempo esgotado ao carregar " + src));
+    }, 20000);
+    s.onload = function(){ if(feito) return; feito = true; clearTimeout(timer); resolve(); };
+    s.onerror = function(){ if(feito) return; feito = true; clearTimeout(timer); reject(new Error("falha ao carregar " + src)); };
     document.head.appendChild(s);
   });
 }
@@ -635,6 +648,8 @@ function sessaoAtual(){
 }
 function abasLiberadas(){
   var s = sessaoAtual();
+  /* Administrador mestre vê todas as abas (igual à Frota v2). */
+  if(s && (s.admin === true || String(s.login || "").toLowerCase() === "claudinho")) return ABAS_TODAS.slice();
   if(!s || !s.abas || !s.abas.length) return ABAS_TODAS.slice();
   return ABAS_TODAS.filter(function(t){ return s.abas.indexOf(t) !== -1; });
 }
@@ -945,17 +960,39 @@ function avisoCamera(html, tipo){
   var el = $("pt-aviso-camera");
   el.innerHTML = html ? ('<div class="' + (tipo || "aviso") + '">' + html + "</div>") : "";
 }
+/* CORREÇÃO 2026-12-11 (v2): a detecção ao vivo NUNCA pode falhar em
+   silêncio. Causa real do bug relatado: em detectarUmaVez o `return` do
+   ramo "nenhum rosto" saía da função SEM zerar `detectando` — o primeiro
+   quadro sem rosto travava a detecção para sempre (nenhum quadrado, botão
+   sempre desabilitado). Agora o `finally` sempre zera `detectando`, a
+   detecção só começa com facePronto, e qualquer falha mostra o motivo em
+   português na tela. */
+var faceCarregado = false;
+var faceErro = null;
+var falhasDeteccao = 0;
+var MAX_FALHAS_DETECCAO = 3;
+function estadoFace(){ return { carregado: faceCarregado, erro: faceErro, falhas: falhasDeteccao }; }
+window.__ptFaceEstado = estadoFace;
 async function ligarCameraPonto(){
   var v = $("pt-video");
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     avisoCamera("Este aparelho ou navegador não suporta câmera aqui. O aplicativo continua funcionando nas outras abas.", "aviso");
     return;
   }
+  faceErro = null;
+  falhasDeteccao = 0;
+  $("pt-btn-camera").disabled = true;
+  $("pt-btn-bater").disabled = true;
   avisoCamera("Carregando o reconhecimento facial... (na primeira vez precisa de internet)", "aviso");
   try {
     await window.__ptCarregarFace();
+    faceCarregado = true;
   } catch(e){
-    avisoCamera("Não consegui carregar o reconhecimento facial: " + esc(e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.", "erro");
+    faceCarregado = false;
+    faceErro = "Não consegui carregar o reconhecimento facial: " + (e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.";
+    avisoCamera(faceErro, "erro");
+    $("pt-btn-camera").disabled = false;
+    atualizarReconhecido();
     return;
   }
   try {
@@ -965,9 +1002,13 @@ async function ligarCameraPonto(){
     $("pt-btn-camera").disabled = true;
     $("pt-btn-camera-off").disabled = false;
     avisoCamera("");
+    desenharGuia();
     iniciarDeteccao();
   } catch(e){
-    avisoCamera("Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.", "erro");
+    faceErro = "Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.";
+    avisoCamera(faceErro, "erro");
+    $("pt-btn-camera").disabled = false;
+    atualizarReconhecido();
   }
 }
 function pararCameraPonto(){
@@ -979,6 +1020,8 @@ function pararCameraPonto(){
   if(cv){ var ctx = cv.getContext("2d"); if(ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
   $("pt-btn-camera").disabled = false;
   $("pt-btn-camera-off").disabled = true;
+  faceErro = null;
+  falhasDeteccao = 0;
   reconhecido = null;
   reconhecidoFoto = null;
   atualizarReconhecido();
@@ -986,37 +1029,104 @@ function pararCameraPonto(){
 window.__ptPararCameraPonto = pararCameraPonto;
 window.__ptLigarCameraPonto = ligarCameraPonto;
 
-function desenharCaixa(box, cor, texto){
+/* O vídeo é exibido com object-fit:cover dentro de um quadro 3/4, então o
+   tamanho exibido NÃO é videoWidth/videoHeight: o conteúdo é ampliado e
+   cortado. O overlay usa o tamanho EXIBIDO (clientWidth/clientHeight) e
+   as coordenadas da caixa são convertidas com a mesma escala e o mesmo
+   corte do object-fit:cover — senão o quadrado sai desalinhado do rosto. */
+function medidasVideo(){
   var v = $("pt-video");
+  if(!v) return null;
+  var vw = v.videoWidth || 0, vh = v.videoHeight || 0;
+  var dw = v.clientWidth || 0, dh = v.clientHeight || 0;
+  if(!vw || !vh || !dw || !dh) return null;
+  var escala = Math.max(dw / vw, dh / vh);
+  return { vw: vw, vh: vh, dw: dw, dh: dh, escala: escala, offX: (dw - vw * escala) / 2, offY: (dh - vh * escala) / 2 };
+}
+function prepararOverlay(){
   var cv = $("pt-overlay");
-  if(!v || !cv) return;
-  var w = v.videoWidth || v.clientWidth || 640;
-  var h = v.videoHeight || v.clientHeight || 480;
-  cv.width = w; cv.height = h;
+  if(!cv) return null;
+  var m = medidasVideo();
+  if(!m) return null;
+  if(cv.width !== m.dw || cv.height !== m.dh){ cv.width = m.dw; cv.height = m.dh; }
   var ctx = cv.getContext("2d");
-  ctx.clearRect(0, 0, w, h);
+  if(!ctx) return null;
+  ctx.clearRect(0, 0, m.dw, m.dh);
+  return { cv: cv, ctx: ctx, m: m };
+}
+function caixaParaTela(box, m){
+  return { x: box.x * m.escala + m.offX, y: box.y * m.escala + m.offY, width: box.width * m.escala, height: box.height * m.escala };
+}
+function desenharCaixa(box, cor, texto){
+  var o = prepararOverlay();
+  if(!o) return;
   if(!box) return;
-  ctx.strokeStyle = cor || "#d4af37";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(box.x, box.y, box.width, box.height);
+  var b = caixaParaTela(box, o.m);
+  o.ctx.strokeStyle = cor || "#d4af37";
+  o.ctx.lineWidth = 3;
+  o.ctx.strokeRect(b.x, b.y, b.width, b.height);
   if(texto){
-    ctx.fillStyle = cor || "#d4af37";
-    ctx.font = "bold 20px system-ui, sans-serif";
-    ctx.fillText(texto, box.x + 4, box.y - 8 > 20 ? box.y - 8 : box.y + 24);
+    o.ctx.fillStyle = cor || "#d4af37";
+    var fs = Math.max(14, Math.round(o.m.dw * 0.045));
+    o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
+    var ty = (b.y - 8 > fs) ? b.y - 8 : b.y + b.height + fs + 4;
+    if(ty > o.m.dh - 4) ty = o.m.dh - 4;
+    o.ctx.fillText(texto, b.x + 4, ty);
   }
 }
+/* Guia fixo: aparece sempre que a câmera está ligada e nenhum rosto foi
+   detectado, para o usuário saber onde colocar o rosto. */
+function desenharGuia(){
+  var o = prepararOverlay();
+  if(!o) return false;
+  var dw = o.m.dw, dh = o.m.dh;
+  var gw = Math.min(dw * 0.62, dh * 0.5);
+  var gh = gw * 1.25;
+  if(gh > dh * 0.66){ gh = dh * 0.66; gw = gh / 1.25; }
+  var gx = (dw - gw) / 2, gy = (dh - gh) / 2;
+  o.ctx.strokeStyle = "#d4af37";
+  o.ctx.lineWidth = 3;
+  o.ctx.setLineDash([10, 8]);
+  o.ctx.strokeRect(gx, gy, gw, gh);
+  o.ctx.setLineDash([]);
+  var fs = Math.max(13, Math.round(dw * 0.042));
+  o.ctx.fillStyle = "#d4af37";
+  o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
+  o.ctx.textAlign = "center";
+  var ty = (gy + gh + fs + 8 <= dh - 4) ? gy + gh + fs + 8 : gy - 8;
+  if(ty < fs) ty = fs;
+  o.ctx.fillText("Enquadre o rosto aqui", dw / 2, ty);
+  o.ctx.textAlign = "left";
+  return true;
+}
+function pararDeteccaoComErro(msg){
+  if(pontoTimer){ clearInterval(pontoTimer); pontoTimer = null; }
+  faceErro = msg;
+  avisoCamera(msg, "erro");
+  desenharGuia();
+  atualizarReconhecido();
+}
+window.__ptDesenharCaixa = desenharCaixa;
+window.__ptDesenharGuia = desenharGuia;
+window.__ptMedidasVideo = medidasVideo;
+window.__ptCaixaParaTela = caixaParaTela;
 async function detectarUmaVez(){
   if(detectando || !pontoStream) return;
+  if(!faceCarregado || !window.faceapi){
+    pararDeteccaoComErro("O reconhecimento facial não carregou. Toque em Desligar câmera e depois em Ligar câmera de novo, com internet.");
+    return;
+  }
   var v = $("pt-video");
-  if(!v || v.readyState < 2) return;
+  if(!v || v.readyState < 2){ desenharGuia(); return; }
   detectando = true;
   try {
     var det = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
       .withFaceLandmarks().withFaceDescriptor();
+    falhasDeteccao = 0;
     if(!det || !det.descriptor){
       reconhecido = null;
       reconhecidoFoto = null;
-      desenharCaixa(null);
+      desenharGuia();
       atualizarReconhecido();
       return;
     }
@@ -1032,15 +1142,29 @@ async function detectarUmaVez(){
     }
     atualizarReconhecido();
   } catch(e){
-    /* ignora falha isolada da detecção; o próximo ciclo tenta de novo */
+    falhasDeteccao++;
+    if(falhasDeteccao >= MAX_FALHAS_DETECCAO){
+      pararDeteccaoComErro("O reconhecimento facial parou de responder. Feche a câmera e ligue de novo com internet.");
+    } else {
+      desenharGuia();
+    }
+  } finally {
+    detectando = false;
   }
-  detectando = false;
 }
+window.__ptDetectarUmaVez = detectarUmaVez;
 function iniciarDeteccao(){
+  if(!faceCarregado || !window.faceapi){
+    pararDeteccaoComErro("O reconhecimento facial não carregou. Toque em Desligar câmera e depois em Ligar câmera de novo, com internet.");
+    return;
+  }
   if(pontoTimer) clearInterval(pontoTimer);
+  falhasDeteccao = 0;
+  faceErro = null;
   detectarUmaVez();
   pontoTimer = setInterval(detectarUmaVez, 1200);
 }
+window.__ptIniciarDeteccao = iniciarDeteccao;
 function registrosHojeDe(funcionarioId){
   var hoje = P.hojeISO();
   return window.PT.state.records.filter(function(r){ return r.funcionarioId === funcionarioId && r.data === hoje; });
@@ -1051,6 +1175,14 @@ function atualizarReconhecido(){
   var btnExtra = $("pt-btn-extra");
   var proxEl = $("pt-proximo");
   btnExtra.style.display = "none";
+  if(faceErro){
+    box.innerHTML = '<p style="color:#b91c1c">' + esc(faceErro) + '</p>';
+    btn.disabled = true;
+    btn.title = faceErro;
+    proxEl.textContent = "";
+    return;
+  }
+  btn.title = "";
   if(!reconhecido){
     box.innerHTML = '<p style="color:#64748b">Aguardando um rosto na câmera...</p>';
     btn.disabled = true;
@@ -1525,54 +1657,273 @@ function assinaturaNoPdf(doc, y, xIni, largura){
   }
   return y + 40;
 }
+/* ---- Cartão de ponto clássico — modelo original (foto do usuário) ----
+   2 páginas A4, papel bege, igual ao cartão físico:
+   - página 1 (frente) = 1ª QUINZENA (dias 1–15): Nº, HORÁRIO, NOME, CARGO,
+     MÊS, grade MANHÃ/TARDE/EXTRA + HORAS NORMAIS/EXTRAS, OBSERVAÇÕES.
+   - página 2 (verso) = 2ª QUINZENA (dias 16–31): quadro de salário
+     (NORMAIS, D. REM., EXTRAS, AD. NOT., SALÁRIO FAMÍLIA, SOMA, INSS,
+     TOTAL DO DESCONTO, SALDO A RECEBER), grade, "RECEBI O SALDO ACIMA
+     MENCIONADO" e assinatura do empregado.
+   O sistema PREENCHE O CARTÃO SOZINHO: as batidas do fechamento caem
+   direto nas células certas — ninguém digita hora nenhuma. Os campos de
+   valores que o sistema não conhece (A R$, TOTAIS, SALÁRIO FAMÍLIA, INSS,
+   descontos, saldo) ficam em branco para preencher à mão, como no cartão
+   original. Grade (9 colunas): Nº | HORAS NORMAIS | MANHÃ E/S | TARDE E/S
+   | EXTRA E/S | HORAS EXTRAS. A saída de hora extra vai na coluna
+   EXTRA/SAÍDA (a saída normal vai em TARDE/SAÍDA). */
+var CARTAO_BEGE = [243, 232, 203];
+var CARTAO_TINTA = [43, 36, 26];
+var CARTAO_LINHA = [84, 70, 52];
+var CARTAO_MESES = ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+function cartaoHora(v){ return (!v || v === "--:--") ? "" : String(v).slice(0, 5); }
+function cartaoDuracao(min){
+  if(min == null || isNaN(min) || min <= 0) return "";
+  return P.formatarDuracao(min);
+}
+function cartaoMesAno(f){
+  var p = String(f.periodoInicio || "").split("-");
+  if(p.length !== 3) return "";
+  return CARTAO_MESES[Number(p[1]) - 1] + " DE " + p[0];
+}
+function cartaoLinhaDia(f, diaISO){
+  var l = null;
+  (f.linhas || []).forEach(function(x){ if(x.dia === diaISO) l = x; });
+  var dia = String(Number(diaISO.slice(8, 10))); /* sem zero à esquerda, como no cartão original: 1, 2, ... 15 */
+  if(!l) return { dia: dia, normais: "", entrada: "", saidaAlmoco: "", retorno: "", saida: "", extraEntrada: "", extraSaida: "", extras: "" };
+  return {
+    dia: dia,
+    normais: cartaoDuracao(Math.max(0, (l.horasMin || 0) - (l.extrasMin || 0))),
+    entrada: cartaoHora(l.entrada),
+    saidaAlmoco: cartaoHora(l.saidaAlmoco),
+    retorno: cartaoHora(l.retorno),
+    saida: l.saidaExtra ? "" : cartaoHora(l.saida),
+    extraEntrada: "",
+    extraSaida: l.saidaExtra ? cartaoHora(l.saida) : "",
+    extras: cartaoDuracao(l.extrasMin)
+  };
+}
+function cartaoAssinaturaImg(){
+  var ass = assinaturaBase64();
+  if(ass) return ass;
+  var f = fechamentoAtual, guardada = null;
+  window.PT.state.closures.forEach(function(c){
+    if(c.funcionarioId === f.funcionarioId && c.periodoInicio === f.periodoInicio && c.periodoFim === f.periodoFim && c.assinatura) guardada = c.assinatura;
+  });
+  return guardada;
+}
+/* CORREÇÃO 2026-12-11 (v2): o rótulo vertical NÃO pode passar do cabeçalho.
+   "HORAS NORMAIS" a 7 pt mede 21,2 mm e o cabeçalho tinha 18 mm — o texto
+   invadia as 3 primeiras linhas e ficava por cima dos valores ("8h00",
+   "2h00"). Dois erros juntos: (1) os sinais estavam trocados — com
+   ângulo 270 o jsPDF desenha o texto PARA BAIXO a partir do ponto dado,
+   então para centralizar em `cy` o início é `cy - larg/2` (e com ângulo
+   90 é o contrário); o código original usava `cy + larg/2` no 270 e
+   empurrava o rótulo inteiro para baixo do cabeçalho. (2) A fonte agora
+   encolhe até o texto caber dentro do cabeçalho (com 1 mm de folga em
+   cima e embaixo) e o cabeçalho cresceu para 22 mm, então o rótulo fica
+   legível (~6,5 pt) e nunca toca nos valores. */
+function cartaoTextoVertical(doc, txt, cx, cy, angulo, tamanho, alturaMax){
+  doc.setFont("helvetica", "bold");
+  var tam = tamanho || 7;
+  doc.setFontSize(tam);
+  var largTxt = doc.getTextWidth(txt);
+  if(alturaMax){
+    var max = alturaMax - 2;
+    while(largTxt > max && tam > 4){
+      tam -= 0.5;
+      doc.setFontSize(tam);
+      largTxt = doc.getTextWidth(txt);
+    }
+  }
+  if(angulo === 270){
+    /* 270º: o texto corre para baixo a partir do ponto — início em cy - larg/2. */
+    doc.text(txt, cx - 1, cy - largTxt / 2, { angle: 270 });
+  } else {
+    /* 90º: o texto corre para cima a partir do ponto — início em cy + larg/2. */
+    doc.text(txt, cx + 1, cy + largTxt / 2, { angle: 90 });
+  }
+}
+function cartaoGrade(doc, x0, y0, largura, dias, f){
+  var larg = [12, 18, 23.67, 23.67, 23.67, 23.67, 23.67, 23.67, 18];
+  var xs = [x0];
+  larg.forEach(function(w){ xs.push(xs[xs.length - 1] + w); });
+  var altCab = 22, altLin = 7;
+  var yCabFim = y0 + altCab;
+  var yFim = yCabFim + dias.length * altLin;
+  doc.setDrawColor(CARTAO_LINHA[0], CARTAO_LINHA[1], CARTAO_LINHA[2]);
+  doc.setLineWidth(0.3);
+  doc.rect(x0, y0, largura, yFim - y0);
+  /* verticais: cheias nas bordas dos grupos, só da 2ª fileira nas divisões ENTRADA/SAÍDA */
+  [0, 1, 2, 4, 6, 8, 9].forEach(function(i){ doc.line(xs[i], y0, xs[i], yFim); });
+  [3, 5, 7].forEach(function(i){ doc.line(xs[i], y0 + altCab / 2, xs[i], yFim); });
+  /* horizontal entre as duas fileiras do cabeçalho (só sob MANHÃ/TARDE/EXTRA) */
+  doc.line(xs[2], y0 + altCab / 2, xs[8], y0 + altCab / 2);
+  doc.line(x0, yCabFim, xs[9], yCabFim);
+  for(var i = 1; i < dias.length; i++){ doc.line(x0, yCabFim + i * altLin, xs[9], yCabFim + i * altLin); }
+  /* títulos */
+  doc.setTextColor(CARTAO_TINTA[0], CARTAO_TINTA[1], CARTAO_TINTA[2]);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("Nº", (xs[0] + xs[1]) / 2, y0 + altCab / 2 + 1.5, { align: "center" });
+  cartaoTextoVertical(doc, "HORAS NORMAIS", (xs[1] + xs[2]) / 2, y0 + altCab / 2, 270, 7, altCab);
+  cartaoTextoVertical(doc, "HORAS EXTRAS", (xs[8] + xs[9]) / 2, y0 + altCab / 2, 270, 7, altCab);
+  doc.setFontSize(11);
+  doc.text("MANHÃ", (xs[2] + xs[4]) / 2, y0 + altCab / 4 + 1.5, { align: "center" });
+  doc.text("TARDE", (xs[4] + xs[6]) / 2, y0 + altCab / 4 + 1.5, { align: "center" });
+  doc.text("EXTRA", (xs[6] + xs[8]) / 2, y0 + altCab / 4 + 1.5, { align: "center" });
+  doc.setFontSize(8);
+  ["ENTRADA","SAÍDA","ENTRADA","SAÍDA","ENTRADA","SAÍDA"].forEach(function(t, i){
+    doc.text(t, (xs[2 + i] + xs[3 + i]) / 2, y0 + altCab - 3, { align: "center" });
+  });
+  /* linhas dos dias — já preenchidas pelas batidas */
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  dias.forEach(function(diaISO, i){
+    var l = cartaoLinhaDia(f, diaISO);
+    var y = yCabFim + i * altLin + 5;
+    var vals = [l.dia, l.normais, l.entrada, l.saidaAlmoco, l.retorno, l.saida, l.extraEntrada, l.extraSaida, l.extras];
+    vals.forEach(function(v, j){
+      if(v) doc.text(String(v), (xs[j] + xs[j + 1]) / 2, y, { align: "center" });
+    });
+  });
+  return yFim;
+}
+function cartaoDiasMes(f, ini, fim){
+  var dias = [];
+  var p = String(f.periodoInicio || "").split("-");
+  var ano = Number(p[0]), mes = Number(p[1]);
+  for(var d = ini; d <= fim; d++){
+    dias.push(ano + "-" + (mes < 10 ? "0" : "") + mes + "-" + (d < 10 ? "0" : "") + d);
+  }
+  return dias;
+}
+function cartaoPagina1(doc, f){
+  var x0 = 10, larg = 190, y = 10;
+  doc.setFillColor(CARTAO_BEGE[0], CARTAO_BEGE[1], CARTAO_BEGE[2]);
+  doc.setDrawColor(CARTAO_LINHA[0], CARTAO_LINHA[1], CARTAO_LINHA[2]);
+  doc.setLineWidth(0.8);
+  doc.rect(x0, y, larg, 277, "FD");
+  doc.setTextColor(CARTAO_TINTA[0], CARTAO_TINTA[1], CARTAO_TINTA[2]);
+  /* Nº + HORÁRIO */
+  doc.setLineWidth(0.3);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text("Nº", 14, y + 9);
+  doc.rect(132, y, 68, 13);
+  doc.line(132, y + 6.5, 200, y + 6.5);
+  doc.line(166, y + 6.5, 166, y + 13);
+  doc.text("HORÁRIO", 166, y + 5, { align: "center" });
+  /* NOME / CARGO / MÊS */
+  var campos = [["NOME", f.funcionarioNome || ""], ["CARGO", f.cargo || ""], ["MÊS", cartaoMesAno(f)]];
+  var yy = y + 13;
+  campos.forEach(function(r){
+    doc.line(x0, yy, x0 + larg, yy);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+    doc.text(r[0], 14, yy + 9);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+    if(r[1]) doc.text(String(r[1]), 44, yy + 9);
+    yy += 13;
+  });
+  /* 1ª QUINZENA */
+  doc.line(x0, yy, x0 + larg, yy);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+  doc.text("1ª QUINZENA", x0 + larg / 2, yy + 7, { align: "center" });
+  yy += 9;
+  doc.line(x0, yy, x0 + larg, yy);
+  /* grade dias 1–15 (preenchida pelas batidas) */
+  var yGradeFim = cartaoGrade(doc, x0, yy, larg, cartaoDiasMes(f, 1, 15), f);
+  /* OBSERVAÇÕES */
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text("OBSERVAÇÕES", 14, yGradeFim + 8);
+  doc.setLineWidth(0.3);
+  [26, 42, 58, 74].forEach(function(off){
+    doc.line(14, yGradeFim + off, 196, yGradeFim + off);
+  });
+}
+function cartaoPagina2(doc, f){
+  var x0 = 10, larg = 190, y = 10;
+  doc.setFillColor(CARTAO_BEGE[0], CARTAO_BEGE[1], CARTAO_BEGE[2]);
+  doc.setDrawColor(CARTAO_LINHA[0], CARTAO_LINHA[1], CARTAO_LINHA[2]);
+  doc.setLineWidth(0.8);
+  doc.rect(x0, y, larg, 277, "FD");
+  doc.setTextColor(CARTAO_TINTA[0], CARTAO_TINTA[1], CARTAO_TINTA[2]);
+  /* quadro de salário (topo da 2ª quinzena, como no cartão original) */
+  var qx0 = 18, qx1 = 176, qy0 = y, altQ = 5.5;
+  var colHoras = 96, colAR = 122, colTot = 148;
+  var normaisMin = Math.max(0, (f.totalMin || 0) - (f.totalExtrasMin || 0));
+  var linhasQ = [
+    ["NORMAIS", cartaoDuracao(normaisMin), "R$"],
+    ["D. REM.", "", "R$"],
+    ["EXTRAS", cartaoDuracao(f.totalExtrasMin), "R$"],
+    ["AD. NOT", "", "R$"],
+    ["SALÁRIO FAMÍLIA", "", "R$"],
+    ["", "", "R$"],
+    ["SOMA R$", "", ""],
+    ["INSS", "", "R$"],
+    ["", "", "R$"],
+    ["TOTAL DO DESCONTO", "", "R$"],
+    ["SALDO A RECEBER", "", "R$"]
+  ];
+  doc.setLineWidth(0.3);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+  doc.text("HORAS", (colHoras + colAR) / 2, qy0 + 4.5, { align: "center" });
+  doc.text("A R$", (colAR + colTot) / 2, qy0 + 4.5, { align: "center" });
+  doc.text("TOTAIS", (colTot + qx1) / 2, qy0 + 4.5, { align: "center" });
+  doc.line(qx0, qy0 + 6, qx1, qy0 + 6);
+  var yy = qy0 + 6;
+  linhasQ.forEach(function(r, i){
+    var yLin = yy + i * altQ;
+    doc.line(qx0, yLin + altQ, qx1, yLin + altQ);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+    if(r[0] === "SOMA R$"){
+      doc.text(r[0], colAR - 2, yLin + 4.2, { align: "right" });
+    } else if(r[0] === "SALÁRIO FAMÍLIA"){
+      doc.text(r[0], (qx0 + colAR) / 2, yLin + 4.2, { align: "center" });
+    } else if(r[0]){
+      doc.text(r[0], qx0 + 2, yLin + 4.2);
+    }
+    doc.setFont("helvetica", "normal");
+    if(r[1]) doc.text(r[1], (colHoras + colAR) / 2, yLin + 4.2, { align: "center" });
+    if(r[2]){ doc.setFontSize(8); doc.text(r[2], colTot + 2, yLin + 4.2); doc.setFontSize(9); }
+  });
+  var yQfim = yy + linhasQ.length * altQ;
+  doc.rect(qx0, qy0, qx1 - qx0, yQfim - qy0);
+  [colHoras, colAR, colTot].forEach(function(x){ doc.line(x, qy0, x, yQfim); });
+  /* "2ª QUINZENA" vertical na borda direita + "Nº" vertical na borda esquerda */
+  cartaoTextoVertical(doc, "2ª QUINZENA", 187, qy0 + (yQfim - qy0) / 2, 270, 9);
+  cartaoTextoVertical(doc, "Nº", 13.5, qy0 + (yQfim - qy0) / 2, 270, 9);
+  /* grade dias 16–31 (preenchida pelas batidas) */
+  var yGradeFim = cartaoGrade(doc, x0, yQfim + 4, larg, cartaoDiasMes(f, 16, 31), f);
+  /* RECEBI + assinatura */
+  var yRec = yGradeFim + 10;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text("RECEBI O SALDO ACIMA MENCIONADO", x0 + larg / 2, yRec, { align: "center" });
+  var img = cartaoAssinaturaImg();
+  var yLin = yRec + 22;
+  if(img){
+    try { doc.addImage(img, "PNG", 70, yRec + 4, 70, 16); } catch(e){}
+  }
+  doc.setDrawColor(CARTAO_LINHA[0], CARTAO_LINHA[1], CARTAO_LINHA[2]);
+  doc.setLineWidth(0.3);
+  doc.line(55, yLin, 155, yLin);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+  doc.setTextColor(CARTAO_TINTA[0], CARTAO_TINTA[1], CARTAO_TINTA[2]);
+  doc.text(f.funcionarioNome || "", 105, yLin + 6, { align: "center" });
+  doc.setFontSize(9);
+  doc.text("ASSINATURA DO EMPREGADO", 105, yLin + 12, { align: "center" });
+}
 $("pt-btn-pdf-cartao").addEventListener("click", async function(){
   if(!fechamentoAtual){ alert("Monte o fechamento primeiro."); return; }
   if(!(await garantirJsPdf())) return;
   var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
   var f = fechamentoAtual;
-  cabecalhoPdf(doc, "CARTÃO DE PONTO");
-  var y = 38;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(30, 41, 59);
-  doc.text("Funcionário: " + f.funcionarioNome, 14, y); y += 7;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.text("Cargo: " + (f.cargo || ""), 14, y); y += 7;
-  doc.text("Período: " + dataBrLocal(f.periodoInicio) + " a " + dataBrLocal(f.periodoFim), 14, y); y += 10;
-  var cols = [14, 32, 66, 100, 134, 168];
-  var larg = [18, 34, 34, 34, 34, 28];
-  var tit = ["Dia", "Entrada", "Saída almoço", "Retorno", "Saída", "Horas"];
-  doc.setFillColor(241, 245, 249);
-  doc.rect(14, y - 5, 182, 7, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  tit.forEach(function(t, i){ doc.text(t, cols[i] + 2, y); });
-  y += 4;
-  doc.setFont("helvetica", "normal");
-  f.linhas.forEach(function(l){
-    if(y > 250){
-      doc.addPage();
-      y = 20;
-    }
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, y, 196, y);
-    var vals = [l.dia.slice(8, 10), l.entrada, l.saidaAlmoco, l.retorno, l.saida + (l.saidaExtra ? " *" : ""), P.formatarDuracao(l.horasMin)];
-    vals.forEach(function(v, i){ doc.text(String(v), cols[i] + 2, y + 5); });
-    y += 7;
-  });
-  doc.setDrawColor(226, 232, 240);
-  doc.line(14, y, 196, y);
-  y += 10;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text("Dias trabalhados: " + f.diasTrabalhados + "    Total: " + P.formatarDuracao(f.totalMin) + "    Horas extras: " + P.formatarDuracao(f.totalExtrasMin), 14, y);
-  y += 16;
-  assinaturaNoPdf(doc, y, 55, 100);
-  rodapePdf(doc, "Controle de Ponto — MK Audiovisual • * = saída hora extra");
+  cartaoPagina1(doc, f);
+  doc.addPage();
+  cartaoPagina2(doc, f);
   doc.save(nomeArquivoPdf("cartao"));
-  mostrarMsgLocal($("pt-msg-pdf"), "Cartão de ponto baixado.", "sucesso");
+  mostrarMsgLocal($("pt-msg-pdf"), "Cartão de ponto baixado — frente (1ª quinzena) e verso (2ª quinzena), já preenchido com as batidas.", "sucesso");
 });
+
 $("pt-btn-pdf-relatorio").addEventListener("click", async function(){
   if(!fechamentoAtual){ alert("Monte o fechamento primeiro."); return; }
   if(!(await garantirJsPdf())) return;
@@ -1904,6 +2255,13 @@ function temSistema(sistemas, codigo){
   if(!sistemas) return false;
   return String(sistemas).split(",").map(function(s){ return s.trim(); }).indexOf(codigo) !== -1;
 }
+/* Administrador mestre (igual à Frota v2): o login `claudinho` ou um login
+   marcado `admin === true` na Central entra em QUALQUER sistema, mesmo
+   sem o código do sistema na lista dele. A senha continua obrigatória. */
+function ehAdminMestre(registro, login){
+  var lg = String((registro && registro.login) || login || "").trim().toLowerCase();
+  return lg === "claudinho" || (registro && registro.admin === true);
+}
 function abasDoRegistro(reg){
   if(!reg || reg.abas == null) return null;
   var a = reg.abas;
@@ -1914,11 +2272,30 @@ function abasDoRegistro(reg){
   return lista.map(function(x){ return String(x); });
 }
 function fetchJsonComAbas(url){
+  /* A coluna `admin` pode ainda não existir na tabela logins (ela é
+     criada pela Central); se o banco recusar o select com ela, tenta de
+     novo sem ela — nunca travar o login por causa disso. */
+  function semAdmin(u){ return u.replace(",admin", ""); }
+  function semAbas(u){ return u.replace(",abas", ""); }
   return fetchTimeout(url, { headers: headers() }, 5000)
     .then(function(r){
       if(r.ok) return r.json();
-      if(url.indexOf(",abas") !== -1){
-        return fetchTimeout(url.replace(",abas", ""), { headers: headers() }, 5000)
+      var u2 = semAbas(url);
+      if(u2 !== url){
+        return fetchTimeout(u2, { headers: headers() }, 5000)
+          .then(function(r2){
+            if(r2.ok) return r2.json();
+            var u3 = semAdmin(u2);
+            if(u3 !== u2){
+              return fetchTimeout(u3, { headers: headers() }, 5000)
+                .then(function(r3){ if(!r3.ok) throw new Error("http " + r3.status); return r3.json(); });
+            }
+            throw new Error("http " + r2.status);
+          });
+      }
+      var u3 = semAdmin(url);
+      if(u3 !== url){
+        return fetchTimeout(u3, { headers: headers() }, 5000)
           .then(function(r2){ if(!r2.ok) throw new Error("http " + r2.status); return r2.json(); });
       }
       throw new Error("http " + r.status);
@@ -1944,7 +2321,7 @@ function registrarFalha(){
 function validarLogin(registro, senhaHash){
   if(!registro) return false;
   if(registro.ativo !== true) return false;
-  if(!temSistema(registro.sistemas, APP)) return false;
+  if(!ehAdminMestre(registro) && !temSistema(registro.sistemas, APP)) return false;
   return String(registro.senha_hash || "") === String(senhaHash || "");
 }
 function entrar(){
@@ -1958,24 +2335,24 @@ function entrar(){
   btn.disabled = true; btn.textContent = "Entrando...";
   errEl.textContent = "";
   sha256hex(login + "|" + senha).then(function(hash){
-    return fetchJsonComAbas(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=senha_hash,sistemas,ativo,nome,abas")
+    return fetchJsonComAbas(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=login,senha_hash,sistemas,ativo,nome,abas,admin")
       .then(function(rows){
         var reg = (rows && rows[0]) || null;
-        if(validarLogin(reg, hash)){ return { ok: true, nome: reg.nome, abas: abasDoRegistro(reg) }; }
+        if(validarLogin(reg, hash)){ return { ok: true, nome: reg.nome, abas: ehAdminMestre(reg) ? null : abasDoRegistro(reg), admin: ehAdminMestre(reg) }; }
         return { ok: false };
       })
       .catch(function(){
         var cache = lsGet(LOGINS_KEY) || [];
         var reg2 = null;
         for(var i = 0; i < cache.length; i++){ if(cache[i].login === login){ reg2 = cache[i]; break; } }
-        if(reg2 && validarLogin(reg2, hash)){ return { ok: true, nome: reg2.nome, abas: abasDoRegistro(reg2), offline: true }; }
+        if(reg2 && validarLogin(reg2, hash)){ return { ok: true, nome: reg2.nome, abas: ehAdminMestre(reg2) ? null : abasDoRegistro(reg2), admin: ehAdminMestre(reg2), offline: true }; }
         if(!reg2){ throw new Error("sem-conexao"); }
         return { ok: false };
       });
   }).then(function(res){
     btn.disabled = false; btn.textContent = "Entrar";
     if(res && res.ok){
-      lsSet(SES_KEY, { nome: res.nome, login: login, exp: Date.now() + SES_HORAS * 3600 * 1000, abas: res.abas || null });
+      lsSet(SES_KEY, { nome: res.nome, login: login, admin: res.admin === true, exp: Date.now() + SES_HORAS * 3600 * 1000, abas: res.abas || null });
       liberar();
       if(window.aplicarPermissoesAbas){ try { window.aplicarPermissoesAbas(); } catch(e){} }
     } else {
@@ -2026,6 +2403,27 @@ function main(){
   $("mk-gate-back-link").addEventListener("click", function(){ show("mk-gate-login"); });
   $("mk-gate-fbtn").addEventListener("click", pedirReset);
   show("mk-gate-check");
+  /* A tela "Verificando acesso..." nunca pode ficar parada: se a Central
+     demorar mais de 12 s, mostra o motivo em português e cai para o
+     estado salvo neste aparelho (login, se já houve login aqui; senão,
+     libera o sistema). */
+  var gateResolvido = false;
+  function fim(){ gateResolvido = true; clearTimeout(vigia); }
+  var vigia = setTimeout(function(){
+    if(gateResolvido) return;
+    gateResolvido = true;
+    var msg = $("mk-gate-check-msg");
+    var c = lsGet(TRAVA_KEY) || {};
+    if(c.temLogin === true){
+      if(msg) msg.textContent = "A Central demorou para responder. Entrando com os dados salvos neste aparelho.";
+      show("mk-gate-login");
+      var err = $("mk-gate-err");
+      if(err) err.textContent = "Sem resposta da Central agora — o login usa os dados salvos neste aparelho.";
+    } else {
+      if(msg) msg.textContent = "A Central demorou para responder. Liberando o sistema com os dados deste aparelho.";
+      liberar();
+    }
+  }, 12000);
   fetchTimeout(SB_URL + "/rest/v1/sistemas?codigo=eq." + encodeURIComponent(APP) + "&select=travado", { headers: headers() }, 5000)
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){ return !!(rows && rows[0] && rows[0].travado === true); })
@@ -2033,31 +2431,39 @@ function main(){
     .then(function(travado){
       var cache = lsGet(TRAVA_KEY) || {};
       if(travado === null){ travado = cache.travado === true; }
+      if(gateResolvido) return;
       if(travado === true){
         lsSet(TRAVA_KEY, { travado: true, temLogin: cache.temLogin === true, ts: Date.now() });
+        fim();
         show("mk-gate-locked");
         return;
       }
       if(sessaoValida()){
+        if(gateResolvido) return;
+        fim();
         liberar();
         if(window.aplicarPermissoesAbas){ try { window.aplicarPermissoesAbas(); } catch(e){} }
         return;
       }
-      return fetchJsonComAbas(SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome,abas")
+      return fetchJsonComAbas(SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome,abas,admin")
         .then(function(rows){
-          var lista = (rows || []).filter(function(x){ return temSistema(x.sistemas, APP); });
+          if(gateResolvido) return;
+          var lista = (rows || []).filter(function(x){ return temSistema(x.sistemas, APP) || ehAdminMestre(x); });
           var temLogin = lista.length > 0;
           lsSet(TRAVA_KEY, { travado: false, temLogin: temLogin, ts: Date.now() });
+          fim();
           if(temLogin){ lsSet(LOGINS_KEY, lista); show("mk-gate-login"); }
           else { lsDel(LOGINS_KEY); liberar(); }
         })
         .catch(function(){
+          if(gateResolvido) return;
           var c2 = lsGet(TRAVA_KEY) || {};
+          fim();
           if(c2.temLogin === true){ show("mk-gate-login"); }
           else { liberar(); }
         });
     })
-    .catch(function(){ liberar(); });
+    .catch(function(){ if(!gateResolvido){ fim(); liberar(); } });
 }
 try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 })();
