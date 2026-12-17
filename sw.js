@@ -1,5 +1,5 @@
-/* Controle de Ponto — MK Audiovisual — service worker v11 */
-const CACHE_NAME = "controle-de-ponto-v11";
+/* Controle de Ponto — MK Audiovisual — service worker v12 */
+const CACHE_NAME = "controle-de-ponto-v12";
 const APP_SHELL = [
     "./",
     "./index.html","mk-face-auth.js",
