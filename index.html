@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v6</title>
+<title>Controle de Ponto — MK v7</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -254,6 +254,13 @@ body.pt-v6-individual #pt-v6-sair-individual{display:block}
  body.pt-v6-admin main{max-width:1280px;padding:22px 26px 48px}
 }
 @media(max-width:979px){#pt-nav{overflow-x:auto}#pt-nav button{min-width:104px}}
+/* v7 localização em tempo real: espaço fixo, sem piscar nem empurrar a tela */
+#pt-localizacao-tempo-real{min-height:54px;margin:10px auto 4px;max-width:680px;border:1px solid rgba(212,175,55,.65);border-radius:16px;padding:9px 13px;background:rgba(11,18,32,.08);text-align:center;line-height:1.35}
+#pt-localizacao-tempo-real b{display:block;font-size:14px}
+#pt-localizacao-tempo-real span{display:block;font-size:12px;opacity:.82;overflow-wrap:anywhere}
+body.pt-kiosk #pt-localizacao-tempo-real,body.pt-v6-individual #pt-localizacao-tempo-real{background:rgba(2,6,23,.58);color:#fff}
+#pt-localizacao-permitir{margin-top:7px;border:0;border-radius:999px;padding:8px 14px;background:#d4af37;color:#111;font-weight:800;cursor:pointer}
+.pt-loc-rh{font-size:12px;color:#475569;line-height:1.45}
 </style>
 </head>
 <body>
@@ -349,6 +356,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div class="cartao">
     <h2>Bater o ponto</h2>
     <p>Olhe para a câmera. O sistema reconhece seu rosto e libera os botões de entrada e saída.</p>
+    <div id="pt-localizacao-tempo-real" role="status" aria-live="off"><b>📍 Localização em tempo real</b><span>Buscando o sinal do aparelho…</span></div>
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
       <canvas id="pt-overlay"></canvas>
@@ -1438,19 +1446,182 @@ function fotoVerificacao(){
   c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.75);
 }
+/* ===== v7: localização em tempo real desde a abertura =====
+   watchPosition fica ligado enquanto o sistema está aberto (canteiro,
+   individual e RH). A tela tem espaço fixo e só troca o texto quando o
+   estado muda de verdade — nada pisca. A última posição conhecida fica
+   guardada no aparelho para já aparecer ao abrir, marcada como tal até
+   o GPS confirmar a posição atual. */
+var PT_LOC_KEY = "pt-ultima-localizacao-v7";
+var ptLocAtual = null;          /* {lat,lng,precisao,endereco,em,origem} */
+var ptLocEstado = "buscando";   /* buscando|atual|ultima|negada|sem-sinal|indisponivel */
+var ptLocWatchId = null;
+var ptLocTextoTela = "";
+var ptLocUltimoEndereco = { lat: null, lng: null, em: 0, texto: "" };
+var ptLocBuscandoEndereco = false;
+var ptLocAguardando = [];
+function ptLocSalvarCache(){
+  if(!ptLocAtual) return;
+  try { localStorage.setItem(PT_LOC_KEY, JSON.stringify(ptLocAtual)); } catch(e){}
+}
+function ptLocLerCache(){
+  try {
+    var v = JSON.parse(localStorage.getItem(PT_LOC_KEY) || "null");
+    if(v && isFinite(Number(v.lat)) && isFinite(Number(v.lng))){
+      ptLocAtual = { lat: Number(v.lat), lng: Number(v.lng),
+        precisao: (v.precisao == null ? null : Number(v.precisao)),
+        endereco: v.endereco || "", em: Number(v.em) || Date.now(), origem: "ultima-conhecida" };
+      ptLocEstado = "ultima";
+      if(ptLocAtual.endereco) ptLocUltimoEndereco = { lat: ptLocAtual.lat, lng: ptLocAtual.lng, em: ptLocAtual.em, texto: ptLocAtual.endereco };
+    }
+  } catch(e){}
+}
+function ptLocDistanciaM(aLat,aLng,bLat,bLng){
+  var R=6371000, rad=Math.PI/180;
+  var dLat=(bLat-aLat)*rad, dLng=(bLng-aLng)*rad;
+  var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(aLat*rad)*Math.cos(bLat*rad)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function ptLocIdadeSeg(){ return ptLocAtual ? Math.max(0, Math.round((Date.now()-ptLocAtual.em)/1000)) : null; }
+function ptLocRender(){
+  var el = $("pt-localizacao-tempo-real");
+  if(!el) return;
+  var titulo, detalhe;
+  if(ptLocEstado === "negada"){
+    titulo = "📍 Localização não permitida";
+    detalhe = "Toque em Permitir localização e autorize o acesso deste aparelho. Sem permissão, a batida é registrada sem o local.";
+  } else if(ptLocEstado === "indisponivel"){
+    titulo = "📍 Localização indisponível neste aparelho";
+    detalhe = "Este aparelho ou navegador não oferece localização. A batida continua sendo registrada.";
+  } else if(ptLocAtual){
+    var idade = ptLocIdadeSeg();
+    var prec = ptLocAtual.precisao != null && isFinite(ptLocAtual.precisao) ? " • precisão de ±" + Math.max(1,Math.round(ptLocAtual.precisao)) + " m" : "";
+    if(ptLocEstado === "atual" && idade <= 30){
+      titulo = "📍 Localização em tempo real ativa" + prec;
+    } else if(ptLocEstado === "atual"){
+      titulo = "📍 Localização ativa" + prec + " • atualizada há " + idade + " s";
+    } else {
+      titulo = "📍 Última localização conhecida" + prec + " • buscando a atual…";
+    }
+    detalhe = ptLocAtual.endereco || ("Latitude " + ptLocAtual.lat.toFixed(6) + ", longitude " + ptLocAtual.lng.toFixed(6));
+  } else if(ptLocEstado === "sem-sinal"){
+    titulo = "📍 Buscando sinal de localização…";
+    detalhe = "Aguarde alguns segundos em local aberto. A batida não fica presa esperando o GPS.";
+  } else {
+    titulo = "📍 Localização em tempo real";
+    detalhe = "Buscando o sinal do aparelho… Na primeira vez, o aparelho pede permissão uma única vez.";
+  }
+  var chave = titulo + "|" + detalhe + "|" + ptLocEstado;
+  if(chave === ptLocTextoTela) return; /* sem piscar: nada muda se o texto é o mesmo */
+  ptLocTextoTela = chave;
+  el.innerHTML = "<b>" + esc(titulo) + "</b><span>" + esc(detalhe) + "</span>" +
+    (ptLocEstado === "negada" ? '<button type="button" id="pt-localizacao-permitir">Permitir localização</button>' : "");
+  var b = $("pt-localizacao-permitir");
+  if(b) b.onclick = function(){ ptLocEstado = "buscando"; ptLocTextoTela = ""; ptLocRender(); iniciarLocalizacaoTempoReal(true); };
+}
+function ptLocEndereco(lat,lng){
+  if(!navigator.onLine || ptLocBuscandoEndereco) return;
+  var agora = Date.now();
+  if(ptLocUltimoEndereco.texto && ptLocUltimoEndereco.lat != null &&
+     ptLocDistanciaM(lat,lng,ptLocUltimoEndereco.lat,ptLocUltimoEndereco.lng) < 60 &&
+     agora - ptLocUltimoEndereco.em < 10*60*1000){
+    if(ptLocAtual && !ptLocAtual.endereco){ ptLocAtual.endereco = ptLocUltimoEndereco.texto; ptLocSalvarCache(); ptLocRender(); }
+    return;
+  }
+  if(agora - ptLocUltimoEndereco.em < 15000) return; /* no máximo 1 consulta a cada 15 s */
+  ptLocBuscandoEndereco = true;
+  fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" +
+        encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng),
+        { headers: { "Accept": "application/json" } })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){
+      if(j && j.display_name){
+        ptLocUltimoEndereco = { lat: lat, lng: lng, em: Date.now(), texto: String(j.display_name) };
+        if(ptLocAtual && ptLocDistanciaM(lat,lng,ptLocAtual.lat,ptLocAtual.lng) < 120){
+          ptLocAtual.endereco = ptLocUltimoEndereco.texto;
+          ptLocSalvarCache(); ptLocRender();
+        }
+      }
+    })
+    .catch(function(){ /* offline/sem resposta: ficam as coordenadas */ })
+    .then(function(){ ptLocBuscandoEndereco = false; });
+}
+function ptLocRecebeu(pos){
+  var lat = pos.coords.latitude, lng = pos.coords.longitude;
+  var endereco = "";
+  if(ptLocUltimoEndereco.texto && ptLocUltimoEndereco.lat != null &&
+     ptLocDistanciaM(lat,lng,ptLocUltimoEndereco.lat,ptLocUltimoEndereco.lng) < 60){
+    endereco = ptLocUltimoEndereco.texto;
+  } else if(ptLocAtual && ptLocAtual.endereco &&
+     ptLocDistanciaM(lat,lng,ptLocAtual.lat,ptLocAtual.lng) < 60){
+    endereco = ptLocAtual.endereco;
+  }
+  ptLocAtual = { lat: lat, lng: lng,
+    precisao: (pos.coords.accuracy == null ? null : Number(pos.coords.accuracy)),
+    endereco: endereco, em: pos.timestamp || Date.now(), origem: "gps-tempo-real" };
+  ptLocEstado = "atual";
+  ptLocSalvarCache();
+  ptLocRender();
+  ptLocEndereco(lat,lng);
+  var aguardando = ptLocAguardando; ptLocAguardando = [];
+  aguardando.forEach(function(fn){ try { fn(); } catch(e){} });
+}
+function ptLocErro(err){
+  if(err && err.code === 1){ ptLocEstado = "negada"; }
+  else if(!ptLocAtual){ ptLocEstado = "sem-sinal"; }
+  /* com uma posição conhecida, mantém a última na tela sem piscar */
+  ptLocRender();
+  var aguardando = ptLocAguardando; ptLocAguardando = [];
+  aguardando.forEach(function(fn){ try { fn(); } catch(e){} });
+}
+function iniciarLocalizacaoTempoReal(forcar){
+  ptLocRender();
+  if(!navigator.geolocation){ ptLocEstado = "indisponivel"; ptLocRender(); return; }
+  if(ptLocWatchId !== null && !forcar) return;
+  if(ptLocWatchId !== null){ try { navigator.geolocation.clearWatch(ptLocWatchId); } catch(e){} ptLocWatchId = null; }
+  try {
+    ptLocWatchId = navigator.geolocation.watchPosition(ptLocRecebeu, ptLocErro,
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  } catch(e){ ptLocEstado = "indisponivel"; ptLocRender(); }
+}
+/* Posição para gravar na batida: usa a do acompanhamento contínuo.
+   Se ela estiver velha (>2 min) ou ainda não existir, espera só um
+   pouco por uma leitura nova; nunca trava a batida por causa do GPS. */
 function posicaoAtual(){
   return new Promise(function(resolve){
-    if(!navigator.geolocation){ resolve({ lat: null, lng: null, negada: true }); return; }
+    function montar(){
+      if(ptLocAtual){
+        var idade = ptLocIdadeSeg();
+        resolve({ lat: ptLocAtual.lat, lng: ptLocAtual.lng,
+          precisao: ptLocAtual.precisao, endereco: ptLocAtual.endereco || "",
+          em: new Date(ptLocAtual.em).toISOString(), idadeSeg: idade,
+          origem: (ptLocEstado === "atual" && idade <= 120) ? "gps-tempo-real" : "ultima-conhecida",
+          negada: false });
+      } else {
+        resolve({ lat: null, lng: null, precisao: null, endereco: "", em: null,
+          idadeSeg: null, origem: ptLocEstado === "negada" ? "negada" : "sem-sinal", negada: true });
+      }
+    }
+    iniciarLocalizacaoTempoReal(false);
+    if(ptLocAtual && ptLocEstado === "atual" && ptLocIdadeSeg() <= 120){ montar(); return; }
+    if(ptLocEstado === "negada" || ptLocEstado === "indisponivel"){ montar(); return; }
     var feito = false;
-    function fim(v){ if(!feito){ feito = true; resolve(v); } }
-    navigator.geolocation.getCurrentPosition(
-      function(pos){ fim({ lat: pos.coords.latitude, lng: pos.coords.longitude, negada: false }); },
-      function(){ fim({ lat: null, lng: null, negada: true }); },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-    );
-    setTimeout(function(){ fim({ lat: null, lng: null, negada: true }); }, 9000);
+    function fim(){ if(!feito){ feito = true; montar(); } }
+    ptLocAguardando.push(fim);
+    setTimeout(fim, ptLocAtual ? 3500 : 7000);
   });
 }
+ptLocLerCache();
+iniciarLocalizacaoTempoReal(false);
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden){ iniciarLocalizacaoTempoReal(false); ptLocRender(); }
+});
+window.addEventListener("online", function(){
+  if(ptLocAtual) ptLocEndereco(ptLocAtual.lat, ptLocAtual.lng);
+});
+setInterval(ptLocRender, 15000); /* só atualiza o "há X s"; texto igual não redesenha */
+window.__ptLocalizacaoAtual = function(){ return ptLocAtual; };
+
 async function registrarBatida(tipoForcado){
   if(!reconhecido){ return; }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
@@ -1470,6 +1641,11 @@ async function registrarBatida(tipoForcado){
     tipo: tipo,
     latitude: pos.lat,
     longitude: pos.lng,
+    precisaoLocalizacao: (pos.precisao == null ? null : Math.round(pos.precisao * 10) / 10),
+    enderecoLocalizacao: pos.endereco || "",
+    localizacaoEm: pos.em || null,
+    localizacaoIdadeSeg: (pos.idadeSeg == null ? null : pos.idadeSeg),
+    localizacaoOrigem: pos.origem || (pos.negada ? "sem-sinal" : "gps-tempo-real"),
     fotoVerificacao: fotoVerificacao(),
     confianca: Math.round((reconhecido.confianca || 0) * 100) / 100,
     registradoEm: new Date().toISOString(),
@@ -1479,6 +1655,8 @@ async function registrarBatida(tipoForcado){
   window.PT.salvar();
   var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + ".";
   if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
+  else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
+  else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
@@ -1534,7 +1712,11 @@ function renderRegistros(){
     return "<li><div class='topo'>" + foto + "<div class='quem'><b>" + esc(nomeFuncionarioLocal(r.funcionarioId)) + "</b><br>" +
       "<span class='tag tipo-" + esc(r.tipo) + "'>" + esc(P.rotuloTipo(r.tipo)) + "</span> " +
       "<b>" + esc(horaCurta(r.hora)) + "</b><br>" +
-      "<span>" + esc(linkMapa(r.latitude, r.longitude)) + (r.confianca != null ? " • confiança " + Math.round(r.confianca * 100) + "%" : "") + "</span></div></div>" +
+      "<span class='pt-loc-rh'>" + linkMapa(r.latitude, r.longitude) +
+      (r.enderecoLocalizacao ? "<br>📍 " + esc(r.enderecoLocalizacao) : "") +
+      (r.precisaoLocalizacao != null ? "<br>Precisão: ±" + Math.round(r.precisaoLocalizacao) + " m" : "") +
+      (r.localizacaoOrigem === "ultima-conhecida" ? " • última posição conhecida" : (r.localizacaoOrigem === "gps-tempo-real" ? " • GPS em tempo real" : "")) +
+      (r.confianca != null ? "<br>Confiança facial: " + Math.round(r.confianca * 100) + "%" : "") + "</span></div></div>" +
       "<div class='acoes'><button type='button' data-editar-reg='" + r.id + "'>Editar hora/tipo</button>" +
       "<button type='button' class='perigo' data-excluir-reg='" + r.id + "'>Excluir</button></div></li>";
   }).join("") + "</ul>";
@@ -2162,7 +2344,7 @@ $("pt-btn-pdf-relatorio").addEventListener("click", async function(){
     l.registros.forEach(function(r){
       temAlgo = true;
       if(y > 260){ doc.addPage(); y = 20; }
-      var loc = (r.latitude != null && r.longitude != null) ? (" — " + r.latitude + ", " + r.longitude) : " — sem localização";
+      var loc = (r.latitude != null && r.longitude != null) ? (" — " + (r.enderecoLocalizacao || (r.latitude + ", " + r.longitude)) + (r.precisaoLocalizacao != null ? " (±" + Math.round(r.precisaoLocalizacao) + " m)" : "")) : " — sem localização";
       doc.text(dataBrLocal(r.data) + "  " + horaCurtaLocal(r.hora) + "  " + P.rotuloTipo(r.tipo) + loc, 14, y);
       y += 5;
     });
@@ -2774,8 +2956,8 @@ function porQuem(){
 /* ---- conversão local <-> banco ---- */
 function empToRow(e){ return { id: e.id, nome: e.nome || "", cargo: e.cargo || "", foto: e.foto || null, descritor: e.descritor || null, almoco_saida: e.almocoSaida || "12:00", almoco_retorno: e.almocoRetorno || "13:00", ativo: e.ativo !== false, criado_em: e.criadoEm || nowIso(), atualizado_em: e.atualizadoEm || nowIso() }; }
 function empFromRow(r){ return { id: r.id, nome: r.nome || "", cargo: r.cargo || "", foto: r.foto || null, descritor: r.descritor || null, almocoSaida: r.almoco_saida || "12:00", almocoRetorno: r.almoco_retorno || "13:00", ativo: r.ativo !== false, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
-function recToRow(r){ return { id: r.id, funcionario_id: r.funcionarioId || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: (r.latitude == null ? null : Number(r.latitude)), longitude: (r.longitude == null ? null : Number(r.longitude)), foto_verificacao: r.fotoVerificacao || null, confianca: (r.confianca == null ? null : Number(r.confianca)), registrado_em: r.registradoEm || nowIso(), atualizado_em: r.atualizadoEm || nowIso() }; }
-function recFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: r.latitude, longitude: r.longitude, fotoVerificacao: r.foto_verificacao || null, confianca: r.confianca, registradoEm: r.registrado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
+function recToRow(r){ return { id: r.id, funcionario_id: r.funcionarioId || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: (r.latitude == null ? null : Number(r.latitude)), longitude: (r.longitude == null ? null : Number(r.longitude)), precisao_localizacao: (r.precisaoLocalizacao == null ? null : Number(r.precisaoLocalizacao)), endereco_localizacao: r.enderecoLocalizacao || null, localizacao_em: r.localizacaoEm || null, localizacao_idade_seg: (r.localizacaoIdadeSeg == null ? null : Number(r.localizacaoIdadeSeg)), localizacao_origem: r.localizacaoOrigem || null, foto_verificacao: r.fotoVerificacao || null, confianca: (r.confianca == null ? null : Number(r.confianca)), registrado_em: r.registradoEm || nowIso(), atualizado_em: r.atualizadoEm || nowIso() }; }
+function recFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: r.latitude, longitude: r.longitude, precisaoLocalizacao: (r.precisao_localizacao == null ? null : Number(r.precisao_localizacao)), enderecoLocalizacao: r.endereco_localizacao || "", localizacaoEm: r.localizacao_em || null, localizacaoIdadeSeg: (r.localizacao_idade_seg == null ? null : Number(r.localizacao_idade_seg)), localizacaoOrigem: r.localizacao_origem || "", fotoVerificacao: r.foto_verificacao || null, confianca: r.confianca, registradoEm: r.registrado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
 function fecToRow(f){ return { id: f.id, funcionario_id: f.funcionarioId || "", periodo_inicio: f.periodoInicio || null, periodo_fim: f.periodoFim || null, total_horas: Number(f.totalHoras || 0), horas_extras: Number(f.horasExtras || 0), assinatura: f.assinatura || null, assinado_em: f.assinadoEm || null, criado_em: f.criadoEm || nowIso(), atualizado_em: f.atualizadoEm || nowIso() }; }
 function fecFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", periodoInicio: r.periodo_inicio || null, periodoFim: r.periodo_fim || null, totalHoras: Number(r.total_horas || 0), horasExtras: Number(r.horas_extras || 0), assinatura: r.assinatura || null, assinadoEm: r.assinado_em || null, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
 
@@ -2864,6 +3046,14 @@ function applyRemoteRow(t, r){
       if(!row.descritor && list[idx].descritor) row.descritor = list[idx].descritor;
     }
     if(t.key === "records" && !row.fotoVerificacao && list[idx].fotoVerificacao) row.fotoVerificacao = list[idx].fotoVerificacao;
+    if(t.key === "records"){
+      if(row.latitude == null && list[idx].latitude != null){ row.latitude = list[idx].latitude; row.longitude = list[idx].longitude; }
+      if(row.precisaoLocalizacao == null && list[idx].precisaoLocalizacao != null) row.precisaoLocalizacao = list[idx].precisaoLocalizacao;
+      if(!row.enderecoLocalizacao && list[idx].enderecoLocalizacao) row.enderecoLocalizacao = list[idx].enderecoLocalizacao;
+      if(!row.localizacaoEm && list[idx].localizacaoEm) row.localizacaoEm = list[idx].localizacaoEm;
+      if(row.localizacaoIdadeSeg == null && list[idx].localizacaoIdadeSeg != null) row.localizacaoIdadeSeg = list[idx].localizacaoIdadeSeg;
+      if(!row.localizacaoOrigem && list[idx].localizacaoOrigem) row.localizacaoOrigem = list[idx].localizacaoOrigem;
+    }
     list[idx] = row; return true;
   }
   return false;
@@ -2893,7 +3083,22 @@ function flushOutbox(){
   outbox.slice().forEach(function(entry){
     chain = chain.then(function(){
       return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(entry.row) }, 8000)
-        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); })
+        .then(function(r){
+          if(r.ok) return r;
+          /* SQL da v7 ainda não rodado: envia sem as colunas novas para a
+             batida não ficar presa; precisão/endereço continuam guardados
+             no aparelho e sobem quando as colunas existirem (atualizadoEm
+             novo reenfileira). */
+          if(entry.table === "pt_records" && (r.status === 400 || r.status === 404)){
+            var limpo = Object.assign({}, entry.row);
+            delete limpo.precisao_localizacao; delete limpo.endereco_localizacao;
+            delete limpo.localizacao_em; delete limpo.localizacao_idade_seg; delete limpo.localizacao_origem;
+            try { var pend = lsGet("pt-loc-extras-pendentes-v7", []); if(pend.indexOf(String(entry.key)) === -1){ pend.push(String(entry.key)); lsSet("pt-loc-extras-pendentes-v7", pend); } } catch(e){}
+            return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(limpo) }, 8000)
+              .then(function(r2){ if(!r2.ok) throw new Error("http " + r2.status); return r2; });
+          }
+          throw new Error("http " + r.status);
+        })
         .then(function(){
           var enviado = JSON.stringify(entry.row);
           var cur = getOutbox().filter(function(o){ return !(o.table === entry.table && String(o.key) === String(entry.key) && JSON.stringify(o.row) === enviado); });
@@ -2996,6 +3201,17 @@ window.__ptSbTables = TABLES.map(function(t){ return t.table; }).concat(["exp_ex
 function marcarCarregado(){
   if(loaded) return;
   loaded = true;
+  /* v7: precisão/endereço que não subiram por falta das colunas novas
+     tentam de novo a cada abertura (reenfileira só esses registros). */
+  try {
+    var pendLoc = lsGet("pt-loc-extras-pendentes-v7", []);
+    if(pendLoc.length && window.PT && window.PT.state){
+      lsSet("pt-loc-extras-pendentes-v7", []);
+      (window.PT.state.records || []).forEach(function(r){
+        if(pendLoc.indexOf(String(r.id)) !== -1) r.atualizadoEm = new Date(Date.now() + 1000).toISOString();
+      });
+    }
+  } catch(e){}
   try { onLocalChange(); } catch(e){}
   setTimeout(function(){ cycle(false); }, 1500);
 }
@@ -3367,11 +3583,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v6"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v7"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v6</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v7</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3820,7 +4036,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v6 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v7 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -3933,7 +4149,7 @@ function renderContactDetail(){
   var p=profile(e.id)||{};
   var recs=filterRecords(state().records,{contato:e.id}).slice(0,30);
   box.innerHTML='<div class="cartao" style="margin:0"><h3>'+esc(e.nome)+'</h3><p>'+esc(e.cargo||"")+(p.telefone?" • "+esc(p.telefone):"")+(p.email?" • "+esc(p.email):"")+'</p>'+
-  '<h3>Últimas batidas</h3>'+(recs.length?'<div class="pt-v6-planilha"><table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th></tr></thead><tbody>'+recs.map(function(r){return'<tr><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td>'+esc(tipoLabel(r.tipo))+'</td><td>'+esc(r.origem||"facial")+'</td></tr>'}).join("")+"</tbody></table></div>":"<p>Nenhuma batida registrada.</p>")+
+  '<h3>Últimas batidas</h3>'+(recs.length?'<div class="pt-v6-planilha"><table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Localização</th></tr></thead><tbody>'+recs.map(function(r){return'<tr><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td>'+esc(tipoLabel(r.tipo))+'</td><td>'+esc(r.origem||"facial")+'</td><td class="pt-loc-rh">'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>'+(r.enderecoLocalizacao?'<br>📍 '+esc(r.enderecoLocalizacao):'')+(r.precisaoLocalizacao!=null?'<br>Precisão: ±'+Math.round(r.precisaoLocalizacao)+' m':''):'—')+'</td></tr>'}).join("")+"</tbody></table></div>":"<p>Nenhuma batida registrada.</p>")+
   '<h3>Modo individual no celular do funcionário</h3><p>O RH libera aqui. O funcionário instala/abre no celular dele, entra uma vez com login e senha e depois só vê a câmera para reconhecer e bater o ponto. A sessão fica salva até ele sair.</p>'+
   '<label><input id="pt-v6-ind-liberado" type="checkbox" '+(p.modoIndividual?"checked":"")+'> Liberar modo individual</label>'+
   '<div class="pt-v6-grid"><div><label>Login do funcionário</label><input id="pt-v6-ind-login" value="'+esc(p.individualLogin||"")+'" autocomplete="off" autocapitalize="off"></div>'+
@@ -3965,11 +4181,11 @@ function renderSheet(){
   var resumo=$("pt-v6-planilha-resumo");
   if(resumo)resumo.innerHTML='<span class="tag ativo">'+rows.length+' batida(s)</span> <span style="color:#64748b">somente contatos liberados para você</span>';
   box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Localização</th></tr></thead><tbody>'+
-  rows.slice(0,1000).map(function(r){var e=emp(r.funcionarioId);return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td><span class="tag tipo-'+esc(r.tipo)+'">'+esc(tipoLabel(r.tipo))+'</span></td><td>'+esc(r.origem||"facial")+'</td><td>'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>':"—")+"</td></tr>"}).join("")+"</tbody></table>":"<p style='padding:14px'>Nenhuma batida com estes filtros.</p>";
+  rows.slice(0,1000).map(function(r){var e=emp(r.funcionarioId);return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td><span class="tag tipo-'+esc(r.tipo)+'">'+esc(tipoLabel(r.tipo))+'</span></td><td>'+esc(r.origem||"facial")+'</td><td class="pt-loc-rh">'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>'+(r.enderecoLocalizacao?'<br>📍 '+esc(r.enderecoLocalizacao):'')+(r.precisaoLocalizacao!=null?'<br>Precisão: ±'+Math.round(r.precisaoLocalizacao)+' m':'')+(r.localizacaoOrigem==='ultima-conhecida'?'<br>Última posição conhecida':(r.localizacaoOrigem==='gps-tempo-real'?'<br>GPS em tempo real':'')):'—')+"</td></tr>"}).join("")+"</tbody></table>":"<p style='padding:14px'>Nenhuma batida com estes filtros.</p>";
 }
 function downloadCsv(){
   var rows=filterRecords(state().records,sheetFilters());
-  var csv="Funcionário;Cargo;Data;Hora;Tipo;Origem;Latitude;Longitude\n"+rows.map(function(r){var e=emp(r.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(r.data),String(r.hora||"").slice(0,5),tipoLabel(r.tipo),r.origem||"facial",r.latitude==null?"":r.latitude,r.longitude==null?"":r.longitude].map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
+  var csv="Funcionário;Cargo;Data;Hora;Tipo;Origem;Latitude;Longitude;Precisão (m);Endereço;Origem da localização\n"+rows.map(function(r){var e=emp(r.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(r.data),String(r.hora||"").slice(0,5),tipoLabel(r.tipo),r.origem||"facial",r.latitude==null?"":r.latitude,r.longitude==null?"":r.longitude,r.precisaoLocalizacao==null?"":r.precisaoLocalizacao,r.enderecoLocalizacao||"",r.localizacaoOrigem||""].map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-batidas-ponto.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
 function renderAccessAdmin(){
