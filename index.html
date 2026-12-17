@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v7</title>
+<title>Controle de Ponto — MK v8</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -254,7 +254,7 @@ body.pt-v6-individual #pt-v6-sair-individual{display:block}
  body.pt-v6-admin main{max-width:1280px;padding:22px 26px 48px}
 }
 @media(max-width:979px){#pt-nav{overflow-x:auto}#pt-nav button{min-width:104px}}
-/* v7 localização em tempo real: espaço fixo, sem piscar nem empurrar a tela */
+/* v8 localização em tempo real: espaço fixo, sem piscar nem empurrar a tela */
 #pt-localizacao-tempo-real{min-height:54px;margin:10px auto 4px;max-width:680px;border:1px solid rgba(212,175,55,.65);border-radius:16px;padding:9px 13px;background:rgba(11,18,32,.08);text-align:center;line-height:1.35}
 #pt-localizacao-tempo-real b{display:block;font-size:14px}
 #pt-localizacao-tempo-real span{display:block;font-size:12px;opacity:.82;overflow-wrap:anywhere}
@@ -1446,13 +1446,13 @@ function fotoVerificacao(){
   c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.75);
 }
-/* ===== v7: localização em tempo real desde a abertura =====
+/* ===== v8: localização em tempo real desde a abertura =====
    watchPosition fica ligado enquanto o sistema está aberto (canteiro,
    individual e RH). A tela tem espaço fixo e só troca o texto quando o
    estado muda de verdade — nada pisca. A última posição conhecida fica
    guardada no aparelho para já aparecer ao abrir, marcada como tal até
    o GPS confirmar a posição atual. */
-var PT_LOC_KEY = "pt-ultima-localizacao-v7";
+var PT_LOC_KEY = "pt-ultima-localizacao-v8";
 var ptLocAtual = null;          /* {lat,lng,precisao,endereco,em,origem} */
 var ptLocEstado = "buscando";   /* buscando|atual|ultima|negada|sem-sinal|indisponivel */
 var ptLocWatchId = null;
@@ -3085,7 +3085,7 @@ function flushOutbox(){
       return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(entry.row) }, 8000)
         .then(function(r){
           if(r.ok) return r;
-          /* SQL da v7 ainda não rodado: envia sem as colunas novas para a
+          /* SQL da v8 ainda não rodado: envia sem as colunas novas para a
              batida não ficar presa; precisão/endereço continuam guardados
              no aparelho e sobem quando as colunas existirem (atualizadoEm
              novo reenfileira). */
@@ -3093,7 +3093,7 @@ function flushOutbox(){
             var limpo = Object.assign({}, entry.row);
             delete limpo.precisao_localizacao; delete limpo.endereco_localizacao;
             delete limpo.localizacao_em; delete limpo.localizacao_idade_seg; delete limpo.localizacao_origem;
-            try { var pend = lsGet("pt-loc-extras-pendentes-v7", []); if(pend.indexOf(String(entry.key)) === -1){ pend.push(String(entry.key)); lsSet("pt-loc-extras-pendentes-v7", pend); } } catch(e){}
+            try { var pend = lsGet("pt-loc-extras-pendentes-v8", []); if(pend.indexOf(String(entry.key)) === -1){ pend.push(String(entry.key)); lsSet("pt-loc-extras-pendentes-v8", pend); } } catch(e){}
             return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(limpo) }, 8000)
               .then(function(r2){ if(!r2.ok) throw new Error("http " + r2.status); return r2; });
           }
@@ -3201,12 +3201,12 @@ window.__ptSbTables = TABLES.map(function(t){ return t.table; }).concat(["exp_ex
 function marcarCarregado(){
   if(loaded) return;
   loaded = true;
-  /* v7: precisão/endereço que não subiram por falta das colunas novas
+  /* v8: precisão/endereço que não subiram por falta das colunas novas
      tentam de novo a cada abertura (reenfileira só esses registros). */
   try {
-    var pendLoc = lsGet("pt-loc-extras-pendentes-v7", []);
+    var pendLoc = lsGet("pt-loc-extras-pendentes-v8", []);
     if(pendLoc.length && window.PT && window.PT.state){
-      lsSet("pt-loc-extras-pendentes-v7", []);
+      lsSet("pt-loc-extras-pendentes-v8", []);
       (window.PT.state.records || []).forEach(function(r){
         if(pendLoc.indexOf(String(r.id)) !== -1) r.atualizadoEm = new Date(Date.now() + 1000).toISOString();
       });
@@ -3583,11 +3583,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v7"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v8"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v7</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v8</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4036,7 +4036,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v7 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v8 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4070,12 +4070,12 @@ function inject(){
     '<div class="cartao"><h2>👥 Contatos liberados</h2><p>Escolha um contato para ver as batidas dele, ou use a planilha para ver todos os liberados de uma vez.</p>'+
     '<input id="pt-v6-busca-contato" placeholder="Buscar contato por nome, cargo, matrícula ou setor..." autocomplete="off">'+
     '<div id="pt-v6-contatos" class="pt-v6-grid-contatos" style="margin-top:12px"></div><div id="pt-v6-contato-detalhe" style="margin-top:14px"></div></div>'+
-    '<div class="cartao"><h2>📋 Planilha de batidas</h2><p>Filtre por contato, período, tipo de batida e busca. A planilha mostra somente os contatos liberados para você.</p>'+
+    '<div class="cartao"><h2>📋 Planilha de pontos — tipo Excel</h2><p>Filtre por contato e período. Cada linha é um dia: entrada, saída do almoço, retorno, saída, total trabalhado e hora extra. Mostra somente os contatos liberados para você.</p>'+
     '<div class="pt-v6-filtros"><div><label>Contato</label><select id="pt-v6-f-contato"><option value="">Todos os liberados</option></select></div>'+
     '<div><label>De</label><input id="pt-v6-f-inicio" type="date" value="'+monthStart+'"></div><div><label>Até</label><input id="pt-v6-f-fim" type="date" value="'+iso+'"></div>'+
     '<div><label>Tipo</label><select id="pt-v6-f-tipo"><option value="">Todos</option><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option><option value="saida_hora_extra">Saída hora extra</option></select></div>'+
     '<div><label>Buscar</label><input id="pt-v6-f-busca" placeholder="Nome, cargo, matrícula..." autocomplete="off"></div></div>'+
-    '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v6-f-aplicar">Aplicar filtros</button><button type="button" class="btn btn-cinza" id="pt-v6-f-limpar">Limpar</button><button type="button" class="btn btn-dourado" id="pt-v6-csv">⬇️ Baixar planilha CSV</button></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v6-f-aplicar">Aplicar filtros</button><button type="button" class="btn btn-cinza" id="pt-v6-f-limpar">Limpar</button><button type="button" class="btn btn-dourado" id="pt-v6-csv">⬇️ Baixar planilha para Excel</button></div>'+
     '<div id="pt-v6-planilha-resumo" style="margin:12px 0"></div><div class="pt-v6-planilha" id="pt-v6-planilha"></div></div>'+
     '<div class="cartao" id="pt-v6-admin-access-card"><h2>👑 Cadastrar RH / Administrador</h2><p>Somente o administrador cadastra RH e escolhe quais contatos cada RH pode ver. O RH entra com login e senha próprios e só enxerga os contatos liberados.</p>'+
     '<input type="hidden" id="pt-v6-access-id"><div class="pt-v6-grid"><div><label>Nome</label><input id="pt-v6-access-nome" autocomplete="off"></div><div><label>Login</label><input id="pt-v6-access-login" autocomplete="off" autocapitalize="off"></div><div><label>Senha</label><input id="pt-v6-access-senha" type="password" autocomplete="new-password" placeholder="Em branco mantém a atual"></div><div><label>Papel</label><select id="pt-v6-access-papel"><option value="rh">RH</option><option value="admin">Administrador</option></select></div></div>'+
@@ -4172,21 +4172,46 @@ function renderContactDetail(){
 function sheetFilters(){
   return{contato:$("pt-v6-f-contato")?$("pt-v6-f-contato").value:"",inicio:$("pt-v6-f-inicio")?$("pt-v6-f-inicio").value:"",fim:$("pt-v6-f-fim")?$("pt-v6-f-fim").value:"",tipo:$("pt-v6-f-tipo")?$("pt-v6-f-tipo").value:"",busca:$("pt-v6-f-busca")?$("pt-v6-f-busca").value.trim():""};
 }
+function dailyRows(){
+  var f=sheetFilters(); var raw=filterRecords(state().records,Object.assign({},f,{tipo:""}));
+  var map={};
+  raw.forEach(function(r){var k=r.funcionarioId+"|"+r.data; if(!map[k])map[k]={funcionarioId:r.funcionarioId,data:r.data,porTipo:{}}; if(!map[k].porTipo[r.tipo]||String(r.hora)<String(map[k].porTipo[r.tipo].hora))map[k].porTipo[r.tipo]=r;});
+  var rows=Object.keys(map).map(function(k){var d=map[k],pt=d.porTipo;
+    function min(t){var r=pt[t]; if(!r)return null; var a=String(r.hora||"").split(":"); return (+a[0])*60+(+a[1]||0)}
+    var e=min("entrada"),sa=min("saida_almoco"),ra=min("retorno_almoco"),sai=min("saida"),extra=min("saida_hora_extra");
+    var fim=sai!=null?sai:extra,total=0;
+    if(e!=null&&sa!=null&&sa>e)total+=sa-e;
+    if(ra!=null&&fim!=null&&fim>ra)total+=fim-ra;
+    if(e!=null&&fim!=null&&sa==null&&ra==null&&fim>e)total=fim-e;
+    d.totalMin=total; d.extrasMin=Math.max(0,total-480); d.almocoMin=(sa!=null&&ra!=null&&ra>sa)?ra-sa:null;
+    return d;
+  });
+  if(f.tipo)rows=rows.filter(function(d){return !!d.porTipo[f.tipo]});
+  rows.sort(function(a,b){var ea=emp(a.funcionarioId),eb=emp(b.funcionarioId);return String(ea?ea.nome:"").localeCompare(String(eb?eb.nome:""),"pt-BR")||String(a.data).localeCompare(String(b.data))});
+  return rows;
+}
+function fmtMin(m){if(m==null)return"—";return Math.floor(m/60)+"h"+String(m%60).padStart(2,"0")}
+function horaTipo(d,t){var r=d.porTipo[t];return r?String(r.hora||"").slice(0,5):"—"}
 function renderSheet(){
   var box=$("pt-v6-planilha");if(!box)return;
   var sel=$("pt-v6-f-contato"),cur=sel.value;
   sel.innerHTML='<option value="">Todos os liberados</option>'+visibleEmployees().map(function(e){return'<option value="'+esc(e.id)+'">'+esc(e.nome)+"</option>"}).join("");
   sel.value=cur||selectedContact||"";
-  var rows=filterRecords(state().records,sheetFilters());
+  var rows=dailyRows();
+  var tot=rows.reduce(function(a,d){return a+d.totalMin},0),ext=rows.reduce(function(a,d){return a+d.extrasMin},0);
   var resumo=$("pt-v6-planilha-resumo");
-  if(resumo)resumo.innerHTML='<span class="tag ativo">'+rows.length+' batida(s)</span> <span style="color:#64748b">somente contatos liberados para você</span>';
-  box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Localização</th></tr></thead><tbody>'+
-  rows.slice(0,1000).map(function(r){var e=emp(r.funcionarioId);return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td><span class="tag tipo-'+esc(r.tipo)+'">'+esc(tipoLabel(r.tipo))+'</span></td><td>'+esc(r.origem||"facial")+'</td><td class="pt-loc-rh">'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>'+(r.enderecoLocalizacao?'<br>📍 '+esc(r.enderecoLocalizacao):'')+(r.precisaoLocalizacao!=null?'<br>Precisão: ±'+Math.round(r.precisaoLocalizacao)+' m':'')+(r.localizacaoOrigem==='ultima-conhecida'?'<br>Última posição conhecida':(r.localizacaoOrigem==='gps-tempo-real'?'<br>GPS em tempo real':'')):'—')+"</td></tr>"}).join("")+"</tbody></table>":"<p style='padding:14px'>Nenhuma batida com estes filtros.</p>";
+  if(resumo)resumo.innerHTML='<span class="tag ativo">'+rows.length+' dia(s)</span> <span class="tag">Total trabalhado: '+fmtMin(tot)+'</span> <span class="tag tipo-saida_hora_extra">Hora extra: '+fmtMin(ext)+'</span> <span style="color:#64748b">somente contatos liberados para você</span>';
+  box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Retorno almoço</th><th>Almoço</th><th>Saída</th><th>Total</th><th>Hora extra</th></tr></thead><tbody>'+
+  rows.slice(0,2000).map(function(d){var e=emp(d.funcionarioId);var sai=d.porTipo.saida?horaTipo(d,"saida"):(d.porTipo.saida_hora_extra?horaTipo(d,"saida_hora_extra")+" *":"—");
+    return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(d.data))+'</td><td>'+horaTipo(d,"entrada")+'</td><td>'+horaTipo(d,"saida_almoco")+'</td><td>'+horaTipo(d,"retorno_almoco")+'</td><td>'+fmtMin(d.almocoMin)+'</td><td>'+sai+'</td><td><b>'+fmtMin(d.totalMin)+'</b></td><td><b>'+fmtMin(d.extrasMin)+'</b></td></tr>'}).join("")+
+  '</tbody><tfoot><tr><th class="esq" colspan="7">TOTAL DO PERÍODO</th><th>'+fmtMin(tot)+'</th><th>'+fmtMin(ext)+'</th></tr></tfoot></table><p style="padding:8px;color:#64748b">* saída registrada como hora extra. Hora extra = total do dia acima de 8h.</p>':"<p style='padding:14px'>Nenhum ponto com estes filtros.</p>";
 }
 function downloadCsv(){
-  var rows=filterRecords(state().records,sheetFilters());
-  var csv="Funcionário;Cargo;Data;Hora;Tipo;Origem;Latitude;Longitude;Precisão (m);Endereço;Origem da localização\n"+rows.map(function(r){var e=emp(r.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(r.data),String(r.hora||"").slice(0,5),tipoLabel(r.tipo),r.origem||"facial",r.latitude==null?"":r.latitude,r.longitude==null?"":r.longitude,r.precisaoLocalizacao==null?"":r.precisaoLocalizacao,r.enderecoLocalizacao||"",r.localizacaoOrigem||""].map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-batidas-ponto.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  var rows=dailyRows();
+  var head=["Funcionário","Cargo","Data","Entrada","Saída almoço","Retorno almoço","Tempo de almoço","Saída","Total trabalhado","Hora extra"];
+  var lines=[head].concat(rows.map(function(d){var e=emp(d.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(d.data),horaTipo(d,"entrada"),horaTipo(d,"saida_almoco"),horaTipo(d,"retorno_almoco"),fmtMin(d.almocoMin),d.porTipo.saida?horaTipo(d,"saida"):horaTipo(d,"saida_hora_extra"),fmtMin(d.totalMin),fmtMin(d.extrasMin)]}));
+  var csv=lines.map(function(l){return l.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-pontos-rh.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
 function renderAccessAdmin(){
   var card=$("pt-v6-admin-access-card");if(!card)return;
