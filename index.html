@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v5</title>
+<title>Controle de Ponto — MK v6</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -217,6 +217,43 @@ body.pt-kiosk .pt-v4-clock{color:#fff}body.pt-kiosk .pt-v4-date{color:#cbd5e1}bo
 body.pt-employee nav,body.pt-employee #aba-funcionarios,body.pt-employee #aba-registros,body.pt-employee #aba-relatorios,body.pt-employee #aba-configuracoes{display:none!important}
 .pt-v4-modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.78);align-items:center;justify-content:center;padding:16px}.pt-v4-modal.aberto{display:flex}.pt-v4-box{width:min(94vw,440px);max-height:94dvh;overflow:auto;background:linear-gradient(180deg,#16213a,#0b1220);color:#fff;border:1px solid rgba(245,215,110,.7);border-radius:22px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.6)}.pt-v4-box h2{color:#f5d76e;margin:0 0 8px}.pt-v4-box video{width:100%;border-radius:16px;background:#000}.pt-v4-box ol{line-height:1.55;color:#e2e8f0}
 @media(max-width:640px){.pt-v4-clock{font-size:28px}header h1{font-size:18px}}
+
+/* ===== v6 modos canteiro / individual / RH ===== */
+#pt-v6-login{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(900px 600px at 50% -10%,#2b3d6b,transparent 65%),linear-gradient(180deg,#0b1220,#020617);display:none;align-items:center;justify-content:center;padding:18px;color:#e8ecf4}
+#pt-v6-login.aberto{display:flex}
+.pt-v6-login-box{width:min(94vw,430px);background:linear-gradient(180deg,#16213a,#0b1220);border:1px solid rgba(245,215,110,.75);border-radius:24px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+.pt-v6-login-box h1{color:#f5d76e;font-size:24px;margin:0 0 6px}.pt-v6-login-box p{color:#cbd5e1;line-height:1.5}
+.pt-v6-login-box label{color:#e2e8f0}.pt-v6-login-box input{background:#0a0f1e;color:#fff;border-color:#33415e}
+.pt-v6-modos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0}
+.pt-v6-modos button{border:1px solid rgba(245,215,110,.7);background:rgba(212,175,55,.14);color:#fff;border-radius:14px;padding:12px 6px;font-weight:800;cursor:pointer}
+.pt-v6-modos button.ativo{background:#d4af37;color:#111}
+#pt-v6-login-erro{color:#ff8a8a;min-height:20px;font-size:13px;margin:8px 0}
+.pt-v6-contato{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid #dbe3ef;border-radius:16px;padding:12px;cursor:pointer}
+.pt-v6-contato.ativo{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.35)}
+.pt-v6-contato img{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#0b1220}
+.pt-v6-grid-contatos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.pt-v6-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pt-v6-planilha{overflow:auto;max-height:65vh;border:1px solid #dbe3ef;border-radius:14px}
+.pt-v6-planilha table{min-width:760px}.pt-v6-planilha thead th{position:sticky;top:0;background:#0b1220;color:#f5d76e;z-index:2}
+.pt-v6-checks{max-height:240px;overflow:auto;border:1px solid #dbe3ef;border-radius:14px;padding:10px}.pt-v6-checks label{display:flex;gap:9px;align-items:center;margin:7px 0}
+body.pt-v6-individual nav,body.pt-v6-individual header,body.pt-v6-individual footer{display:none!important}
+body.pt-v6-individual main{max-width:none;padding:0}
+body.pt-v6-individual #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:radial-gradient(900px 600px at 50% -10%,#2b3d6b,transparent 65%),linear-gradient(180deg,#0b1220,#020617);color:#fff;padding:18px}
+body.pt-v6-individual #aba-ponto>.cartao:nth-of-type(2),body.pt-v6-individual #pt-tipo-manual,body.pt-v6-individual label[for="pt-tipo-manual"]{display:none!important}
+body.pt-v6-individual .pt-v4-clock{color:#fff}body.pt-v6-individual .pt-v4-date{color:#cbd5e1}
+body.pt-v6-individual #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-v6-individual #aba-ponto p{color:#cbd5e1}
+body.pt-v6-individual #pt-video-wrap{max-width:min(94vw,620px);max-height:56dvh}
+body.pt-v6-individual #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-v6-individual #pt-proximo{color:#e2e8f0}
+#pt-v6-sair-individual{display:none;position:fixed;right:14px;bottom:14px;z-index:9999;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800}
+body.pt-v6-individual #pt-v6-sair-individual{display:block}
+@media(min-width:980px){
+ body.pt-v6-admin #pt-nav{position:fixed;left:0;top:0;bottom:0;width:248px;flex-direction:column;overflow-y:auto;padding:18px 14px;background:linear-gradient(180deg,#0b1220,#16213a);border-right:3px solid #d4af37;z-index:80}
+ body.pt-v6-admin #pt-nav button{flex:none;width:100%;text-align:left;padding:14px 16px;background:rgba(255,255,255,.06);border-color:rgba(245,215,110,.35);color:#e8ecf4;font-size:15px}
+ body.pt-v6-admin #pt-nav button.ativo{background:linear-gradient(135deg,#f5d76e,#d4af37);color:#111}
+ body.pt-v6-admin header,body.pt-v6-admin main,body.pt-v6-admin footer{margin-left:248px}
+ body.pt-v6-admin main{max-width:1280px;padding:22px 26px 48px}
+}
+@media(max-width:979px){#pt-nav{overflow-x:auto}#pt-nav button{min-width:104px}}
 </style>
 </head>
 <body>
@@ -692,7 +729,7 @@ var P = window.PT_PURE;
 var STATE_KEY = "pt-state-v1";
 var QUIOSQUE_KEY = "pt-quiosque-v1";
 var APP = "controle-de-ponto";
-var ABAS_TODAS = ["ponto", "funcionarios", "registros", "relatorios", "configuracoes"];
+var ABAS_TODAS = ["ponto", "confirmacoes", "contatos", "funcionarios", "registros", "relatorios", "configuracoes"];
 var FACE_LIB_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js";
 var MODEL_BASES = [
   "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/",
@@ -755,7 +792,7 @@ async function sha256hex(str){
 
 /* ---------------- estado local ---------------- */
 function estadoVazio(){
-  return { employees: [], records: [], closures: [], profiles: [], requests: [], criadoEm: agoraISO() };
+  return { employees: [], records: [], closures: [], profiles: [], requests: [], access: [], criadoEm: agoraISO() };
 }
 var state = estadoVazio();
 function salvarEstado(){
@@ -780,6 +817,7 @@ function carregarEstado(){
         if(!Array.isArray(state.closures)) state.closures = [];
         if(!Array.isArray(state.profiles)) state.profiles = [];
         if(!Array.isArray(state.requests)) state.requests = [];
+        if(!Array.isArray(state.access)) state.access = [];
       }
     }
   } catch(e){}
@@ -2309,6 +2347,7 @@ $("pt-btn-exportar").addEventListener("click", function(){
     closures: window.PT.state.closures,
     profiles: window.PT.state.profiles || [],
     requests: window.PT.state.requests || [],
+    access: window.PT.state.access || [],
     filas: {
       principal: JSON.parse(localStorage.getItem("pt-sb-outbox-v1") || "[]"),
       exclusoes: JSON.parse(localStorage.getItem("pt-sb-exc-outbox-v1") || "[]"),
@@ -2337,7 +2376,7 @@ $("pt-arquivo-backup").addEventListener("change", function(){
       if(!dados || (!Array.isArray(dados.employees) && !Array.isArray(dados.records))){
         throw new Error("formato");
       }
-      ["employees","records","closures","profiles","requests"].forEach(function(k){
+      ["employees","records","closures","profiles","requests","access"].forEach(function(k){
         if(!Array.isArray(dados[k])) return;
         if(!Array.isArray(window.PT.state[k])) window.PT.state[k]=[];
         dados[k].forEach(function(item){
@@ -3328,11 +3367,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v5"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v6"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v5</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v6</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3413,7 +3452,7 @@ function bind(){
         var msgFunc=$("pt-msg-func");if(!msgFunc||msgFunc.textContent.indexOf("Funcionário salvo")!==0)return;
         var e=pendingProfile.id?emp(pendingProfile.id):state().employees.filter(function(x){return String(x.nome||"").trim().toLowerCase()===pendingProfile.nome.toLowerCase()})[0];
         if(!e)return;
-        var p={id:e.id,matricula:pendingProfile.matricula,departamento:pendingProfile.departamento,telefone:pendingProfile.telefone,email:pendingProfile.email,admissao:pendingProfile.admissao,dias:pendingProfile.dias,atualizadoEm:now()};
+        var oldP=profile(e.id)||{};var p=Object.assign({},oldP,{id:e.id,matricula:pendingProfile.matricula,departamento:pendingProfile.departamento,telefone:pendingProfile.telefone,email:pendingProfile.email,admissao:pendingProfile.admissao,dias:pendingProfile.dias,atualizadoEm:now()});
         var idx=-1;state().profiles.forEach(function(x,i){if(x.id===p.id)idx=i});
         if(idx>=0)state().profiles[idx]=p;else state().profiles.push(p);
         save();queueProfile(p);syncExtra();renderAll();
@@ -3508,7 +3547,7 @@ function snapshot(){
 }
 function counts(snap){
   var st=snap&&snap.state||{};
-  return ["employees","records","closures","profiles","requests"].reduce(function(n,k){return n+(Array.isArray(st[k])?st[k].length:0);},0);
+  return ["employees","records","closures","profiles","requests","access"].reduce(function(n,k){return n+(Array.isArray(st[k])?st[k].length:0);},0);
 }
 async function saveNow(){
   if(saving){again=true;return;}
@@ -3536,7 +3575,7 @@ function ts(x){return Date.parse(x&&(x.atualizadoEm||x.criadoEm||x.registradoEm)
 function mergeState(snap){
   if(!snap||!snap.state||!window.PT)return false;
   var changed=false;
-  ["employees","records","closures","profiles","requests"].forEach(function(k){
+  ["employees","records","closures","profiles","requests","access"].forEach(function(k){
     if(!Array.isArray(snap.state[k]))return;
     if(!Array.isArray(window.PT.state[k]))window.PT.state[k]=[];
     snap.state[k].forEach(function(item){
@@ -3589,6 +3628,7 @@ async function restore(){
         var extras=[];try{extras=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]");}catch(e){}
         (window.PT.state.profiles||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
         (window.PT.state.requests||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_point_requests"&&y.id===x.id);});extras.push({table:"pt_point_requests",id:x.id,row:{id:x.id,funcionario_id:x.funcionarioId,data:x.data,status:x.status,dados:x,atualizado_em:x.atualizadoEm}});});
+        (window.PT.state.access||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
         localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(extras));
       }catch(e){}
       if(window.__ptSbOnLocalChange)window.__ptSbOnLocalChange();
@@ -3606,5 +3646,406 @@ setInterval(schedule,15000);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",restore);else restore();
 })();
 </script>
+<script>
+/* ===== v6: canteiro (solo), individual do funcionário e RH/Admin =====
+   Acessos do RH e liberação individual ficam no estado local durável
+   (IndexedDB v5) e sincronizam pela tabela pt_employee_profiles já
+   existente, na mesma fila offline pt-v4-outbox-v1. Sem SQL novo. */
+(function(){
+"use strict";
+var APP="controle-de-ponto",SB_URL="https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var MODE_KEY="pt-modo-aparelho-v6",IND_KEY="pt-individual-session-v6",RH_KEY="pt-rh-session-v6",OUT_KEY="pt-v4-outbox-v1";
+var selectedContact="",loginMode="individual";
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
+function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function now(){return new Date().toISOString()}
+function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
+function state(){var s=window.PT.state;["employees","records","closures","profiles","requests","access"].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[]});return s}
+function save(){window.PT.salvar()}
+function emp(id){return state().employees.filter(function(e){return e.id===id})[0]||null}
+function profile(id){return state().profiles.filter(function(p){return p.id===id})[0]||null}
+function centralSession(){try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");return s&&s.exp>Date.now()?s:null}catch(e){return null}}
+function indSession(){var s=ls(IND_KEY,null);return s&&s.employeeId?s:null}
+function rhSession(){var s=ls(RH_KEY,null);return s&&s.accessId?s:null}
+function accessById(id){return state().access.filter(function(a){return a.id===id})[0]||null}
+function isMaster(){var s=centralSession();if(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"))return true;var r=rhSession(),a=r&&accessById(r.accessId);return !!(a&&a.papel==="admin"&&a.ativo!==false)}
+function currentAccess(){
+  if(isMaster())return null;
+  var r=rhSession();if(r){var a=accessById(r.accessId);if(a&&a.ativo!==false)return a}
+  var s=centralSession();
+  if(s&&s.login){var m=state().access.filter(function(a){return a.ativo!==false&&String(a.login||"").toLowerCase()===String(s.login).toLowerCase()})[0];if(m)return m}
+  return null;
+}
+function allowedIds(){
+  var a=currentAccess();
+  if(!a||a.todosContatos===true)return null; /* null = todos */
+  return (a.contatos||[]).map(String);
+}
+function canSee(id){var ids=allowedIds();return ids===null||ids.indexOf(String(id))!==-1}
+function visibleEmployees(){return state().employees.filter(function(e){return canSee(e.id)}).sort(function(a,b){return String(a.nome).localeCompare(String(b.nome),"pt-BR")})}
+function filterRecords(records,f){
+  f=f||{};
+  return (records||[]).filter(function(r){
+    if(!canSee(r.funcionarioId))return false;
+    if(f.contato&&String(r.funcionarioId)!==String(f.contato))return false;
+    if(f.inicio&&r.data<f.inicio)return false;
+    if(f.fim&&r.data>f.fim)return false;
+    if(f.tipo&&r.tipo!==f.tipo)return false;
+    if(f.busca){var e=emp(r.funcionarioId),p=profile(r.funcionarioId)||{};var hay=((e&&e.nome)||"")+" "+((e&&e.cargo)||"")+" "+(p.matricula||"")+" "+(p.departamento||"");if(hay.toLowerCase().indexOf(String(f.busca).toLowerCase())===-1)return false}
+    return true;
+  }).sort(function(a,b){return String(b.data+" "+b.hora).localeCompare(String(a.data+" "+a.hora))});
+}
+async function sha(str){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));return Array.from(new Uint8Array(b)).map(function(x){return("0"+x.toString(16)).slice(-2)}).join("")}
+function headers(up){var h={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};if(up)h.Prefer="return=minimal,resolution=merge-duplicates";return h}
+function queueRow(row){var o=ls(OUT_KEY,[]);o=o.filter(function(x){return!(x.table==="pt_employee_profiles"&&x.id===row.id)});o.push({table:"pt_employee_profiles",id:row.id,row:row});setLs(OUT_KEY,o)}
+function queueAccess(a){queueRow({id:a.id,dados:a,atualizado_em:a.atualizadoEm})}
+function queueProfile(p){queueRow({id:p.id,dados:p,atualizado_em:p.atualizadoEm})}
+function mergeAccess(item){
+  if(!item||item.tipo!=="pt_access_v6")return false;
+  var list=state().access,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});
+  if(idx<0){list.push(item);return true}
+  if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;return true}
+  return false;
+}
+function extractAccessFromProfiles(){
+  var changed=false;
+  state().profiles.slice().forEach(function(p){if(p&&p.tipo==="pt_access_v6"){if(mergeAccess(p))changed=true}});
+  state().profiles=state().profiles.filter(function(p){return!(p&&p.tipo==="pt_access_v6")});
+  return changed;
+}
+var syncing=false;
+async function syncAccess(){
+  if(syncing||!navigator.onLine)return;syncing=true;
+  try{
+    var offset=0,changed=extractAccessFromProfiles();
+    while(true){
+      var r=await fetch(SB_URL+"/rest/v1/pt_employee_profiles?select=*&order=atualizado_em.desc&limit=1000&offset="+offset,{headers:headers(false)});
+      if(!r.ok)break;
+      var rows=await r.json();if(!rows||!rows.length)break;
+      rows.forEach(function(row){var item=row.dados||row;if(item&&item.tipo==="pt_access_v6"){if(mergeAccess(item))changed=true}else if(item&&item.id){var list=state().profiles,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});if(idx<0){list.push(item);changed=true}else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}}});
+      if(rows.length<1000)break;offset+=1000;
+    }
+    if(changed){save();renderAll()}
+  }catch(e){}
+  syncing=false;
+}
+function setMkSession(nome,login,abas,admin){
+  setLs("mk-sessao-"+APP,{nome:nome,login:login,admin:admin===true,exp:Date.now()+10*365*24*3600*1000,abas:abas||null,ptV6:true});
+  var g=$("mk-gate");if(g)g.style.display="none";
+  if(window.aplicarPermissoesAbas)window.aplicarPermissoesAbas();
+}
+function applyMode(){
+  var ind=indSession(),rh=rhSession(),mode=localStorage.getItem(MODE_KEY)||"";
+  document.body.classList.toggle("pt-v6-individual",!!ind);
+  document.body.classList.toggle("pt-employee",!!ind);
+  document.body.classList.toggle("pt-v6-admin",!ind&&localStorage.getItem("pt-quiosque-v1")!=="1");
+  if(ind){
+    var e=emp(ind.employeeId);
+    setMkSession(e?e.nome:ind.nome,ind.login,["ponto"],false);
+    showTab("ponto");hideLogin();
+    setTimeout(function(){var b=$("pt-btn-camera");if(b&&!b.disabled)b.click()},600);
+    return;
+  }
+  if(rh){
+    var a=accessById(rh.accessId);
+    if(a&&a.ativo!==false){
+      setMkSession(a.nome,a.login,a.papel==="admin"?null:["confirmacoes","contatos"],a.papel==="admin");
+      hideLogin();return;
+    }
+  }
+  if(!centralSession()&&(mode==="individual"||mode==="rh"||!mode)){
+    loginMode=mode==="rh"?"rh":"individual";showLogin();
+  }else hideLogin();
+}
+function showLogin(){var el=$("pt-v6-login");if(el)el.classList.add("aberto");renderLoginMode()}
+function hideLogin(){var el=$("pt-v6-login");if(el)el.classList.remove("aberto")}
+function renderLoginMode(){
+  document.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.classList.toggle("ativo",b.getAttribute("data-v6-login-mode")===loginMode)});
+  var t=$("pt-v6-login-title"),d=$("pt-v6-login-desc"),extra=$("pt-v6-login-extra");
+  if(loginMode==="individual"){t.textContent="Ponto do funcionário";d.textContent="Entre com o login e a senha liberados pelo RH. Depois de entrar, este aparelho fica conectado e mostra somente a câmera para reconhecer e bater o ponto. Só pede de novo se você sair.";extra.innerHTML=""}
+  else if(loginMode==="rh"){t.textContent="RH / Administrador";d.textContent="Entre com o login cadastrado pelo administrador. Você verá as confirmações e somente os contatos liberados para você.";extra.innerHTML='<button type="button" class="discreto" id="pt-v6-central-link" style="color:#7fb3ff">Sou o administrador da Central</button>';
+    var l=$("pt-v6-central-link");if(l)l.onclick=function(){try{localStorage.setItem(MODE_KEY,"rh")}catch(e){}hideLogin();var g=$("mk-gate");if(g)g.style.display="flex"};
+  }else{t.textContent="Modo canteiro";d.textContent="Um aparelho fixo no canteiro para todos baterem o ponto pela câmera. O administrador entra uma vez e ativa o quiosque; para sair, é preciso login de administrador ou RH autorizado.";extra.innerHTML='<button type="button" class="btn btn-dourado btn-grande" id="pt-v6-canteiro-admin">Entrar como administrador e ativar</button>';
+    var b=$("pt-v6-canteiro-admin");if(b)b.onclick=function(){try{localStorage.setItem(MODE_KEY,"canteiro");localStorage.setItem("pt-v6-ativar-canteiro","1")}catch(e){}hideLogin();var g=$("mk-gate");if(g)g.style.display="flex"};
+  }
+}
+async function doLogin(){
+  var login=($("pt-v6-login-user").value||"").trim().toLowerCase(),pass=$("pt-v6-login-pass").value||"",err=$("pt-v6-login-erro");
+  err.textContent="";
+  if(loginMode==="canteiro"){err.textContent="Use o botão de administrador para ativar o canteiro.";return}
+  if(!login||!pass){err.textContent="Digite o login e a senha.";return}
+  await syncAccess();if(window.__ptV4Sync)window.__ptV4Sync();
+  var hash=await sha(login+"|"+pass);
+  if(loginMode==="individual"){
+    var found=null;
+    state().profiles.forEach(function(p){if(p&&p.modoIndividual===true&&p.individualAtivo!==false&&String(p.individualLogin||"").toLowerCase()===login&&p.individualSenhaHash===hash)found=p});
+    if(!found){err.textContent=navigator.onLine?"Login ou senha errados, ou o modo individual ainda não foi liberado pelo RH.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
+    var e=emp(found.id);
+    if(!e||e.ativo===false){err.textContent="Funcionário inativo. Fale com o RH.";return}
+    try{localStorage.setItem(MODE_KEY,"individual")}catch(x){}
+    setLs(IND_KEY,{employeeId:e.id,login:login,nome:e.nome,desde:now()});
+    try{localStorage.setItem("pt-quiosque-v1","0")}catch(x){}
+    applyMode();renderAll();return;
+  }
+  var a=state().access.filter(function(x){return x.ativo!==false&&String(x.login||"").toLowerCase()===login&&x.senhaHash===hash})[0];
+  if(!a){err.textContent=navigator.onLine?"Login ou senha errados, ou o RH ainda não foi cadastrado pelo administrador.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
+  try{localStorage.setItem(MODE_KEY,"rh")}catch(x){}
+  setLs(RH_KEY,{accessId:a.id,login:login,nome:a.nome,desde:now()});
+  applyMode();renderAll();showTab("confirmacoes");
+}
+function logoutIndividual(){
+  if(!confirm("Sair do modo individual neste aparelho? Na próxima abertura será preciso entrar de novo."))return;
+  try{localStorage.removeItem(IND_KEY);localStorage.removeItem("mk-sessao-"+APP)}catch(e){}
+  document.body.classList.remove("pt-v6-individual","pt-employee");
+  if(window.__ptPararCameraPonto)window.__ptPararCameraPonto();
+  applyMode();
+}
+function showTab(tab){
+  document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){b.classList.toggle("ativo",b.getAttribute("data-tab")===tab)});
+  document.querySelectorAll("section.aba").forEach(function(s){s.classList.toggle("ativa",s.id==="aba-"+tab)});
+  if(tab!=="ponto"&&window.__ptPararCameraPonto)window.__ptPararCameraPonto();
+  if(tab==="confirmacoes"||tab==="contatos")renderAll();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function tipoLabel(t){return{entrada:"Entrada",saida_almoco:"Saída almoço",retorno_almoco:"Retorno almoço",saida:"Saída",saida_hora_extra:"Saída hora extra"}[t]||t}
+function dataBr(iso){return String(iso||"").split("-").reverse().join("/")}
+function inject(){
+  if(!$("pt-v6-login")){
+    var login=document.createElement("div");login.id="pt-v6-login";
+    login.innerHTML='<div class="pt-v6-login-box"><div style="font-size:42px">🕐</div><h1 id="pt-v6-login-title">Controle de Ponto — MK</h1><p id="pt-v6-login-desc"></p>'+
+    '<div class="pt-v6-modos"><button type="button" data-v6-login-mode="individual">👤 Individual</button><button type="button" data-v6-login-mode="canteiro">🖥️ Canteiro</button><button type="button" data-v6-login-mode="rh">👑 RH / Admin</button></div>'+
+    '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
+    '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
+    '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
+    '<p style="font-size:12px">v6 • Desenvolvido por Claudinho Maceió</p></div>';
+    document.body.appendChild(login);
+    login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
+    $("pt-v6-login-btn").onclick=doLogin;
+    $("pt-v6-login-pass").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin()});
+    $("pt-v6-login-user").addEventListener("keydown",function(e){if(e.key==="Enter")$("pt-v6-login-pass").focus()});
+  }
+  if(!$("pt-v6-sair-individual")){
+    var sair=document.createElement("button");sair.type="button";sair.id="pt-v6-sair-individual";sair.textContent="🚪 Sair";sair.onclick=logoutIndividual;document.body.appendChild(sair);
+  }
+  var nav=$("pt-nav");
+  if(nav&&!nav.querySelector('[data-tab="confirmacoes"]')){
+    var b1=document.createElement("button");b1.type="button";b1.className="nav-btn";b1.setAttribute("data-tab","confirmacoes");b1.textContent="✅ Confirmações";
+    var b2=document.createElement("button");b2.type="button";b2.className="nav-btn";b2.setAttribute("data-tab","contatos");b2.textContent="👥 Contatos";
+    nav.insertBefore(b1,nav.children[1]||null);nav.insertBefore(b2,nav.children[2]||null);
+  }
+  document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){
+    if(b.__v6bound)return;b.__v6bound=true;
+    b.addEventListener("click",function(){var t=b.getAttribute("data-tab");if(t==="confirmacoes"||t==="contatos")showTab(t)});
+  });
+  var main=document.querySelector("main");
+  if(main&&!$("aba-confirmacoes")){
+    var s1=document.createElement("section");s1.className="aba";s1.id="aba-confirmacoes";
+    s1.innerHTML='<div class="cartao"><h2>✅ Confirmações</h2><p>Solicitações de falta e correção dos contatos liberados para você. Aprove ou recuse; a decisão fica registrada.</p><div id="pt-v6-confirmacoes"></div></div>';
+    main.appendChild(s1);
+  }
+  if(main&&!$("aba-contatos")){
+    var today=new Date(),iso=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+    var monthStart=iso.slice(0,8)+"01";
+    var s2=document.createElement("section");s2.className="aba";s2.id="aba-contatos";
+    s2.innerHTML=
+    '<div class="cartao"><h2>👥 Contatos liberados</h2><p>Escolha um contato para ver as batidas dele, ou use a planilha para ver todos os liberados de uma vez.</p>'+
+    '<input id="pt-v6-busca-contato" placeholder="Buscar contato por nome, cargo, matrícula ou setor..." autocomplete="off">'+
+    '<div id="pt-v6-contatos" class="pt-v6-grid-contatos" style="margin-top:12px"></div><div id="pt-v6-contato-detalhe" style="margin-top:14px"></div></div>'+
+    '<div class="cartao"><h2>📋 Planilha de batidas</h2><p>Filtre por contato, período, tipo de batida e busca. A planilha mostra somente os contatos liberados para você.</p>'+
+    '<div class="pt-v6-filtros"><div><label>Contato</label><select id="pt-v6-f-contato"><option value="">Todos os liberados</option></select></div>'+
+    '<div><label>De</label><input id="pt-v6-f-inicio" type="date" value="'+monthStart+'"></div><div><label>Até</label><input id="pt-v6-f-fim" type="date" value="'+iso+'"></div>'+
+    '<div><label>Tipo</label><select id="pt-v6-f-tipo"><option value="">Todos</option><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option><option value="saida_hora_extra">Saída hora extra</option></select></div>'+
+    '<div><label>Buscar</label><input id="pt-v6-f-busca" placeholder="Nome, cargo, matrícula..." autocomplete="off"></div></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v6-f-aplicar">Aplicar filtros</button><button type="button" class="btn btn-cinza" id="pt-v6-f-limpar">Limpar</button><button type="button" class="btn btn-dourado" id="pt-v6-csv">⬇️ Baixar planilha CSV</button></div>'+
+    '<div id="pt-v6-planilha-resumo" style="margin:12px 0"></div><div class="pt-v6-planilha" id="pt-v6-planilha"></div></div>'+
+    '<div class="cartao" id="pt-v6-admin-access-card"><h2>👑 Cadastrar RH / Administrador</h2><p>Somente o administrador cadastra RH e escolhe quais contatos cada RH pode ver. O RH entra com login e senha próprios e só enxerga os contatos liberados.</p>'+
+    '<input type="hidden" id="pt-v6-access-id"><div class="pt-v6-grid"><div><label>Nome</label><input id="pt-v6-access-nome" autocomplete="off"></div><div><label>Login</label><input id="pt-v6-access-login" autocomplete="off" autocapitalize="off"></div><div><label>Senha</label><input id="pt-v6-access-senha" type="password" autocomplete="new-password" placeholder="Em branco mantém a atual"></div><div><label>Papel</label><select id="pt-v6-access-papel"><option value="rh">RH</option><option value="admin">Administrador</option></select></div></div>'+
+    '<label><input id="pt-v6-access-todos" type="checkbox"> Pode ver todos os contatos</label><label>Contatos liberados</label><div class="pt-v6-checks" id="pt-v6-access-contatos"></div>'+
+    '<label><input id="pt-v6-access-ativo" type="checkbox" checked> Acesso ativo</label>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-dourado" id="pt-v6-access-save">💾 Salvar RH / Admin</button><button type="button" class="btn btn-cinza" id="pt-v6-access-cancel">Cancelar</button></div><div id="pt-v6-access-list" style="margin-top:14px"></div></div>';
+    main.appendChild(s2);
+    $("pt-v6-busca-contato").addEventListener("input",renderContacts);
+    ["pt-v6-f-contato","pt-v6-f-inicio","pt-v6-f-fim","pt-v6-f-tipo","pt-v6-f-busca"].forEach(function(id){$(id).addEventListener("change",renderSheet);$(id).addEventListener("input",renderSheet)});
+    $("pt-v6-f-aplicar").onclick=renderSheet;
+    $("pt-v6-f-limpar").onclick=function(){$("pt-v6-f-contato").value="";$("pt-v6-f-tipo").value="";$("pt-v6-f-busca").value="";$("pt-v6-f-inicio").value=monthStart;$("pt-v6-f-fim").value=iso;selectedContact="";renderAll()};
+    $("pt-v6-csv").onclick=downloadCsv;
+    $("pt-v6-access-save").onclick=saveAccess;
+    $("pt-v6-access-cancel").onclick=function(){$("pt-v6-access-id").value="";$("pt-v6-access-nome").value="";$("pt-v6-access-login").value="";$("pt-v6-access-senha").value="";renderAccessAdmin()};
+  }
+  var bar=$("pt-v4-bar");
+  if(bar&&!$("pt-v6-mode-btn")){
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v6";
+    var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
+    mb.onclick=function(){
+      var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
+      if(escolha==="1"){if(!isMaster()&&!currentAccess()){alert("Somente o administrador/RH ativa o modo canteiro.");return}try{localStorage.setItem(MODE_KEY,"canteiro")}catch(e){}var k=$("pt-v4-mode-kiosk");if(k)k.click()}
+      else if(escolha==="2"){try{localStorage.setItem(MODE_KEY,"individual")}catch(e){}loginMode="individual";if(indSession())applyMode();else showLogin()}
+      else if(escolha==="3"){try{localStorage.setItem(MODE_KEY,"rh")}catch(e){}loginMode="rh";if(rhSession()||centralSession()){hideLogin();showTab("confirmacoes")}else showLogin()}
+    };
+    bar.appendChild(mb);
+  }
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[45]/,"• v6")});
+}
+function renderConfirmations(){
+  var box=$("pt-v6-confirmacoes");if(!box)return;
+  var list=state().requests.filter(function(r){return canSee(r.funcionarioId)}).sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
+  var pend=list.filter(function(r){return r.status==="pendente"});
+  var nav=document.querySelector('[data-tab="confirmacoes"]');if(nav)nav.textContent="✅ Confirmações"+(pend.length?" ("+pend.length+")":"");
+  box.innerHTML=(pend.length?'<div class="aviso"><b>'+pend.length+' solicitação(ões) aguardando confirmação.</b></div>':'<div class="sucesso">Nenhuma solicitação aguardando confirmação.</div>')+
+  (list.length?'<ul class="lista">'+list.slice(0,60).map(function(r){
+    var e=emp(r.funcionarioId),label=r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada");
+    return'<li><b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(dataBr(r.data))+(r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(String(r.status).toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
+    (r.status==="pendente"?'<div class="acoes"><button type="button" data-v6-approve="'+esc(r.id)+'">✅ Confirmar / aprovar</button><button type="button" class="perigo" data-v6-reject="'+esc(r.id)+'">Recusar</button></div>':"")+"</li>";
+  }).join("")+"</ul>":"<p>Nenhuma solicitação registrada para os contatos liberados.</p>");
+  box.querySelectorAll("[data-v6-approve]").forEach(function(b){b.onclick=function(){decideRequest(b.getAttribute("data-v6-approve"),"aprovada")}});
+  box.querySelectorAll("[data-v6-reject]").forEach(function(b){b.onclick=function(){decideRequest(b.getAttribute("data-v6-reject"),"recusada")}});
+}
+function decideRequest(id,status){
+  var r=state().requests.filter(function(x){return x.id===id})[0];if(!r||!canSee(r.funcionarioId))return;
+  r.status=status;r.decididoPor=(centralSession()&&centralSession().nome)||(rhSession()&&rhSession().nome)||"RH";r.atualizadoEm=now();
+  if(status==="aprovada"&&r.tipo==="corrigir_ponto"&&r.hora&&r.tipoBatida){
+    var exists=state().records.some(function(x){return x.funcionarioId===r.funcionarioId&&x.data===r.data&&x.tipo===r.tipoBatida});
+    if(!exists)state().records.push({id:uid("reg"),funcionarioId:r.funcionarioId,data:r.data,hora:r.hora+":00",tipo:r.tipoBatida,latitude:null,longitude:null,fotoVerificacao:null,confianca:null,origem:"correcao-aprovada-rh",observacao:r.motivo||"",registradoEm:now(),atualizadoEm:now()});
+  }
+  save();
+  var o=ls(OUT_KEY,[]);o=o.filter(function(x){return!(x.table==="pt_point_requests"&&x.id===r.id)});o.push({table:"pt_point_requests",id:r.id,row:{id:r.id,funcionario_id:r.funcionarioId,data:r.data,status:r.status,dados:r,atualizado_em:r.atualizadoEm}});setLs(OUT_KEY,o);
+  if(window.__ptV4Sync)window.__ptV4Sync();
+  renderAll();
+}
+function renderContacts(){
+  var box=$("pt-v6-contatos");if(!box)return;
+  var q=($("pt-v6-busca-contato").value||"").toLowerCase();
+  var list=visibleEmployees().filter(function(e){var p=profile(e.id)||{};return !q||((e.nome+" "+(e.cargo||"")+" "+(p.matricula||"")+" "+(p.departamento||"")).toLowerCase().indexOf(q)!==-1)});
+  box.innerHTML=list.length?list.map(function(e){
+    var p=profile(e.id)||{},hoje=state().records.filter(function(r){return r.funcionarioId===e.id&&r.data===new Date().toISOString().slice(0,10)}).length;
+    return'<button type="button" class="pt-v6-contato'+(selectedContact===e.id?" ativo":"")+'" data-v6-contact="'+esc(e.id)+'">'+(e.foto?'<img src="'+e.foto+'" alt="">':'<img alt="">')+'<span><b>'+esc(e.nome)+'</b><br><span style="color:#64748b">'+esc(e.cargo||"")+(p.matricula?" • Mat. "+esc(p.matricula):"")+(p.departamento?" • "+esc(p.departamento):"")+'<br>'+hoje+' batida(s) hoje'+(p.modoIndividual?' • <span class="tag ativo">individual liberado</span>':"")+'</span></span></button>';
+  }).join(""):"<p>Nenhum contato liberado para você.</p>";
+  box.querySelectorAll("[data-v6-contact]").forEach(function(b){b.onclick=function(){selectedContact=b.getAttribute("data-v6-contact");var sel=$("pt-v6-f-contato");if(sel)sel.value=selectedContact;renderAll();var d=$("pt-v6-contato-detalhe");if(d)d.scrollIntoView({behavior:"smooth"})}});
+  renderContactDetail();
+}
+function renderContactDetail(){
+  var box=$("pt-v6-contato-detalhe");if(!box)return;
+  var e=selectedContact&&canSee(selectedContact)?emp(selectedContact):null;
+  if(!e){box.innerHTML='<p style="color:#64748b">Toque em um contato para ver as batidas e liberar o modo individual dele.</p>';return}
+  var p=profile(e.id)||{};
+  var recs=filterRecords(state().records,{contato:e.id}).slice(0,30);
+  box.innerHTML='<div class="cartao" style="margin:0"><h3>'+esc(e.nome)+'</h3><p>'+esc(e.cargo||"")+(p.telefone?" • "+esc(p.telefone):"")+(p.email?" • "+esc(p.email):"")+'</p>'+
+  '<h3>Últimas batidas</h3>'+(recs.length?'<div class="pt-v6-planilha"><table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th></tr></thead><tbody>'+recs.map(function(r){return'<tr><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td>'+esc(tipoLabel(r.tipo))+'</td><td>'+esc(r.origem||"facial")+'</td></tr>'}).join("")+"</tbody></table></div>":"<p>Nenhuma batida registrada.</p>")+
+  '<h3>Modo individual no celular do funcionário</h3><p>O RH libera aqui. O funcionário instala/abre no celular dele, entra uma vez com login e senha e depois só vê a câmera para reconhecer e bater o ponto. A sessão fica salva até ele sair.</p>'+
+  '<label><input id="pt-v6-ind-liberado" type="checkbox" '+(p.modoIndividual?"checked":"")+'> Liberar modo individual</label>'+
+  '<div class="pt-v6-grid"><div><label>Login do funcionário</label><input id="pt-v6-ind-login" value="'+esc(p.individualLogin||"")+'" autocomplete="off" autocapitalize="off"></div>'+
+  '<div><label>Senha</label><input id="pt-v6-ind-senha" type="password" autocomplete="new-password" placeholder="'+(p.individualSenhaHash?"Em branco mantém a atual":"Crie uma senha")+'"></div></div>'+
+  '<label><input id="pt-v6-ind-ativo" type="checkbox" '+(p.individualAtivo!==false?"checked":"")+'> Acesso individual ativo</label>'+
+  '<button type="button" class="btn btn-dourado btn-grande" id="pt-v6-ind-save">💾 Salvar liberação individual</button></div>';
+  $("pt-v6-ind-save").onclick=async function(){
+    var login=($("pt-v6-ind-login").value||"").trim().toLowerCase(),pass=$("pt-v6-ind-senha").value||"",lib=$("pt-v6-ind-liberado").checked;
+    if(lib&&!login){alert("Informe o login do funcionário.");return}
+    var dup=state().profiles.some(function(x){return x.id!==e.id&&x.modoIndividual&&String(x.individualLogin||"").toLowerCase()===login});
+    if(lib&&dup){alert("Já existe outro funcionário com este login individual.");return}
+    var np=Object.assign({},p,{id:e.id,modoIndividual:lib,individualLogin:login,individualAtivo:$("pt-v6-ind-ativo").checked,atualizadoEm:now()});
+    if(pass)np.individualSenhaHash=await sha(login+"|"+pass);
+    if(lib&&!np.individualSenhaHash){alert("Crie uma senha para o funcionário.");return}
+    var idx=-1;state().profiles.forEach(function(x,i){if(x.id===e.id)idx=i});if(idx>=0)state().profiles[idx]=np;else state().profiles.push(np);
+    save();queueProfile(np);if(window.__ptV4Sync)window.__ptV4Sync();renderAll();
+    alert(lib?"Modo individual liberado para "+e.nome+". Ele entra uma vez no celular dele e fica conectado até sair.":"Modo individual desligado para "+e.nome+".");
+  };
+}
+function sheetFilters(){
+  return{contato:$("pt-v6-f-contato")?$("pt-v6-f-contato").value:"",inicio:$("pt-v6-f-inicio")?$("pt-v6-f-inicio").value:"",fim:$("pt-v6-f-fim")?$("pt-v6-f-fim").value:"",tipo:$("pt-v6-f-tipo")?$("pt-v6-f-tipo").value:"",busca:$("pt-v6-f-busca")?$("pt-v6-f-busca").value.trim():""};
+}
+function renderSheet(){
+  var box=$("pt-v6-planilha");if(!box)return;
+  var sel=$("pt-v6-f-contato"),cur=sel.value;
+  sel.innerHTML='<option value="">Todos os liberados</option>'+visibleEmployees().map(function(e){return'<option value="'+esc(e.id)+'">'+esc(e.nome)+"</option>"}).join("");
+  sel.value=cur||selectedContact||"";
+  var rows=filterRecords(state().records,sheetFilters());
+  var resumo=$("pt-v6-planilha-resumo");
+  if(resumo)resumo.innerHTML='<span class="tag ativo">'+rows.length+' batida(s)</span> <span style="color:#64748b">somente contatos liberados para você</span>';
+  box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Localização</th></tr></thead><tbody>'+
+  rows.slice(0,1000).map(function(r){var e=emp(r.funcionarioId);return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td><span class="tag tipo-'+esc(r.tipo)+'">'+esc(tipoLabel(r.tipo))+'</span></td><td>'+esc(r.origem||"facial")+'</td><td>'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>':"—")+"</td></tr>"}).join("")+"</tbody></table>":"<p style='padding:14px'>Nenhuma batida com estes filtros.</p>";
+}
+function downloadCsv(){
+  var rows=filterRecords(state().records,sheetFilters());
+  var csv="Funcionário;Cargo;Data;Hora;Tipo;Origem;Latitude;Longitude\n"+rows.map(function(r){var e=emp(r.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(r.data),String(r.hora||"").slice(0,5),tipoLabel(r.tipo),r.origem||"facial",r.latitude==null?"":r.latitude,r.longitude==null?"":r.longitude].map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-batidas-ponto.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+}
+function renderAccessAdmin(){
+  var card=$("pt-v6-admin-access-card");if(!card)return;
+  card.style.display=isMaster()?"":"none";
+  if(!isMaster())return;
+  var checks=$("pt-v6-access-contatos");
+  var marked={};checks.querySelectorAll("input:checked").forEach(function(x){marked[x.value]=true});
+  checks.innerHTML=state().employees.slice().sort(function(a,b){return String(a.nome).localeCompare(String(b.nome),"pt-BR")}).map(function(e){return'<label><input type="checkbox" value="'+esc(e.id)+'" '+(marked[e.id]?"checked":"")+"> "+esc(e.nome)+' <span style="color:#64748b">'+esc(e.cargo||"")+"</span></label>"}).join("")||"<p>Nenhum funcionário cadastrado.</p>";
+  var list=$("pt-v6-access-list");
+  list.innerHTML=state().access.length?'<h3>RH / administradores cadastrados</h3><ul class="lista">'+state().access.map(function(a){
+    var nomes=a.todosContatos?"todos os contatos":(a.contatos||[]).map(function(id){var e=emp(id);return e?e.nome:id}).join(", ")||"nenhum contato";
+    return'<li><b>'+esc(a.nome)+'</b> — '+esc(a.login)+' <span class="tag '+(a.ativo===false?"inativo":"ativo")+'">'+(a.papel==="admin"?"ADMIN":"RH")+(a.ativo===false?" INATIVO":"")+'</span><br><span style="color:#64748b">Vê: '+esc(nomes)+'</span><div class="acoes"><button type="button" data-v6-access-edit="'+esc(a.id)+'">✏️ Editar / contatos</button></div></li>';
+  }).join("")+"</ul>":"<p>Nenhum RH cadastrado ainda.</p>";
+  list.querySelectorAll("[data-v6-access-edit]").forEach(function(b){b.onclick=function(){
+    var a=accessById(b.getAttribute("data-v6-access-edit"));if(!a)return;
+    $("pt-v6-access-id").value=a.id;$("pt-v6-access-nome").value=a.nome||"";$("pt-v6-access-login").value=a.login||"";$("pt-v6-access-senha").value="";$("pt-v6-access-papel").value=a.papel||"rh";$("pt-v6-access-todos").checked=a.todosContatos===true;$("pt-v6-access-ativo").checked=a.ativo!==false;
+    checks.querySelectorAll("input").forEach(function(x){x.checked=(a.contatos||[]).indexOf(x.value)!==-1});
+    card.scrollIntoView({behavior:"smooth"});
+  }});
+}
+async function saveAccess(){
+  if(!isMaster()){alert("Somente o administrador cadastra RH.");return}
+  var id=$("pt-v6-access-id").value,nome=$("pt-v6-access-nome").value.trim(),login=$("pt-v6-access-login").value.trim().toLowerCase(),pass=$("pt-v6-access-senha").value;
+  if(!nome||!login){alert("Informe nome e login do RH.");return}
+  var dup=state().access.some(function(a){return a.id!==id&&String(a.login||"").toLowerCase()===login});
+  if(dup){alert("Já existe um RH/administrador com este login.");return}
+  var old=id?accessById(id):null;
+  var a={id:id||uid("access"),tipo:"pt_access_v6",nome:nome,login:login,papel:$("pt-v6-access-papel").value,todosContatos:$("pt-v6-access-todos").checked,contatos:Array.from(document.querySelectorAll("#pt-v6-access-contatos input:checked")).map(function(x){return x.value}),ativo:$("pt-v6-access-ativo").checked,senhaHash:old?old.senhaHash:"",criadoEm:old?old.criadoEm:now(),atualizadoEm:now()};
+  if(pass)a.senhaHash=await sha(login+"|"+pass);
+  if(!a.senhaHash){alert("Crie uma senha para este RH.");return}
+  var idx=-1;state().access.forEach(function(x,i){if(x.id===a.id)idx=i});if(idx>=0)state().access[idx]=a;else state().access.push(a);
+  save();queueAccess(a);if(window.__ptV4Sync)window.__ptV4Sync();
+  $("pt-v6-access-id").value="";$("pt-v6-access-nome").value="";$("pt-v6-access-login").value="";$("pt-v6-access-senha").value="";
+  renderAll();alert("RH/administrador salvo. Ele entra com o login e a senha cadastrados e vê somente os contatos liberados.");
+}
+function guardIndividualPunch(){
+  ["pt-btn-bater","pt-btn-extra"].forEach(function(id){
+    var b=$(id);if(!b||b.__v6guard)return;b.__v6guard=true;
+    b.addEventListener("click",function(e){
+      var ind=indSession();if(!ind)return;
+      var rec=window.__ptReconhecidoAtual;
+      if(!rec||rec.funcionario.id!==ind.employeeId){
+        e.preventDefault();e.stopImmediatePropagation();
+        var msg=$("pt-msg-ponto");if(msg){msg.className="erro";msg.textContent="Este aparelho está no modo individual. Somente o funcionário conectado pode bater o ponto aqui."}
+      }
+    },true);
+  });
+}
+function renderAll(){
+  extractAccessFromProfiles();
+  renderConfirmations();renderContacts();renderSheet();renderAccessAdmin();
+  var a=currentAccess();
+  if(a&&a.papel!=="admin"){
+    document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){var t=b.getAttribute("data-tab");b.style.display=(t==="confirmacoes"||t==="contatos")?"":"none"});
+  }
+}
+window.__ptV6Render=renderAll;
+window.__ptV6Test={allowedIds:allowedIds,canSee:canSee,filterRecords:filterRecords};
+function start(){
+  inject();guardIndividualPunch();extractAccessFromProfiles();applyMode();renderAll();syncAccess();
+  if(localStorage.getItem("pt-v6-ativar-canteiro")==="1"&&centralSession()&&(isMaster()||currentAccess())){
+    try{localStorage.removeItem("pt-v6-ativar-canteiro")}catch(e){}
+    var k=$("pt-v4-mode-kiosk");if(k)k.click();
+  }
+  var sairBtn=$("pt-btn-sair");if(sairBtn)sairBtn.addEventListener("click",function(){try{localStorage.removeItem(RH_KEY)}catch(e){}},true);
+  setInterval(function(){extractAccessFromProfiles();if(!indSession()&&!rhSession())applyMode();renderConfirmations();
+    if(localStorage.getItem("pt-v6-ativar-canteiro")==="1"&&centralSession()&&(isMaster()||currentAccess())){try{localStorage.removeItem("pt-v6-ativar-canteiro")}catch(e){}var k=$("pt-v4-mode-kiosk");if(k)k.click()}
+  },5000);
+  setInterval(syncAccess,30000);
+  window.addEventListener("online",function(){syncAccess();if(window.__ptV4Sync)window.__ptV4Sync()});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,500)});
+else setTimeout(start,500);
+})();
+</script>
+
 </body>
 </html>
