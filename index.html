@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v17</title>
+<title>Controle de Ponto — MK v18</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -422,7 +422,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
 <section class="aba ativa" id="aba-ponto">
   <div class="cartao">
     <h2>Bater o ponto</h2>
-    <p>Olhe para a câmera. O sistema reconhece seu rosto e libera os botões de entrada e saída.</p>
+    <p>Olhe para a câmera. Reconheceu, o ponto é registrado na hora, sem espera.</p>
     <div id="pt-localizacao-tempo-real" role="status" aria-live="off"><b>📍 Localização em tempo real</b><span>Buscando o sinal do aparelho…</span></div>
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
@@ -1045,9 +1045,11 @@ function carregarFaceApi(){
     var ultimoErro = null;
     for(var i = 0; i < MODEL_BASES.length; i++){
       try {
-        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_BASES[i]);
-        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_BASES[i]);
-        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_BASES[i]);
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_BASES[i]),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_BASES[i]),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_BASES[i])
+        ]);
         facePronto = true;
         return true;
       } catch(e){ ultimoErro = e; }
@@ -1057,6 +1059,15 @@ function carregarFaceApi(){
   faceCarregando.then(function(){}, function(){ faceCarregando = null; });
   return faceCarregando;
 }
+/* v18: pré-carrega biblioteca/modelos assim que a tela abre, sem travar
+   login nem abertura. Quando a câmera liga, normalmente já está pronto. */
+function precarregarFaceApi(){
+  var run=function(){ try{ carregarFaceApi().catch(function(){}); }catch(e){} };
+  if(window.requestIdleCallback) requestIdleCallback(run,{timeout:1200});
+  else setTimeout(run,0);
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",precarregarFaceApi,{once:true});
+else precarregarFaceApi();
 async function descritorDeImagem(imgEl){
   var det = await faceapi.detectSingleFace(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
     .withFaceLandmarks().withFaceDescriptor();
@@ -1334,6 +1345,8 @@ var reconhecido = null; /* { funcionario, distancia, confianca } */
 var reconhecidoFoto = null;
 var detectando = false;
 var candidatoId = null, candidatoVezes = 0;
+var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
+var semRostoDesde = 0, guiaMostrado = false;
 
 function avisoCamera(html, tipo){
   var el = $("pt-aviso-camera");
@@ -1364,42 +1377,49 @@ async function ligarCameraPonto(){
     avisoCamera("Este aparelho ou navegador não suporta câmera aqui. O aplicativo continua funcionando nas outras abas.", "aviso");
     return;
   }
+  if(pontoStream) return;
   faceErro = null;
   falhasDeteccao = 0;
   $("pt-btn-camera").disabled = true;
   $("pt-btn-bater").disabled = true;
-  avisoCamera("Carregando o reconhecimento facial... (na primeira vez precisa de internet)", "aviso");
+  avisoCamera("Abrindo a câmera... enquadre o rosto.", "aviso");
+  /* v18: câmera e modelo ao mesmo tempo (antes era um depois do outro).
+     O vídeo/guia aparecem assim que a câmera abre; a leitura começa no
+     instante em que o modelo termina, sem nova espera nem toque extra. */
+  var modeloPromise = window.__ptCarregarFace().then(function(){ faceCarregado = true; return true; });
+  var cameraPromise = navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
   try {
-    await window.__ptCarregarFace();
-    faceCarregado = true;
-  } catch(e){
-    faceCarregado = false;
-    faceErro = "Não consegui carregar o reconhecimento facial: " + (e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.";
-    avisoCamera(faceErro, "erro");
-    $("pt-btn-camera").disabled = false;
-    atualizarReconhecido();
-    return;
-  }
-  try {
-    pontoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    pontoStream = await cameraPromise;
     v.srcObject = pontoStream;
-    await v.play().catch(function(){});
+    v.play().catch(function(){});
     $("pt-btn-camera").disabled = true;
     $("pt-btn-camera-off").disabled = false;
-    avisoCamera("");
-    if(window.__ptVoz)window.__ptVoz("bemVindo",60);
     desenharGuia();
-    iniciarDeteccao();
   } catch(e){
     faceErro = "Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.";
     if(window.__ptVoz)window.__ptVoz("erroCamera",30);
     avisoCamera(faceErro, "erro");
     $("pt-btn-camera").disabled = false;
     atualizarReconhecido();
+    modeloPromise.catch(function(){});
+    return;
+  }
+  try {
+    await modeloPromise;
+    avisoCamera("");
+    iniciarDeteccao();
+  } catch(e){
+    faceCarregado = false;
+    faceErro = "Não consegui carregar o reconhecimento facial: " + (e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.";
+    avisoCamera(faceErro, "erro");
+    if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try{t.stop()}catch(e2){} }); pontoStream=null; v.srcObject=null; }
+    $("pt-btn-camera").disabled = false;
+    $("pt-btn-camera-off").disabled = true;
+    atualizarReconhecido();
   }
 }
 function pararCameraPonto(){
-  if(pontoTimer){ clearInterval(pontoTimer); pontoTimer = null; }
+  if(pontoTimer){ clearTimeout(pontoTimer); clearInterval(pontoTimer); pontoTimer = null; }
   if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); pontoStream = null; }
   var v = $("pt-video");
   if(v){ v.srcObject = null; }
@@ -1487,7 +1507,7 @@ function desenharGuia(){
   return true;
 }
 function pararDeteccaoComErro(msg){
-  if(pontoTimer){ clearInterval(pontoTimer); pontoTimer = null; }
+  if(pontoTimer){ clearTimeout(pontoTimer); clearInterval(pontoTimer); pontoTimer = null; }
   faceErro = msg;
   avisoCamera(msg, "erro");
   desenharGuia();
@@ -1507,30 +1527,39 @@ async function detectarUmaVez(){
   if(!v || v.readyState < 2){ desenharGuia(); return; }
   detectando = true;
   try {
-    var det = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+    var det = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }))
       .withFaceLandmarks().withFaceDescriptor();
     falhasDeteccao = 0;
     if(!det || !det.descriptor){
       reconhecido = null;
       reconhecidoFoto = null;
       candidatoId = null; candidatoVezes = 0;
-      if(window.__ptVoz)window.__ptVoz("enquadre",25);
-      desenharGuia();
+      /* Guia só quando precisar: se a pessoa acabou de sair/ser atendida,
+         não pisca instrução; após 700ms sem rosto, mostra enquadramento. */
+      if(!semRostoDesde) semRostoDesde = Date.now();
+      window.__ptSemRostoEm = Date.now();
+      if(Date.now() - semRostoDesde >= 700){
+        if(!guiaMostrado){ guiaMostrado = true; if(window.__ptVoz)window.__ptVoz("enquadre",25); }
+        desenharGuia();
+      }
       atualizarReconhecido();
       return;
     }
+    semRostoDesde = 0; guiaMostrado = false;
     var desc = Array.from(det.descriptor);
     var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false && e.descritor && e.descritor.length; });
     var match = P.melhorCorrespondencia(desc, ativos);
     if(match){
       if(candidatoId === match.funcionario.id) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
-      if(candidatoVezes >= 2){
+      /* v18 instantâneo: correspondência forte bate na primeira leitura.
+         Só a faixa limítrofe pede uma segunda leitura rápida (~120ms),
+         para não trocar velocidade por reconhecimento errado. */
+      if(match.distancia <= 0.5 || candidatoVezes >= 2){
         reconhecido = match;
         desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome + " ✓");
       } else {
         reconhecido = null;
         desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
-        if(window.__ptVoz)window.__ptVoz("confirmando",12,"confirmando:"+match.funcionario.id);
       }
     } else {
       candidatoId = null; candidatoVezes = 0;
@@ -1556,11 +1585,19 @@ function iniciarDeteccao(){
     pararDeteccaoComErro("O reconhecimento facial não carregou. Toque em Desligar câmera e depois em Ligar câmera de novo, com internet.");
     return;
   }
-  if(pontoTimer) clearInterval(pontoTimer);
+  if(pontoTimer){ clearTimeout(pontoTimer); clearInterval(pontoTimer); }
   falhasDeteccao = 0;
   faceErro = null;
-  detectarUmaVez();
-  pontoTimer = setInterval(detectarUmaVez, 1200);
+  /* Leitura contínua: próxima logo após terminar a anterior (sem fila de
+     quadros atrasados e sem o antigo intervalo fixo de 1,2s). */
+  (function loop(){
+    if(!pontoStream) return;
+    detectarUmaVez().then(function(){
+      if(pontoStream) pontoTimer = setTimeout(loop, 90);
+    }, function(){
+      if(pontoStream) pontoTimer = setTimeout(loop, 250);
+    });
+  })();
 }
 window.__ptIniciarDeteccao = iniciarDeteccao;
 function registrosHojeDe(funcionarioId){
@@ -1802,6 +1839,17 @@ function posicaoAtual(){
     setTimeout(fim, ptLocAtual ? 3500 : 7000);
   });
 }
+function posicaoImediata(){
+  iniciarLocalizacaoTempoReal(false);
+  if(ptLocAtual){
+    var idade = ptLocIdadeSeg();
+    return { lat: ptLocAtual.lat, lng: ptLocAtual.lng, precisao: ptLocAtual.precisao,
+      endereco: ptLocAtual.endereco || "", em: new Date(ptLocAtual.em).toISOString(),
+      idadeSeg: idade, origem: (ptLocEstado === "atual" && idade <= 120) ? "gps-tempo-real" : "ultima-conhecida", negada: false };
+  }
+  return { lat: null, lng: null, precisao: null, endereco: "", em: null, idadeSeg: null,
+    origem: ptLocEstado === "negada" ? "negada" : "buscando", negada: ptLocEstado === "negada" };
+}
 ptLocLerCache();
 iniciarLocalizacaoTempoReal(false);
 document.addEventListener("visibilitychange", function(){
@@ -1814,6 +1862,12 @@ setInterval(ptLocRender, 15000); /* só atualiza o "há X s"; texto igual não r
 window.__ptLocalizacaoAtual = function(){ return ptLocAtual; };
 
 async function registrarBatida(tipoForcado){
+  if(!reconhecido || registrandoAgora){ return; }
+  registrandoAgora = true;
+  try { return await registrarBatidaInterna(tipoForcado); }
+  finally { registrandoAgora = false; }
+}
+async function registrarBatidaInterna(tipoForcado){
   if(!reconhecido){ return; }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
@@ -1823,7 +1877,10 @@ async function registrarBatida(tipoForcado){
   var btnExtra = $("pt-btn-extra");
   btn.disabled = true; btnExtra.disabled = true;
   mostrarMsg($("pt-msg-ponto"), "Registrando batida...", "");
-  var pos = await posicaoAtual();
+  /* v18: NÃO espera GPS. Usa a posição já acompanhada em tempo real;
+     se ainda não houver, grava já e completa a localização em segundo
+     plano no mesmo registro (sincroniza depois), sem segurar a fila. */
+  var pos = posicaoImediata();
   var rec = {
     id: "reg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
     funcionarioId: f.id,
@@ -1843,15 +1900,33 @@ async function registrarBatida(tipoForcado){
     atualizadoEm: new Date().toISOString()
   };
   window.PT.state.records.push(rec);
-  window.PT.salvar();
+  window.PT.salvar(); /* grava local e enfileira já; sucesso não espera rede */
+  try { if(window.__ptSbCycle) window.__ptSbCycle(false); } catch(e){}
+  if(pos.lat == null && pos.origem === "buscando"){
+    posicaoAtual().then(function(p2){
+      if(p2 && p2.lat != null){
+        rec.latitude = p2.lat; rec.longitude = p2.lng;
+        rec.precisaoLocalizacao = (p2.precisao == null ? null : Math.round(p2.precisao * 10) / 10);
+        rec.enderecoLocalizacao = p2.endereco || ""; rec.localizacaoEm = p2.em || null;
+        rec.localizacaoIdadeSeg = (p2.idadeSeg == null ? null : p2.idadeSeg);
+        rec.localizacaoOrigem = p2.origem || "gps-tempo-real";
+        rec.atualizadoEm = new Date().toISOString();
+        window.PT.salvar();
+        try { if(window.__ptSbCycle) window.__ptSbCycle(false); } catch(e){}
+      }
+    }).catch(function(){});
+  }
   var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + ".";
-  if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
+  if(pos.origem === "buscando") msg += " Localização completando em segundo plano.";
+  else if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
   else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
+  ultimoReconhecidoId = f.id; ultimaBatidaEm = Date.now();
+  reconhecido = null; reconhecidoFoto = null; candidatoId = null; candidatoVezes = 0;
   atualizarReconhecido();
   renderHoje();
 }
@@ -3654,7 +3729,7 @@ function applyKiosk(){
   var on=kioskOn();document.body.classList.toggle("pt-kiosk",on);
   if(on){document.body.classList.remove("pt-employee");showTab("ponto");keepAwake();
     try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");if(s){s.exp=Date.now()+12*3600*1000;localStorage.setItem("mk-sessao-"+APP,JSON.stringify(s))}}catch(e){}
-    setTimeout(autoCamera,700);
+    setTimeout(autoCamera,0);
   }
 }
 async function enterKiosk(){
@@ -3846,11 +3921,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v15"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v18"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v17</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v18</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3860,7 +3935,7 @@ function inject(){
   var ponto=document.querySelector("#aba-ponto .cartao");
   if(ponto&&!$("pt-v4-clock")){
     var hero=document.createElement("div");hero.style.cssText="text-align:center;margin:8px 0 14px";
-    hero.innerHTML='<div class="pt-v4-clock" id="pt-v4-clock">--:--:--</div><div class="pt-v4-date" id="pt-v4-date"></div><p style="margin-top:8px">Aproxime o rosto, aguarde a confirmação e registre o ponto.</p>';
+    hero.innerHTML='<div class="pt-v4-clock" id="pt-v4-clock">--:--:--</div><div class="pt-v4-date" id="pt-v4-date"></div><p style="margin-top:8px">Olhe para a câmera: reconheceu, o ponto é registrado na hora.</p>';
     ponto.insertBefore(hero,ponto.children[2]||null);
   }
   var ativo=document.querySelector('label:has(#pt-func-ativo)');
@@ -3873,7 +3948,7 @@ function inject(){
       '<div><label>E-mail</label><input id="pt-v4-email" type="email" autocomplete="off"></div>'+
       '<div><label>Data de admissão</label><input id="pt-v4-admissao" type="date"></div>'+
       '<div><label>Dias de trabalho</label><select id="pt-v4-dias"><option value="1,2,3,4,5">Segunda a sexta</option><option value="1,2,3,4,5,6">Segunda a sábado</option><option value="0,1,2,3,4,5,6">Todos os dias</option></select></div></div>'+
-      '<div class="aviso">Cadastro facial profissional: foto de frente, boa luz, rosto centralizado e sem outra pessoa. O sistema confirma o rosto em duas leituras antes de liberar a batida.</div>';
+      '<div class="aviso">Cadastro facial profissional: foto de frente, boa luz, rosto centralizado e sem outra pessoa. Reconhecimento forte registra na primeira leitura; só rosto limítrofe pede uma segunda leitura rápida.</div>';
     ativo.parentNode.insertBefore(f,ativo);
   }
   var rel=$("aba-relatorios");
@@ -3906,7 +3981,7 @@ function bind(){
   $("pt-v4-tutorial-btn").onclick=function(){$("pt-v4-tutorial").classList.add("aberto");var v=$("pt-v4-video");if(v)v.play().catch(function(){})};
   $("pt-v4-tutorial-fechar").onclick=function(){$("pt-v4-tutorial").classList.remove("aberto");var v=$("pt-v4-video");if(v)v.pause()};
   $("pt-v4-tutorial").addEventListener("click",function(e){if(e.target===this)$("pt-v4-tutorial-fechar").click()});
-  $("pt-v4-mode-employee").onclick=function(){document.body.classList.add("pt-employee");showTab("ponto");setTimeout(autoCamera,400)};
+  $("pt-v4-mode-employee").onclick=function(){document.body.classList.add("pt-employee");showTab("ponto");setTimeout(autoCamera,0)};
   $("pt-v4-mode-admin").onclick=function(){if(!isAdminSession()){alert("Área restrita ao Admin RH.");return}document.body.classList.remove("pt-employee");showTab("relatorios")};
   $("pt-v4-mode-kiosk").onclick=function(){if(!isAdminSession()){alert("Somente o Admin RH pode ativar o quiosque.");return}if(confirm("Ativar o quiosque permanente neste aparelho? Para sair será necessária a senha do administrador."))enterKiosk()};
   $("pt-v4-admin-exit").onclick=function(){$("pt-v4-exit").classList.add("aberto");setTimeout(function(){$("pt-v4-exit-login").focus()},100)};
@@ -3962,21 +4037,25 @@ function bind(){
   var montar=$("pt-btn-montar-rel");
   if(montar)montar.addEventListener("click",function(){setTimeout(markReportAbsences,100)});
 }
-/* batida automática no quiosque/funcionário após reconhecimento estável */
-var autoKey="",autoTimer=null;
+/* v18: batida automática IMEDIATA no quiosque/funcionário.
+   Reconheceu -> registra já, sem contagem e sem confirmação extra.
+   Trava anti-duplicidade: mesma pessoa/tipo/dia só uma vez; e a mesma
+   pessoa parada na frente da câmera não dispara a próxima batida em
+   sequência (precisa sair do enquadramento ou passar a pausa curta). */
+var autoKey="",autoUltimoId="",autoUltimoEm=0,autoViuSemRosto=true;
 setInterval(function(){
   clock();renderStatus();
   var rec=window.__ptReconhecidoAtual,btn=$("pt-btn-bater");
   var active=kioskOn()||document.body.classList.contains("pt-employee");
-  if(!active||!rec||!btn||btn.disabled){if(autoTimer){clearTimeout(autoTimer);autoTimer=null}return}
+  if(!rec)return;
+  autoViuSemRosto = !!(window.__ptSemRostoEm && window.__ptSemRostoEm > autoUltimoEm);
+  if(!active||!btn||btn.disabled)return;
   var tipo=$("pt-tipo-manual").value,key=rec.funcionario.id+"|"+iso(new Date())+"|"+tipo;
-  if(key===autoKey||autoTimer)return;
-  var msg=$("pt-msg-ponto");if(msg){msg.className="aviso";msg.textContent="Reconhecido: "+rec.funcionario.nome+". Registrando "+tipo.replace(/_/g," ")+" em 2 segundos..."}
-  autoTimer=setTimeout(function(){
-    autoTimer=null;
-    if(window.__ptReconhecidoAtual&&window.__ptReconhecidoAtual.funcionario.id===rec.funcionario.id&&!btn.disabled){autoKey=key;btn.click()}
-  },2000);
-},700);
+  if(key===autoKey)return;
+  if(rec.funcionario.id===autoUltimoId && !autoViuSemRosto && Date.now()-autoUltimoEm<8000)return;
+  autoKey=key;autoUltimoId=rec.funcionario.id;autoUltimoEm=Date.now();autoViuSemRosto=false;
+  btn.click();
+},120);
 window.__ptV4Render=renderAll;
 window.__ptV4Sync=syncExtra;
 function start(){inject();clock();renderAll();applyKiosk();syncExtra();notifyNew();
@@ -4229,7 +4308,7 @@ function applyMode(){
     var e=emp(ind.employeeId);
     setMkSession(e?e.nome:ind.nome,ind.login,["ponto"],false);
     showTab("ponto");hideLogin();
-    setTimeout(function(){var b=$("pt-btn-camera");if(b&&!b.disabled)b.click()},600);
+    setTimeout(function(){var b=$("pt-btn-camera");if(b&&!b.disabled)b.click()},0);
     return;
   }
   if(rh){
@@ -4303,7 +4382,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v15 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v18 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4360,7 +4439,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v15";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v18";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4370,7 +4449,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v15")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v18")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
