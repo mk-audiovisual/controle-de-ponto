@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v29</title>
+<title>Controle de Ponto — MK v30</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -1214,7 +1214,7 @@ function mostrarAba(tab){
   if(tab === "relatorios"){ if(window.__ptRenderFechamentos) window.__ptRenderFechamentos(); }
   if(tab === "configuracoes"){ if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync(); }
   if(tab !== "ponto"){ if(window.__ptPararCameraPonto) window.__ptPararCameraPonto(); }
-  if(tab !== "funcionarios"){ pararCameraFoto(); } /* v29: câmera do cadastro só no toque e não vaza ao sair da aba */
+  if(tab !== "funcionarios"){ pararCameraFoto(); } /* v30: câmera do cadastro só no toque e não vaza ao sair da aba */
 }
 
 /* ---------------- face-api.js ---------------- */
@@ -1376,7 +1376,7 @@ async function processarFotoCadastro(imgEl){
 }
 var ligandoCameraFoto = false;
 async function abrirCameraFotoFallback(){
-  /* v29: função local (a do ponto fica em outro script; chamar o nome
+  /* v30: função local (a do ponto fica em outro script; chamar o nome
      solto gerava erro e a tela culpava a permissão sem nem pedir). */
   var tentativas = [
     { video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 } }, audio: false },
@@ -3148,7 +3148,7 @@ $("pt-btn-foto-tirar").addEventListener("click", function(){
   var img = new Image();
   img.onload = function(){ window.__ptProcessarFotoCadastro(img); };
   img.src = c.toDataURL("image/jpeg", 0.9);
-  if(window.__ptPararCameraFoto) window.__ptPararCameraFoto(); /* v29: não vaza stream */
+  if(window.__ptPararCameraFoto) window.__ptPararCameraFoto(); /* v30: não vaza stream */
 });
 $("pt-btn-foto-galeria").addEventListener("click", function(){ $("pt-foto-arquivo").click(); });
 $("pt-foto-arquivo").addEventListener("change", async function(){
@@ -4466,11 +4466,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v29"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v30"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v29</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v30</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4952,7 +4952,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v29 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v30 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5009,7 +5009,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v29";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v30";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5019,7 +5019,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v29")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v30")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -6095,6 +6095,7 @@ function testEmployeeIds(){
 function collectClear(scope,opts){
   opts=opts||{};
   var st=state(),testIds=testEmployeeIds();
+  ["employees","records","closures","profiles","requests","access"].forEach(function(k){if(!Array.isArray(st[k]))st[k]=[]});
   function testItem(kind,x){
     if(!x)return false;
     if(kind==="employees")return !!testIds[String(x.id)];
@@ -6226,11 +6227,20 @@ function updateClearModal(){
       ?"O exemplo fictício dos PDFs vive só na memória e normalmente não está no banco. Só sai o que estiver claramente marcado como teste."
       :"As exclusões sincronizam para os outros aparelhos. Só as tabelas do Ponto (pt_*) são apagadas — nenhum outro sistema é tocado.")+
     (c.total===0?"<br><b>Nada para apagar neste escopo.</b>":"");
+  var tudo=clearCounts("tudo",{manterEmpresa:true,manterAcessos:true});
+  if(clearScope==="teste"&&c.total===0){
+    $("pt-v10-clear-resumo").innerHTML+="<br><br><b>Por isso o botão Apagar agora fica apagado:</b> não há nenhum item marcado como teste para apagar. "+
+      "Os dados que estão no sistema agora são "+tudo.detalhe.funcionarios+" funcionário(s) e "+tudo.detalhe.batidas+" batida(s) — eles <b>não</b> são apagados neste escopo. "+
+      "Se a ideia é zerar esses dados também, troque para <b>Limpar dados do Ponto</b> abaixo (continua pedindo backup e a frase APAGAR PONTO).";
+  }
+  var troca=$("pt-v10-clear-trocar");
+  if(troca){troca.style.display=(clearScope==="teste"&&c.total===0&&tudo.total>0)?"":"none";}
   $("pt-v10-clear-opts").style.display=clearScope==="teste"?"none":"";
   $("pt-v10-clear-frase-label").textContent="Digite exatamente: "+clearPhrase();
   var ok=c.total>0&&clearBackupDone&&$("pt-v10-clear-backup-ok").checked&&
     $("pt-v10-clear-frase").value.trim().toUpperCase()===clearPhrase();
-  $("pt-v10-clear-confirmar").disabled=!ok;
+  var btn=$("pt-v10-clear-confirmar");btn.disabled=!ok;
+  btn.textContent=c.total===0?"Nada para apagar":(!clearBackupDone?"Exporte o backup primeiro":(!$("pt-v10-clear-backup-ok").checked?"Marque que guardou o backup":($("pt-v10-clear-frase").value.trim().toUpperCase()!==clearPhrase()?"Digite a frase para liberar":"Apagar agora")));
 }
 function openClear(scope){
   if(!isMasterAdmin()){alert("Somente o administrador pode limpar o banco do Ponto.");return}
@@ -6270,6 +6280,7 @@ function injectClear(){
   modal.innerHTML='<div style="background:#fff;color:#0f172a;max-width:560px;width:100%;max-height:92vh;overflow:auto;border-radius:16px;padding:20px">'+
     '<h2 style="margin-top:0">Confirmação forte de limpeza</h2>'+
     '<p id="pt-v10-clear-resumo"></p>'+
+    '<button type="button" class="btn btn-vermelho btn-grande" id="pt-v10-clear-trocar" style="display:none;margin:10px 0">Limpar dados do Ponto (zerar funcionários e batidas)</button>'+
     '<div id="pt-v10-clear-opts">'+
     '<label style="display:block;margin:8px 0"><input type="checkbox" id="pt-v10-clear-empresa" checked> Manter dados da empresa, logo e assinatura dos PDFs</label>'+
     '<label style="display:block;margin:8px 0"><input type="checkbox" id="pt-v10-clear-acessos" checked> Manter acessos do RH/administrador</label></div>'+
@@ -6285,6 +6296,7 @@ function injectClear(){
   $("pt-v10-clear-teste").onclick=function(){openClear("teste")};
   $("pt-v10-clear-tudo").onclick=function(){openClear("tudo")};
   $("pt-v10-clear-cancelar").onclick=closeClear;
+  $("pt-v10-clear-trocar").onclick=function(){openClear("tudo")};
   $("pt-v10-clear-backup").onclick=function(){
     exportBackupBeforeClear(clearScope);clearBackupDone=true;
     $("pt-v10-clear-backup-ok").disabled=false;
@@ -6305,7 +6317,7 @@ function injectClear(){
       closeClear();
       var el=$("pt-v10-clear-result");
       if(el)el.innerHTML='<div class="sucesso">Limpeza concluída: '+r.total+' item(ns) apagado(s). '+
-        (r.exclusoesNaFila?r.exclusoesNaFila+' exclusão(ões) na fila para sincronizar quando houver internet.':'Exclusões enviadas para sincronização.')+'</div>';
+        (r.exclusoesNaFila?r.exclusoesNaFila+' exclusão(ões) na fila para sincronizar quando houver internet.':'Exclusões enviadas para sincronização.')+' Confira a lista: os itens apagados já saíram deste aparelho.</div>';
     }catch(e){
       $("pt-v10-clear-msg").style.color="#b91c1c";
       $("pt-v10-clear-msg").textContent="Não consegui limpar: "+(e&&e.message||e);
