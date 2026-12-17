@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v18</title>
+<title>Controle de Ponto — MK v19</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -264,6 +264,78 @@ body.pt-kiosk #pt-localizacao-tempo-real,body.pt-v6-individual #pt-localizacao-t
 </style>
 </head>
 <body>
+<script>
+/* ===== Tempo real (polling 4s visível): indicador + proteção de edição =====
+   O indicador mostra sincronizado/pendente/offline sem bloquear a tela.
+   Render vindo de outro aparelho nunca apaga o que a pessoa está digitando:
+   se há campo em edição ou janela aberta, o render espera e aplica sozinho. */
+(function(){
+  var filaRender=[], timerRender=null;
+  window.__mkEditando=function(){
+    try{
+      var a=document.activeElement;
+      if(a&&(a.isContentEditable||a.tagName==="TEXTAREA"||a.tagName==="SELECT"))return true;
+      if(a&&a.tagName==="INPUT"&&!/^(checkbox|radio|button|submit|file|hidden|image)$/i.test(a.type||"text"))return true;
+      if(document.querySelector(".modal.on,dialog[open]"))return true;
+    }catch(e){}
+    return false;
+  };
+  window.__mkRenderLivre=function(fn){
+    if(typeof fn!=="function")return;
+    if(!window.__mkEditando()){try{fn()}catch(e){}return}
+    filaRender.push(fn);
+    if(timerRender)return;
+    timerRender=setInterval(function(){
+      if(window.__mkEditando())return;
+      clearInterval(timerRender);timerRender=null;
+      var fns=filaRender;filaRender=[];
+      fns.forEach(function(f){try{f()}catch(e){}});
+    },700);
+  };
+  function pill(){
+    var el=document.getElementById("mk-sync-pill");
+    if(!el){
+      el=document.createElement("div");el.id="mk-sync-pill";
+      el.setAttribute("aria-live","polite");
+      el.style.cssText="position:fixed;left:10px;bottom:10px;z-index:9990;pointer-events:none;"+
+        "background:rgba(10,15,30,.92);color:#e8ecf4;border:1px solid #475569;border-radius:999px;"+
+        "padding:6px 12px;font:700 12px system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;"+
+        "box-shadow:0 4px 16px rgba(0,0,0,.35);max-width:86vw";
+      el.textContent="🟡 Sincronizando…";
+      (document.body||document.documentElement).appendChild(el);
+    }
+    return el;
+  }
+  function visivel(){
+    try{
+      if(document.body&&document.body.classList.contains("modo-datashow"))return false;
+      if(document.documentElement.classList.contains("ead-bloqueado"))return false;
+      var gates=["gate","mk-gate"];
+      for(var i=0;i<gates.length;i++){
+        var g=document.getElementById(gates[i]);
+        if(g&&g.style.display!=="none"&&getComputedStyle(g).display!=="none")return false;
+      }
+    }catch(e){}
+    return true;
+  }
+  window.__mkSyncPill=function(texto,estado){
+    try{
+      var el=pill();
+      el.textContent=texto;
+      el.style.borderColor=estado==="ok"?"#16a34a":(estado==="erro"?"#dc2626":"#d4af37");
+      el.style.color=estado==="ok"?"#bbf7d0":(estado==="erro"?"#fecaca":"#fde68a");
+      el.style.display=visivel()?"":"none";
+    }catch(e){}
+  };
+  window.__mkHoraSync=function(d){
+    d=d||new Date();
+    return d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  };
+  window.addEventListener("offline",function(){window.__mkSyncPill("🔴 Sem internet — salvo neste aparelho","erro")});
+  window.addEventListener("online",function(){window.__mkSyncPill("🟡 Internet voltou — sincronizando…","pend")});
+  setInterval(function(){try{var el=document.getElementById("mk-sync-pill");if(el)el.style.display=visivel()?"":"none"}catch(e){}},1000);
+})();
+</script>
 <script>/* MK login-digitavel: abertura NUNCA espera a Central e NUNCA rouba foco.
  Sem setInterval: aplica uma vez, no DOMContentLoaded e por MutationObserver
  curto somente ate a tela assentar. So escreve style se mudar de verdade.
@@ -3210,7 +3282,7 @@ function forgetTomb(tipo, id){ lsSet(TOMB_KEY, getTombs().filter(function(x){ re
 window.__ptIsDeleted = isDeleted;
 window.__ptRecordTombstone = recordTomb;
 window.__ptForgetTombstone = forgetTomb;
-var CYCLE_MS = 60000;
+var CYCLE_MS = 4000; /* tempo real v18: poll visível 4s; completo a cada ~60s */
 var loaded = false;
 var cycling = false;
 var lastStatus = "Ainda não sincronizado.";
@@ -3244,6 +3316,11 @@ function setStatus(text){
   }
   var conf = document.getElementById("pt-conf-status");
   if(conf){ conf.textContent = text; }
+  if(window.__mkSyncPill){
+    var est = text.indexOf("Sincronizado") === 0 ? "ok" :
+      (text.indexOf("Falha") === 0 || text.indexOf("Sem internet") === 0 ? "erro" : "pend");
+    window.__mkSyncPill((est === "ok" ? "✓ " : est === "erro" ? "🔴 " : "🟡 ") + text, est);
+  }
 }
 function porQuem(){
   var nome = "sem login", login = "sem login";
@@ -3459,37 +3536,73 @@ function pullPaged(urlBase){
   }
   return passo();
 }
-function pullExclusoes(){
-  return pullPaged(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&order=criado_em.desc")
+var excCursor = "", excFullDone = false;
+function pullExclusoes(full){
+  var incremental = !full && excFullDone && !!excCursor;
+  var desde = incremental ? new Date(Date.parse(excCursor) - 15000).toISOString() : "";
+  var url = SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&order=criado_em.desc" +
+    (incremental ? "&criado_em=gt." + encodeURIComponent(desde) : "");
+  return pullPaged(url)
     .then(function(rows){
       var changed = false;
-      (rows || []).forEach(function(r){ if(applyExclusaoRow(r)) changed = true; });
+      (rows || []).forEach(function(r){
+        if(r.criado_em && r.criado_em > excCursor) excCursor = r.criado_em;
+        if(applyExclusaoRow(r)) changed = true;
+      });
+      excFullDone = true;
       return changed;
     })
     .catch(function(){ return false; });
 }
-window.__ptRefreshTombstones = pullExclusoes;
-function pullAll(){
+window.__ptRefreshTombstones = function(full){ return pullExclusoes(full); };
+var mainCursor = "", mainFullDone = false;
+function pullAll(full){
   var changed = false;
+  var fazerFull = !!full || !mainFullDone || !mainCursor;
+  var desde = !fazerFull ? new Date(Date.parse(mainCursor) - 15000).toISOString() : "";
+  var maxRemote = mainCursor;
+  var tudoOk = true;
   /* Lápides primeiro: linha apagada não volta pelo pull das tabelas. */
-  var chain = pullExclusoes().then(function(c){ if(c) changed = true; });
-  TABLES.forEach(function(t){
+  var chain = pullExclusoes(fazerFull).then(function(c){ if(c) changed = true; });
+  TABLES.forEach(function(tb){
     chain = chain.then(function(){
-      return pullPaged(SB_URL + "/rest/v1/" + t.table + "?select=*&order=atualizado_em.desc")
+      var url = SB_URL + "/rest/v1/" + tb.table + "?select=*&order=atualizado_em." + (fazerFull ? "desc" : "asc") +
+        (fazerFull ? "" : "&atualizado_em=gt." + encodeURIComponent(desde));
+      return pullPaged(url)
         .then(function(rows){
-          (rows || []).forEach(function(r){ if(applyRemoteRow(t, r)) changed = true; });
+          var pendentes = {};
+          getOutbox().forEach(function(o){ if(o.table === tb.table) pendentes[String(o.key)] = true; });
+          (rows || []).forEach(function(r){
+            if(r.atualizado_em && r.atualizado_em > maxRemote) maxRemote = r.atualizado_em;
+            if(pendentes[String(r[tb.keyCol])]) return; /* pendente local preservado */
+            if(applyRemoteRow(tb, r)) changed = true;
+          });
           var map = getMap();
-          var m = map[t.table] || {};
-          (rows || []).forEach(function(r){ var k = String(r[t.keyCol]); if(k && !m[k] && !isDeleted(KEY_TIPO[t.key], k, r.atualizado_em)) m[k] = r.atualizado_em || nowIso(); });
-          map[t.table] = m;
+          var m = map[tb.table] || {};
+          (rows || []).forEach(function(r){
+            var k = String(r[tb.keyCol]);
+            if(k && !pendentes[k] && !m[k] && !isDeleted(KEY_TIPO[tb.key], k, r.atualizado_em)) m[k] = r.atualizado_em || nowIso();
+          });
+          map[tb.table] = m;
           setMap(map);
         })
-        .catch(function(){});
+        .catch(function(){ tudoOk = false; });
     });
   });
-  return chain.then(function(){ return changed; });
+  return chain.then(function(){
+    if(tudoOk){
+      mainFullDone = true;
+      var teto = nowIso();
+      mainCursor = (maxRemote && maxRemote < teto) ? maxRemote : teto;
+    }
+    return changed;
+  });
 }
 function maybeRender(){
+  if(window.__mkRenderLivre){ window.__mkRenderLivre(maybeRenderAgora); return; }
+  maybeRenderAgora();
+}
+function maybeRenderAgora(){
   try {
     if(window.__ptPreencherSelects) window.__ptPreencherSelects();
     if(window.__ptRenderFuncionarios) window.__ptRenderFuncionarios();
@@ -3499,24 +3612,41 @@ function maybeRender(){
     if(window.__ptAtualizarReconhecido) window.__ptAtualizarReconhecido();
     if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync();
     if(window.__ptV4Render) window.__ptV4Render();
+    if(window.__ptV6Render) window.__ptV6Render();
   } catch(e){}
 }
-function cycle(force){
-  if(cycling || !loaded) return Promise.resolve(false);
+var cycleQueued = false, cycleQueuedFull = false, ciclosDesdeFull = 0, lastOkAt = null;
+function cycle(force, full){
+  if(cycling || !loaded){
+    if(loaded){ cycleQueued = true; if(full || force) cycleQueuedFull = true; }
+    return Promise.resolve(false);
+  }
   if(!navigator.onLine){ setStatus("Sem internet — dados salvos neste aparelho."); return Promise.resolve(false); }
+  var fazerFull = !!(full || force || ciclosDesdeFull >= 14);
+  ciclosDesdeFull = fazerFull ? 0 : ciclosDesdeFull + 1;
   cycling = true;
-  if(force) setStatus("Sincronizando agora...");
-  else setStatus("Sincronizando...");
+  if(force || !lastOkAt) setStatus("Sincronizando agora...");
   return flushOutbox()
-    .then(function(){ return pullAll(); })
+    .then(function(){ return pullAll(fazerFull); })
     .then(function(changed){
       try { if(window.PT) window.PT.salvar(); } catch(e){}
       if(changed) maybeRender();
-      setStatus("Sincronizado — " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".");
+      lastOkAt = new Date();
+      var pend = getOutbox().length + getExcOutbox().length;
+      setStatus(pend ? ("Sincronizado — " + pend + " pendente(s) na fila, tentando de novo sozinho.") :
+        ("Sincronizado — " + lastOkAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "."));
       return true;
     })
-    .catch(function(){ setStatus("Falha na sincronização — tentando de novo em 1 min."); return false; })
-    .then(function(v){ cycling = false; return v; });
+    .catch(function(){ setStatus("Falha na sincronização — tentando de novo em poucos segundos."); return false; })
+    .then(function(v){
+      cycling = false;
+      if(cycleQueued){
+        var f = cycleQueuedFull;
+        cycleQueued = false; cycleQueuedFull = false;
+        setTimeout(function(){ cycle(false, f); }, 50);
+      }
+      return v;
+    });
 }
 
 window.__ptSbOnLocalChange = onLocalChange;
@@ -3544,14 +3674,15 @@ function marcarCarregado(){
     }
   } catch(e){}
   try { onLocalChange(); } catch(e){}
-  setTimeout(function(){ cycle(false); }, 1500);
+  setTimeout(function(){ cycle(false, true); }, 800);
 }
 if(document.readyState === "complete"){ setTimeout(marcarCarregado, 400); }
 else { window.addEventListener("load", function(){ setTimeout(marcarCarregado, 400); }); }
-setInterval(function(){ if(loaded && navigator.onLine){ cycle(false); } }, CYCLE_MS);
-document.addEventListener("visibilitychange", function(){ if(!document.hidden && loaded && navigator.onLine){ cycle(false); } });
-window.addEventListener("online", function(){ if(loaded){ cycle(false); } });
-window.addEventListener("focus", function(){ if(loaded && navigator.onLine){ cycle(false); } });
+setInterval(function(){ if(loaded && navigator.onLine && !document.hidden){ cycle(false, false); } }, CYCLE_MS);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && loaded && navigator.onLine){ cycle(false, true); } });
+window.addEventListener("online", function(){ if(loaded){ cycle(false, true); } });
+window.addEventListener("focus", function(){ if(loaded && navigator.onLine){ cycle(false, true); } });
+window.addEventListener("pageshow", function(){ if(loaded && navigator.onLine){ cycle(false, true); } });
 })();
 </script>
 
@@ -3665,9 +3796,10 @@ function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function queue(table,row){var o=ls(OUT_KEY,[]);o=o.filter(function(x){return !(x.table===table&&x.id===row.id)});o.push({table:table,id:row.id,row:row});setLs(OUT_KEY,o);renderStatus()}
 function queueProfile(p){queue("pt_employee_profiles",{id:p.id,dados:p,atualizado_em:p.atualizadoEm})}
 function queueRequest(r){queue("pt_point_requests",{id:r.id,funcionario_id:r.funcionarioId,data:r.data,status:r.status,dados:r,atualizado_em:r.atualizadoEm})}
-var syncing=false;
+var syncing=false, syncExtraQueued=false, extraCursores={}, extraCiclos=0;
 async function syncExtra(){
-  if(syncing||!navigator.onLine)return;syncing=true;
+  if(syncing){syncExtraQueued=true;return}
+  if(!navigator.onLine)return;syncing=true;
   try{
     if(window.__ptRefreshTombstones)await window.__ptRefreshTombstones();
     var out=ls(OUT_KEY,[]).filter(function(e){
@@ -3681,11 +3813,22 @@ async function syncExtra(){
       if(r.ok){var enviado=JSON.stringify(e.row);out=ls(OUT_KEY,[]).filter(function(x){return !(x.table===e.table&&x.id===e.id&&JSON.stringify(x.row)===enviado)});setLs(OUT_KEY,out)}
     }
     var specs=[["pt_employee_profiles","profiles"],["pt_point_requests","requests"]];
+    extraCiclos++;
+    var extraFull=extraCiclos>=15; if(extraFull)extraCiclos=0;
+    var profilesOk=false;
     for(var j=0;j<specs.length;j++){
-      var rr=await fetch(SB_URL+"/rest/v1/"+specs[j][0]+"?select=*&limit=1000&order=atualizado_em.desc",{headers:headers(false)});
+      var cursorExtra=extraCursores[specs[j][0]]||"";
+      var urlExtra=SB_URL+"/rest/v1/"+specs[j][0]+"?select=*&limit=1000&order=atualizado_em."+((extraFull||!cursorExtra)?"desc":"asc")+
+        ((!extraFull&&cursorExtra)?"&atualizado_em=gt."+encodeURIComponent(new Date(Date.parse(cursorExtra)-15000).toISOString()):"");
+      var rr=await fetch(urlExtra,{headers:headers(false)});
       if(!rr.ok)continue;
+      if(specs[j][0]==="pt_employee_profiles")profilesOk=true;
       var rows=await rr.json(), list=state()[specs[j][1]], changed=false;
+      var pendentesExtra={};
+      ls(OUT_KEY,[]).forEach(function(o){if(o.table===specs[j][0])pendentesExtra[String(o.id)]=true});
       (rows||[]).forEach(function(row){
+        if(row.atualizado_em&&row.atualizado_em>(extraCursores[specs[j][0]]||""))extraCursores[specs[j][0]]=row.atualizado_em<new Date().toISOString()?row.atualizado_em:new Date().toISOString();
+        if(pendentesExtra[String(row.id)])return; /* pendente local preservado */
         var item=row.dados||row, idx=-1;
         var tipoRow=specs[j][1]==="requests"?"solicitacao":(item&&item.tipo==="pt_access_v6"?"acesso":"perfil");
         if(item&&window.__ptIsDeleted&&window.__ptIsDeleted(tipoRow,item.id,item.atualizadoEm||row.atualizado_em))return;
@@ -3693,10 +3836,12 @@ async function syncExtra(){
         if(idx<0){list.push(item);changed=true}
         else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}
       });
-      if(changed){window.PT.salvar();renderAll();notifyNew()}
+      if(changed){window.PT.salvar();if(window.__mkRenderLivre)window.__mkRenderLivre(function(){renderAll();if(window.__ptV6Render)window.__ptV6Render()});else renderAll();notifyNew()}
     }
   }catch(e){}
+  if(profilesOk)window.__ptProfilesPulledAt=Date.now();
   syncing=false;renderStatus();
+  if(syncExtraQueued){syncExtraQueued=false;setTimeout(syncExtra,50)}
 }
 function pendingCount(){
   var n=ls(OUT_KEY,[]).length;
@@ -3745,7 +3890,9 @@ function autoCamera(){
   if(gate&&gate.style.display!=="none")return;
   if(btn&&!btn.disabled)btn.click();
 }
-document.addEventListener("visibilitychange",function(){if(kioskOn()&&!document.hidden){keepAwake();autoCamera();syncExtra()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){syncExtra();if(kioskOn()){keepAwake();autoCamera()}}});
+window.addEventListener("focus",function(){syncExtra()});
+window.addEventListener("pageshow",function(){syncExtra()});
 window.addEventListener("online",function(){renderStatus();syncExtra();if(window.__ptSbCycle)window.__ptSbCycle(false)});
 window.addEventListener("offline",renderStatus);
 document.addEventListener("contextmenu",function(e){if(kioskOn())e.preventDefault()});
@@ -3921,11 +4068,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v18"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v19"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v18</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v19</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4060,7 +4207,7 @@ window.__ptV4Render=renderAll;
 window.__ptV4Sync=syncExtra;
 function start(){inject();clock();renderAll();applyKiosk();syncExtra();notifyNew();
   if(kioskOn())history.pushState(null,"",location.href);
-  setInterval(function(){syncExtra();if(kioskOn()){keepAwake();autoCamera()}},30000);
+  setInterval(function(){if(!document.hidden)syncExtra();if(kioskOn()){keepAwake();autoCamera()}},4000);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,300)});
 else setTimeout(start,300);
@@ -4277,22 +4424,32 @@ function extractAccessFromProfiles(){
   state().profiles=state().profiles.filter(function(p){return!(p&&p.tipo==="pt_access_v6")});
   return changed;
 }
-var syncing=false;
+var syncing=false, accessCursor="", accessQueued=false;
 async function syncAccess(){
-  if(syncing||!navigator.onLine)return;syncing=true;
+  if(syncing){accessQueued=true;return}
+  if(!navigator.onLine)return;syncing=true;
   try{
     if(window.__ptRefreshTombstones)await window.__ptRefreshTombstones();
     var offset=0,changed=extractAccessFromProfiles();
+    /* O syncExtra já puxou perfis agora há pouco: não duplicar a busca. */
+    if(window.__ptProfilesPulledAt&&Date.now()-window.__ptProfilesPulledAt<3000){
+      if(changed){save();if(window.__mkRenderLivre)window.__mkRenderLivre(renderAll);else renderAll()}
+      syncing=false;
+      if(accessQueued){accessQueued=false;setTimeout(syncAccess,50)}
+      return;
+    }
     while(true){
-      var r=await fetch(SB_URL+"/rest/v1/pt_employee_profiles?select=*&order=atualizado_em.desc&limit=1000&offset="+offset,{headers:headers(false)});
+      var filtroAccess=accessCursor?"&atualizado_em=gt."+encodeURIComponent(new Date(Date.parse(accessCursor)-15000).toISOString()):"";
+      var r=await fetch(SB_URL+"/rest/v1/pt_employee_profiles?select=*&order=atualizado_em."+(accessCursor?"asc":"desc")+"&limit=1000&offset="+offset+filtroAccess,{headers:headers(false)});
       if(!r.ok)break;
       var rows=await r.json();if(!rows||!rows.length)break;
-      rows.forEach(function(row){var item=row.dados||row;if(item&&window.__ptIsDeleted&&window.__ptIsDeleted(item.tipo==="pt_access_v6"?"acesso":"perfil",item.id,item.atualizadoEm||row.atualizado_em))return;if(item&&item.tipo==="pt_access_v6"){if(mergeAccess(item))changed=true}else if(item&&item.id){var list=state().profiles,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});if(idx<0){list.push(item);changed=true}else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}}});
+      rows.forEach(function(row){if(row.atualizado_em&&row.atualizado_em>accessCursor)accessCursor=row.atualizado_em<new Date().toISOString()?row.atualizado_em:new Date().toISOString();var item=row.dados||row;if(item&&window.__ptIsDeleted&&window.__ptIsDeleted(item.tipo==="pt_access_v6"?"acesso":"perfil",item.id,item.atualizadoEm||row.atualizado_em))return;if(item&&item.tipo==="pt_access_v6"){if(mergeAccess(item))changed=true}else if(item&&item.id){var list=state().profiles,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});if(idx<0){list.push(item);changed=true}else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}}});
       if(rows.length<1000)break;offset+=1000;
     }
-    if(changed){save();renderAll()}
+    if(changed){save();if(window.__mkRenderLivre)window.__mkRenderLivre(renderAll);else renderAll()}
   }catch(e){}
   syncing=false;
+  if(accessQueued){accessQueued=false;setTimeout(syncAccess,50)}
 }
 function setMkSession(nome,login,abas,admin){
   setLs("mk-sessao-"+APP,{nome:nome,login:login,admin:admin===true,exp:Date.now()+10*365*24*3600*1000,abas:abas||null,ptV6:true});
@@ -4382,7 +4539,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v18 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v19 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4439,7 +4596,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v18";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v19";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4449,7 +4606,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v18")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v19")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -4642,8 +4799,11 @@ function start(){
   setInterval(function(){extractAccessFromProfiles();if(!indSession()&&!rhSession())applyMode();renderConfirmations();
     if(localStorage.getItem("pt-v6-ativar-canteiro")==="1"&&centralSession()&&(isMaster()||currentAccess())){try{localStorage.removeItem("pt-v6-ativar-canteiro")}catch(e){}var k=$("pt-v4-mode-kiosk");if(k)k.click()}
   },5000);
-  setInterval(syncAccess,30000);
+  setInterval(function(){if(!document.hidden)syncAccess()},4000);
   window.addEventListener("online",function(){syncAccess();if(window.__ptV4Sync)window.__ptV4Sync()});
+  window.addEventListener("focus",function(){syncAccess()});
+  window.addEventListener("pageshow",function(){syncAccess()});
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)syncAccess()});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,500)});
 else setTimeout(start,500);
