@@ -1262,6 +1262,12 @@ function avisoCamera(html, tipo){
   var el = $("pt-aviso-camera");
   el.innerHTML = html ? ('<div class="' + (tipo || "aviso") + '">' + html + "</div>") : "";
 }
+function mostrarMsg(el, texto, tipo){
+  if(!el) return;
+  el.className = tipo || "";
+  el.textContent = texto;
+  if(texto){ setTimeout(function(){ if(el.textContent === texto){ el.textContent = ""; el.className = ""; } }, 6000); }
+}
 /* CORREÇÃO 2026-12-11 (v2): a detecção ao vivo NUNCA pode falhar em
    silêncio. Causa real do bug relatado: em detectarUmaVez o `return` do
    ramo "nenhum rosto" saía da função SEM zerar `detectando` — o primeiro
@@ -3767,7 +3773,7 @@ function inject(){
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v12</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v13</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
