@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v25</title>
+<title>Controle de Ponto — MK v26</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -292,6 +292,13 @@ body.pt-kiosk #aba-ponto .btn-linha{position:fixed;left:50%;transform:translateX
 body.pt-kiosk #pt-btn-camera,body.pt-kiosk #pt-btn-camera-off{border:1px solid rgba(255,255,255,.45);background:rgba(2,6,23,.62);color:#fff;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:800;backdrop-filter:blur(8px);flex:none;min-width:0}
 body.pt-kiosk #pt-btn-camera:disabled,body.pt-kiosk #pt-btn-camera-off:disabled{display:none}
 body.pt-kiosk #pt-v4-admin-exit{display:block!important}
+/* ===== v26 câmera: um botão só + guia central =====
+   Foto do usuário (RH): Ligar e Desligar apareciam juntos (um desabilitado)
+   e o erro saía duplicado com a imagem aberta. Agora só o botão do estado
+   atual aparece, em qualquer modo, e o oval fica no centro do quadro. */
+#pt-btn-camera[hidden],#pt-btn-camera-off[hidden]{display:none!important}
+#pt-guia-oval{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:3px dashed rgba(212,175,55,.75);border-radius:50%;pointer-events:none;z-index:2}
+body.pt-kiosk #pt-guia-oval{border-width:2px;border-color:rgba(212,175,55,.45)}
 </style>
 </head>
 <body>
@@ -530,11 +537,12 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
       <canvas id="pt-overlay"></canvas>
+      <div id="pt-guia-oval" aria-hidden="true"></div>
     </div>
     <div id="pt-aviso-camera"></div>
     <div class="btn-linha">
       <button type="button" class="btn btn-azul" id="pt-btn-camera">Ligar câmera</button>
-      <button type="button" class="btn btn-cinza" id="pt-btn-camera-off" disabled>Desligar câmera</button>
+      <button type="button" class="btn btn-cinza" id="pt-btn-camera-off" disabled hidden>Desligar câmera</button>
     </div>
     <div id="pt-reconhecido"></div>
     <div id="pt-proximo"></div>
@@ -1291,7 +1299,7 @@ async function ligarCameraFoto(){
     return;
   }
   try {
-    fotoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 }, aspectRatio: { ideal: 0.75 } }, audio: false });
+    fotoStream = await abrirCameraComFallback();
     v.srcObject = fotoStream;
     v.style.display = "";
     $("pt-btn-foto-tirar").style.display = "";
@@ -1504,39 +1512,82 @@ var falhasDeteccao = 0;
 var MAX_FALHAS_DETECCAO = 3;
 function estadoFace(){ return { carregado: faceCarregado, erro: faceErro, falhas: falhasDeteccao }; }
 window.__ptFaceEstado = estadoFace;
+/* v26: estado único dos botões — só aparece o botão da ação possível. */
+function atualizarBotoesCamera(estado){ /* "ligada" | "desligada" | "abrindo" */
+  var on = $("pt-btn-camera"), off = $("pt-btn-camera-off");
+  if(!on || !off) return;
+  if(estado === "ligada"){ on.hidden = true; on.disabled = true; off.hidden = false; off.disabled = false; }
+  else if(estado === "abrindo"){ on.hidden = false; on.disabled = true; off.hidden = true; off.disabled = true; }
+  else { on.hidden = false; on.disabled = false; off.hidden = true; off.disabled = true; }
+}
+window.__ptAtualizarBotoesCamera = atualizarBotoesCamera;
+function streamAtivo(){
+  return !!(pontoStream && pontoStream.getVideoTracks && pontoStream.getVideoTracks().some(function(t){ return t.readyState === "live"; }));
+}
+/* v26: tenta retrato 720x960; se o aparelho recusar (Overconstrained/
+   NotReadable/NotFound), cai para frontal simples e depois video:true.
+   Permissão negada (NotAllowed) não repete: não adianta insistir. */
+async function abrirCameraComFallback(){
+  var tentativas = [
+    { video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 }, aspectRatio: { ideal: 0.75 } }, audio: false },
+    { video: { facingMode: "user" }, audio: false },
+    { video: true, audio: false }
+  ];
+  var ultimoErro = null;
+  for(var i = 0; i < tentativas.length; i++){
+    try { return await navigator.mediaDevices.getUserMedia(tentativas[i]); }
+    catch(e){
+      ultimoErro = e;
+      if(e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e;
+    }
+  }
+  throw ultimoErro || new Error("camera");
+}
+window.__ptAbrirCameraComFallback = abrirCameraComFallback;
+var ligandoCameraPonto = false;
 async function ligarCameraPonto(){
   var v = $("pt-video");
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     avisoCamera("Este aparelho ou navegador não suporta câmera aqui. O aplicativo continua funcionando nas outras abas.", "aviso");
     return;
   }
-  if(pontoStream) return;
+  if(streamAtivo() || ligandoCameraPonto) return; /* v26: abertura dupla gerava erro com imagem aberta */
+  ligandoCameraPonto = true;
   faceErro = null;
   falhasDeteccao = 0;
-  $("pt-btn-camera").disabled = true;
+  atualizarBotoesCamera("abrindo");
   $("pt-btn-bater").disabled = true;
   avisoCamera("Abrindo a câmera... enquadre o rosto.", "aviso");
   /* v18: câmera e modelo ao mesmo tempo (antes era um depois do outro).
      O vídeo/guia aparecem assim que a câmera abre; a leitura começa no
      instante em que o modelo termina, sem nova espera nem toque extra. */
   var modeloPromise = window.__ptCarregarFace().then(function(){ faceCarregado = true; return true; });
-  var cameraPromise = navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 }, aspectRatio: { ideal: 0.75 } }, audio: false });
+  var cameraPromise = abrirCameraComFallback();
   try {
     pontoStream = await cameraPromise;
     v.srcObject = pontoStream;
     v.play().catch(function(){});
-    $("pt-btn-camera").disabled = true;
-    $("pt-btn-camera-off").disabled = false;
+    faceErro = null;
+    avisoCamera("");
+    atualizarBotoesCamera("ligada");
+    v.onloadedmetadata = function(){ desenharGuia(); };
     desenharGuia();
   } catch(e){
+    ligandoCameraPonto = false;
+    if(streamAtivo()){ /* imagem aberta: erro de outra tentativa não aparece */
+      faceErro = null; avisoCamera(""); atualizarBotoesCamera("ligada");
+      modeloPromise.catch(function(){});
+      return;
+    }
     faceErro = "Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.";
     if(window.__ptVoz)window.__ptVoz("erroCamera",30);
-    avisoCamera(faceErro, "erro");
-    $("pt-btn-camera").disabled = false;
+    avisoCamera(faceErro, "erro"); /* mensagem única: atualizarReconhecido não repete */
+    atualizarBotoesCamera("desligada");
     atualizarReconhecido();
     modeloPromise.catch(function(){});
     return;
   }
+  ligandoCameraPonto = false;
   try {
     await modeloPromise;
     avisoCamera("");
@@ -1546,8 +1597,7 @@ async function ligarCameraPonto(){
     faceErro = "Não consegui carregar o reconhecimento facial: " + (e.message || e) + " Conecte na internet e toque em Ligar câmera de novo.";
     avisoCamera(faceErro, "erro");
     if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try{t.stop()}catch(e2){} }); pontoStream=null; v.srcObject=null; }
-    $("pt-btn-camera").disabled = false;
-    $("pt-btn-camera-off").disabled = true;
+    atualizarBotoesCamera("desligada");
     atualizarReconhecido();
   }
 }
@@ -1558,8 +1608,8 @@ function pararCameraPonto(){
   if(v){ v.srcObject = null; }
   var cv = $("pt-overlay");
   if(cv){ var ctx = cv.getContext("2d"); if(ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
-  $("pt-btn-camera").disabled = false;
-  $("pt-btn-camera-off").disabled = true;
+  atualizarBotoesCamera("desligada");
+  avisoCamera("");
   faceErro = null;
   falhasDeteccao = 0;
   reconhecido = null;
@@ -1789,7 +1839,8 @@ function atualizarReconhecido(){
   var proxEl = $("pt-proximo");
   btnExtra.style.display = "none";
   if(faceErro){
-    box.innerHTML = '<p style="color:#b91c1c">' + esc(faceErro) + '</p>';
+    /* v26: erro aparece uma vez só, no aviso acima dos botões. */
+    box.innerHTML = "";
     btn.disabled = true;
     btn.title = faceErro;
     proxEl.textContent = "";
@@ -4174,11 +4225,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v25"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v26"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v25</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v26</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4656,7 +4707,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v25 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v26 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4713,7 +4764,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v25";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v26";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4723,7 +4774,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v25")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v26")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
