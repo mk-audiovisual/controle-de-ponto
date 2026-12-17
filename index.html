@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v8</title>
+<title>Controle de Ponto — MK v9</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -161,7 +161,7 @@ input[type="checkbox"]{width:auto}
 .tag.tipo-entrada{background:#dcfce7;color:#14532d}
 .tag.tipo-saida_almoco,.tag.tipo-retorno_almoco{background:#fef3c7;color:#78350f}
 .tag.tipo-saida{background:#dbeafe;color:#1e3a8a}
-.tag.tipo-saida_hora_extra{background:#ede9fe;color:#4c1d95}
+.tag.tipo-entrada_hora_extra,.tag.tipo-saida_hora_extra{background:#ede9fe;color:#4c1d95}
 table{width:100%;border-collapse:collapse;font-size:13px}
 table th,table td{border:1px solid var(--linha);padding:7px 6px;text-align:center}
 table th{background:#f1f5f9;font-size:12px}
@@ -234,7 +234,7 @@ body.pt-employee nav,body.pt-employee #aba-funcionarios,body.pt-employee #aba-re
 .pt-v6-grid-contatos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .pt-v6-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .pt-v6-planilha{overflow:auto;max-height:65vh;border:1px solid #dbe3ef;border-radius:14px}
-.pt-v6-planilha table{min-width:760px}.pt-v6-planilha thead th{position:sticky;top:0;background:#0b1220;color:#f5d76e;z-index:2}
+.pt-v6-planilha table{min-width:1080px}.pt-v6-planilha thead th{position:sticky;top:0;background:#0b1220;color:#f5d76e;z-index:2}
 .pt-v6-checks{max-height:240px;overflow:auto;border:1px solid #dbe3ef;border-radius:14px;padding:10px}.pt-v6-checks label{display:flex;gap:9px;align-items:center;margin:7px 0}
 body.pt-v6-individual nav,body.pt-v6-individual header,body.pt-v6-individual footer{display:none!important}
 body.pt-v6-individual main{max-width:none;padding:0}
@@ -372,9 +372,9 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     <select id="pt-tipo-manual">
       <option value="entrada">Entrada</option>
       <option value="saida_almoco">Saída almoço</option>
-      <option value="retorno_almoco">Retorno almoço</option>
+      <option value="retorno_almoco">Entrada almoço</option>
       <option value="saida">Saída</option>
-      <option value="saida_hora_extra">Saída hora extra</option>
+      <option value="entrada_hora_extra">Entrada hora extra</option><option value="saida_hora_extra">Saída hora extra</option>
     </select>
     <button type="button" class="btn btn-verde btn-grande" id="pt-btn-bater" disabled>✓ Registrar batida</button>
     <button type="button" class="btn btn-dourado btn-grande" id="pt-btn-extra" style="display:none">🌙 Registrar saída hora extra</button>
@@ -411,10 +411,18 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     </div>
     <input type="file" id="pt-foto-arquivo" accept="image/*" style="display:none">
     <div id="pt-foto-status"></div>
+    <label for="pt-func-almoco-modo">Horário de almoço deste funcionário</label>
+    <select id="pt-func-almoco-modo">
+      <option value="bater">Funcionário bate saída e entrada do almoço</option>
+      <option value="automatico">Almoço automático (não bate o almoço)</option>
+    </select>
+    <p style="font-size:13px;color:#64748b;margin:6px 0">No automático, a sequência fica Entrada → Saída → Entrada extra → Saída extra, e o sistema desconta o almoço pelo horário e duração abaixo, mostrando “automático” na planilha.</p>
     <label for="pt-func-almoco-saida">Saída do almoço</label>
     <input id="pt-func-almoco-saida" type="time" value="12:00">
-    <label for="pt-func-almoco-retorno">Retorno do almoço</label>
+    <label for="pt-func-almoco-retorno">Entrada do almoço (retorno)</label>
     <input id="pt-func-almoco-retorno" type="time" value="13:00">
+    <label for="pt-func-almoco-duracao">Duração do almoço (minutos)</label>
+    <input id="pt-func-almoco-duracao" type="number" min="0" max="480" step="5" value="60">
     <label><input id="pt-func-ativo" type="checkbox" checked> Funcionário ativo</label>
     <div class="btn-linha">
       <button type="button" class="btn btn-dourado" id="pt-btn-salvar-func">💾 Salvar funcionário</button>
@@ -468,7 +476,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div class="cartao" id="pt-rel-resultado" style="display:none">
     <h2 id="pt-rel-titulo">Fechamento</h2>
     <div style="overflow-x:auto"><table id="pt-rel-tabela">
-      <thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Retorno</th><th>Saída</th><th>Horas</th><th>Extras</th></tr></thead>
+      <thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Entrada almoço</th><th>Saída</th><th>Entrada extra</th><th>Saída extra</th><th>Horas</th><th>Extras</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="totais">
@@ -528,7 +536,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div class="cartao">
     <h2>Sobre este sistema</h2>
     <p><b>Controle de Ponto — MK</b> • Código na Central: <b>controle-de-ponto</b></p>
-    <p>Jornada padrão: 8 horas por dia. Horas acima de 8h no dia contam como hora extra. O almoço de cada funcionário pode ser ajustado no cadastro dele.</p>
+    <p>Jornada padrão: 8 horas por dia. Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. O administrador escolhe, por funcionário, se ele bate o almoço ou se o almoço é automático pelo horário/duração cadastrados.</p>
     <div class="aviso"><b>Limite honesto:</b> o reconhecimento facial neste aparelho usa a biblioteca face-api.js e <b>não é antifraude de nível bancário</b> — uma foto da pessoa pode enganar o sistema. A localização em tempo real e a foto de verificação gravada em cada batida ajudam a conferir depois. Os modelos do face-api.js precisam de internet na primeira vez; depois ficam no cache do aplicativo.</div>
     <div class="btn-linha">
       <button type="button" class="btn btn-vermelho" id="pt-btn-sair">Sair (encerrar sessão)</button>
@@ -561,12 +569,13 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
 "use strict";
 var LIMIAR_RECONHECIMENTO = 0.6;
 var JORNADA_MIN = 480; /* 8 horas por dia */
-var ORDEM_TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida"];
+var ORDEM_TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida", "entrada_hora_extra", "saida_hora_extra"];
 var ROTULO_TIPO = {
   entrada: "Entrada",
   saida_almoco: "Saída almoço",
-  retorno_almoco: "Retorno almoço",
+  retorno_almoco: "Entrada almoço",
   saida: "Saída",
+  entrada_hora_extra: "Entrada hora extra",
   saida_hora_extra: "Saída hora extra"
 };
 function hhmmParaMin(hhmm){
@@ -621,36 +630,92 @@ function diasDaQuinzena(ano, mes, quinzena){
   }
   return out;
 }
-/* Horas do dia a partir das batidas. Pares: entrada->saída almoço e
-   retorno almoço->saída (ou saída hora extra). Sem registro de almoço,
-   vale entrada->saída. Extras = o que passar de 8h no dia. */
-function calcularHorasDia(registros){
+/* Configuração do almoço de um funcionário. fonte pode ser o cadastro
+   (employees) já mesclado com o perfil sincronizado (profiles), onde o
+   modo/duração também ficam guardados para sincronizar offline sem
+   depender de coluna nova no banco. */
+function configAlmoco(fonte){
+  fonte = fonte || {};
+  var modo = fonte.almocoModo === "automatico" ? "automatico" : "bater";
+  var saida = fonte.almocoSaida || "12:00";
+  var retorno = fonte.almocoRetorno || "13:00";
+  var aS = hhmmParaMin(saida), aR = hhmmParaMin(retorno);
+  var dur = Number(fonte.almocoDuracaoMin);
+  if(!isFinite(dur) || dur < 0) dur = (aS != null && aR != null && aR > aS) ? (aR - aS) : 60;
+  dur = Math.min(480, Math.round(dur));
+  if(aS != null) retorno = minParaHhmm(aS + dur);
+  return { modo: modo, automatico: modo === "automatico", saida: saida, retorno: retorno, duracaoMin: dur };
+}
+/* Horas do dia a partir das batidas, na sequência completa:
+   Entrada -> Saída almoço -> Entrada almoço -> Saída ->
+   Entrada extra -> Saída extra.
+   - Almoço batido: desconta o intervalo entre as duas batidas.
+   - Almoço automático: funcionário não bate o almoço; desconta a
+     parte do horário automático que cai dentro do expediente.
+   - Extra explícita: Entrada extra -> Saída extra conta inteira como
+     hora extra, somada ao que o período normal passar de 8h.
+   - Compatibilidade: batida antiga só com "saida_hora_extra" (sem
+     entrada extra e sem saída) continua valendo como saída final. */
+function calcularHorasDia(registros, fonteConfig){
   var porTipo = {};
   (registros || []).forEach(function(r){
-    if(r && r.tipo && r.hora) porTipo[r.tipo] = r.hora;
+    if(r && r.tipo && r.hora && !porTipo[r.tipo]) porTipo[r.tipo] = r.hora;
   });
-  var min = 0;
+  var cfg = configAlmoco(fonteConfig);
   var e = horaParaMin(porTipo.entrada);
   var sa = horaParaMin(porTipo.saida_almoco);
   var ra = horaParaMin(porTipo.retorno_almoco);
-  var s = horaParaMin(porTipo.saida);
+  var sai = horaParaMin(porTipo.saida);
+  var ee = horaParaMin(porTipo.entrada_hora_extra);
   var she = horaParaMin(porTipo.saida_hora_extra);
-  var saidaFinal = (s != null) ? s : she;
-  if(e != null && sa != null && sa > e) min += sa - e;
-  if(ra != null && saidaFinal != null && saidaFinal > ra) min += saidaFinal - ra;
-  if(e != null && saidaFinal != null && sa == null && ra == null && saidaFinal > e) min += saidaFinal - e;
-  var extras = Math.max(0, min - JORNADA_MIN);
-  return { trabalhadasMin: min, extrasMin: extras };
+  var legadoExtraComoSaida = (sai == null && ee == null && she != null);
+  var fimNormal = (sai != null) ? sai : (legadoExtraComoSaida ? she : null);
+  var normal = 0, almocoMin = null, almocoAuto = false;
+  var almocoSaidaEfetiva = null, almocoRetornoEfetiva = null;
+  if(e != null && fimNormal != null && fimNormal > e){
+    if(sa != null && ra != null && ra > sa){
+      almocoMin = ra - sa;
+      almocoSaidaEfetiva = minParaHhmm(sa); almocoRetornoEfetiva = minParaHhmm(ra);
+      normal = Math.max(0, (Math.min(sa, fimNormal) - e) + (fimNormal - Math.max(ra, e)));
+      if(sa <= e || ra >= fimNormal) normal = Math.max(0, fimNormal - e - almocoMin);
+    } else if(cfg.automatico){
+      var aS = hhmmParaMin(cfg.saida), aR = hhmmParaMin(cfg.retorno);
+      var ini = Math.max(e, aS), fim = Math.min(fimNormal, aR);
+      almocoMin = Math.max(0, fim - ini);
+      almocoAuto = almocoMin > 0;
+      if(almocoAuto){ almocoSaidaEfetiva = cfg.saida; almocoRetornoEfetiva = cfg.retorno; }
+      normal = Math.max(0, (fimNormal - e) - almocoMin);
+    } else {
+      normal = fimNormal - e;
+    }
+  }
+  var extraPeriodo = 0;
+  if(ee != null && she != null && she > ee) extraPeriodo = she - ee;
+  else if(ee == null && sai != null && she != null && she > sai) extraPeriodo = she - sai;
+  var min = normal + extraPeriodo;
+  var extras = Math.max(0, normal - JORNADA_MIN) + extraPeriodo;
+  return { trabalhadasMin: min, extrasMin: extras, normaisMin: Math.max(0, min - extras),
+           almocoMin: almocoMin, almocoAutomatico: almocoAuto,
+           almocoSaidaEfetiva: almocoSaidaEfetiva, almocoRetornoEfetiva: almocoRetornoEfetiva,
+           extraPeriodoMin: extraPeriodo, normalMin: normal };
 }
-/* Próximo tipo esperado na sequência do dia. null = dia já completo. */
-function proximoTipo(registros){
+/* Próximo tipo esperado na sequência do dia. null = dia já completo.
+   No almoço automático pula as batidas do almoço. Depois da Saída, a
+   próxima é Entrada extra; o funcionário pode encerrar o dia sem
+   extra — a tela mostra o dia como encerrado e a extra como opção. */
+function proximoTipo(registros, fonteConfig){
   var feitos = {};
   (registros || []).forEach(function(r){ if(r && r.tipo) feitos[r.tipo] = true; });
-  if(feitos.saida || feitos.saida_hora_extra) return null;
+  if(feitos.saida_hora_extra) return null;
   if(!feitos.entrada) return "entrada";
-  if(!feitos.saida_almoco) return "saida_almoco";
-  if(!feitos.retorno_almoco) return "retorno_almoco";
-  return "saida";
+  var cfg = configAlmoco(fonteConfig);
+  if(!cfg.automatico){
+    if(!feitos.saida_almoco) return "saida_almoco";
+    if(!feitos.retorno_almoco) return "retorno_almoco";
+  }
+  if(!feitos.saida) return "saida";
+  if(!feitos.entrada_hora_extra) return "entrada_hora_extra";
+  return "saida_hora_extra";
 }
 /* Fim esperado do expediente: entrada + 8h de trabalho + duração do almoço. */
 function fimEsperado(entradaHHMM, almocoSaida, almocoRetorno){
@@ -709,6 +774,7 @@ var PURE = {
   ultimoDiaDoMes: ultimoDiaDoMes,
   quinzenaRange: quinzenaRange,
   diasDaQuinzena: diasDaQuinzena,
+  configAlmoco: configAlmoco,
   calcularHorasDia: calcularHorasDia,
   proximoTipo: proximoTipo,
   fimEsperado: fimEsperado,
@@ -956,8 +1022,10 @@ function limparFormFuncionario(){
   $("pt-func-id").value = "";
   $("pt-func-nome").value = "";
   $("pt-func-cargo").value = "";
+  $("pt-func-almoco-modo").value = "bater";
   $("pt-func-almoco-saida").value = "12:00";
   $("pt-func-almoco-retorno").value = "13:00";
+  $("pt-func-almoco-duracao").value = "60";
   $("pt-func-ativo").checked = true;
   $("pt-form-titulo").textContent = "Cadastrar funcionário";
   fotoAtual = null;
@@ -1021,8 +1089,10 @@ function pararCameraFoto(){
 async function salvarFuncionario(){
   var nome = ($("pt-func-nome").value || "").trim();
   var cargo = ($("pt-func-cargo").value || "").trim();
+  var almocoModo = $("pt-func-almoco-modo").value === "automatico" ? "automatico" : "bater";
   var almocoSaida = $("pt-func-almoco-saida").value || "12:00";
   var almocoRetorno = $("pt-func-almoco-retorno").value || "13:00";
+  var almocoDuracaoMin = Math.max(0, Math.min(480, Number($("pt-func-almoco-duracao").value) || 0));
   var ativo = $("pt-func-ativo").checked;
   if(!nome || !cargo){ mostrarMsg($("pt-msg-func"), "Preencha o nome e o cargo.", "erro"); return; }
   var id = $("pt-func-id").value || uid("emp");
@@ -1036,8 +1106,10 @@ async function salvarFuncionario(){
   var emp = existente || { id: id, criadoEm: agora };
   emp.nome = nome;
   emp.cargo = cargo;
+  emp.almocoModo = almocoModo;
   emp.almocoSaida = almocoSaida;
   emp.almocoRetorno = almocoRetorno;
+  emp.almocoDuracaoMin = almocoDuracaoMin;
   emp.ativo = ativo;
   if(fotoAtual){
     emp.foto = fotoAtual.base64;
@@ -1045,7 +1117,23 @@ async function salvarFuncionario(){
   }
   emp.atualizadoEm = agora;
   if(!existente) state.employees.push(emp);
+  /* v9: modo/duração do almoço também no perfil, que já sincroniza
+     offline pela fila pt-v4-outbox-v1 -> pt_employee_profiles. */
+  if(!Array.isArray(state.profiles)) state.profiles = [];
+  var prof = null;
+  state.profiles.forEach(function(x){ if(x.id === emp.id) prof = x; });
+  if(!prof){ prof = { id: emp.id, criadoEm: agora }; state.profiles.push(prof); }
+  prof.almocoModo = almocoModo; prof.almocoSaida = almocoSaida;
+  prof.almocoRetorno = almocoRetorno; prof.almocoDuracaoMin = almocoDuracaoMin;
+  prof.atualizadoEm = agora;
+  try {
+    var fila = JSON.parse(localStorage.getItem("pt-v4-outbox-v1") || "[]");
+    fila = fila.filter(function(x){ return !(x.table === "pt_employee_profiles" && x.id === prof.id); });
+    fila.push({ table: "pt_employee_profiles", id: prof.id, row: { id: prof.id, dados: prof, atualizado_em: prof.atualizadoEm } });
+    localStorage.setItem("pt-v4-outbox-v1", JSON.stringify(fila));
+  } catch(e){}
   salvarEstado();
+  try { if(window.__ptV4Sync) window.__ptV4Sync(); } catch(e){}
   limparFormFuncionario();
   renderFuncionarios();
   mostrarMsg($("pt-msg-func"), "Funcionário salvo: " + nome + ".", "sucesso");
@@ -1058,8 +1146,13 @@ function editarFuncionario(id){
   $("pt-func-id").value = emp.id;
   $("pt-func-nome").value = emp.nome || "";
   $("pt-func-cargo").value = emp.cargo || "";
-  $("pt-func-almoco-saida").value = emp.almocoSaida || "12:00";
-  $("pt-func-almoco-retorno").value = emp.almocoRetorno || "13:00";
+  var profEd = null;
+  (state.profiles || []).forEach(function(x){ if(x.id === emp.id) profEd = x; });
+  var cfgEd = window.PT_PURE.configAlmoco(Object.assign({}, emp, profEd || {}));
+  $("pt-func-almoco-modo").value = cfgEd.modo;
+  $("pt-func-almoco-saida").value = cfgEd.saida;
+  $("pt-func-almoco-retorno").value = cfgEd.retorno;
+  $("pt-func-almoco-duracao").value = String(cfgEd.duracaoMin);
   $("pt-func-ativo").checked = emp.ativo !== false;
   $("pt-form-titulo").textContent = "Editar funcionário";
   fotoAtual = null;
@@ -1116,7 +1209,7 @@ function renderFuncionarios(){
   }
   box.innerHTML = lista.map(function(e){
     var foto = e.foto ? '<img class="foto" src="' + e.foto + '" alt="Foto de ' + esc(e.nome) + '">' : '<img class="foto" src="./icon-192.png" alt="">';
-    return '<li><div class="topo">' + foto + '<div class="quem"><b>' + esc(e.nome) + '</b><span>' + esc(e.cargo || "") + ' • Almoço ' + esc(e.almocoSaida || "12:00") + '–' + esc(e.almocoRetorno || "13:00") + '</span><br><span class="tag ' + (e.ativo === false ? "inativo" : "ativo") + '">' + (e.ativo === false ? "Inativo" : "Ativo") + '</span></div></div>' +
+    return '<li><div class="topo">' + foto + '<div class="quem"><b>' + esc(e.nome) + '</b><span>' + esc(e.cargo || "") + ' • Almoço ' + (e.almocoModo === "automatico" ? "automático " : "") + esc(e.almocoSaida || "12:00") + '–' + esc(e.almocoRetorno || "13:00") + '</span><br><span class="tag ' + (e.ativo === false ? "inativo" : "ativo") + '">' + (e.ativo === false ? "Inativo" : "Ativo") + '</span></div></div>' +
       '<div class="acoes"><button type="button" data-editar="' + e.id + '">Editar</button>' +
       '<button type="button" data-alternar="' + e.id + '">' + (e.ativo === false ? "Ativar" : "Desativar") + '</button>' +
       '<button type="button" class="perigo" data-excluir="' + e.id + '">Excluir</button></div></li>';
@@ -1134,6 +1227,16 @@ window.__ptArquivoParaImagem = arquivoParaImagem;
 window.__ptSalvarFuncionario = salvarFuncionario;
 window.__ptLimparFormFuncionario = limparFormFuncionario;
 window.__ptRenderFuncionarios = renderFuncionarios;
+(function(){
+  function hhmm(min){ min = Math.max(0, Math.round(min)); var h = Math.floor(min/60), m = min%60; return (h<10?"0":"")+h+":"+(m<10?"0":"")+m; }
+  function paraMin(v){ var p = String(v||"").split(":"); return p.length<2 ? null : (+p[0])*60+(+p[1]||0); }
+  var saida = $("pt-func-almoco-saida"), retorno = $("pt-func-almoco-retorno"), dur = $("pt-func-almoco-duracao");
+  if(saida && retorno && dur){
+    dur.addEventListener("input", function(){ var a = paraMin(saida.value); if(a != null) retorno.value = hhmm(a + (Number(dur.value)||0)); });
+    retorno.addEventListener("input", function(){ var a = paraMin(saida.value), b = paraMin(retorno.value); if(a != null && b != null && b > a) dur.value = String(b - a); });
+    saida.addEventListener("input", function(){ var a = paraMin(saida.value); if(a != null) retorno.value = hhmm(a + (Number(dur.value)||0)); });
+  }
+})();
 })();
 </script>
 
@@ -1407,7 +1510,10 @@ function atualizarReconhecido(){
   if(window.__ptVoz)window.__ptVoz("reconhecido",45,"reconhecido:"+f.id);
   box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
   var hoje = registrosHojeDe(f.id);
-  var prox = P.proximoTipo(hoje);
+  var profRec = null;
+  (window.PT.state.profiles || []).forEach(function(x){ if(x.id === f.id) profRec = x; });
+  var cfgRec = P.configAlmoco(Object.assign({}, f, profRec || {}));
+  var prox = P.proximoTipo(hoje, cfgRec);
   if(prox === null){
     proxEl.innerHTML = "Dia completo: todas as batidas de hoje já foram registradas.";
     if(window.__ptVoz)window.__ptVoz("diaCompleto",90,"dia-completo:"+f.id);
@@ -1417,13 +1523,15 @@ function atualizarReconhecido(){
   btn.disabled = false;
   var sel = $("pt-tipo-manual");
   sel.value = prox;
-  proxEl.innerHTML = "Próxima batida esperada: <b>" + esc(P.rotuloTipo(prox)) + "</b>";
-  if(prox === "saida"){
-    var entrada = null;
-    hoje.forEach(function(r){ if(r.tipo === "entrada") entrada = r.hora; });
-    if(entrada && P.ehHoraExtra(horaCurta(entrada), f.almocoSaida, f.almocoRetorno, horaAgoraCurta())){
-      btnExtra.style.display = "";
-    }
+  var jaSaiu = hoje.some(function(r){ return r.tipo === "saida"; });
+  proxEl.innerHTML = (jaSaiu && prox === "entrada_hora_extra"
+    ? "Expediente encerrado. Se for fazer hora extra, a próxima batida é: <b>Entrada hora extra</b>"
+    : "Próxima batida esperada: <b>" + esc(P.rotuloTipo(prox)) + "</b>") +
+    (cfgRec.automatico ? "<br><span style=\"color:#64748b\">Almoço automático " + esc(cfgRec.saida) + "–" + esc(cfgRec.retorno) + " (não precisa bater o almoço)</span>" : "");
+  if(prox === "entrada_hora_extra" || prox === "saida_hora_extra"){
+    btnExtra.style.display = "";
+    btnExtra.textContent = prox === "entrada_hora_extra" ? "🌙 Registrar entrada hora extra" : "🌙 Registrar saída hora extra";
+    btnExtra.setAttribute("data-tipo-extra", prox);
   }
 }
 function horaAgoraCurta(){
@@ -1682,7 +1790,7 @@ function nomeFuncionarioLocal(id){
 $("pt-btn-camera").addEventListener("click", ligarCameraPonto);
 $("pt-btn-camera-off").addEventListener("click", pararCameraPonto);
 $("pt-btn-bater").addEventListener("click", function(){ registrarBatida(null); });
-$("pt-btn-extra").addEventListener("click", function(){ registrarBatida("saida_hora_extra"); });
+$("pt-btn-extra").addEventListener("click", function(){ registrarBatida($("pt-btn-extra").getAttribute("data-tipo-extra") || "entrada_hora_extra"); });
 $("pt-tipo-manual").addEventListener("change", function(){
   if(!reconhecido) return;
   $("pt-proximo").innerHTML = "Tipo escolhido: <b>" + esc(P.rotuloTipo($("pt-tipo-manual").value)) + "</b>";
@@ -1735,10 +1843,10 @@ function editarRegistro(id){
   if(novaHora === null) return;
   novaHora = String(novaHora).trim();
   if(!/^\d{2}:\d{2}$/.test(novaHora)){ alert("Hora inválida. Use o formato HH:MM, por exemplo 08:05."); return; }
-  var novoTipo = prompt("Novo tipo da batida (entrada, saida_almoco, retorno_almoco, saida, saida_hora_extra):", rec.tipo);
+  var novoTipo = prompt("Novo tipo da batida (entrada, saida_almoco, retorno_almoco, saida, entrada_hora_extra, saida_hora_extra):", rec.tipo);
   if(novoTipo === null) return;
   novoTipo = String(novoTipo).trim();
-  if(["entrada", "saida_almoco", "retorno_almoco", "saida", "saida_hora_extra"].indexOf(novoTipo) === -1){
+  if(["entrada", "saida_almoco", "retorno_almoco", "saida", "entrada_hora_extra", "saida_hora_extra"].indexOf(novoTipo) === -1){
     alert("Tipo inválido.");
     return;
   }
@@ -1818,9 +1926,12 @@ function montarFechamento(){
   window.PT.state.employees.forEach(function(e){ if(e.id === funcId) emp = e; });
   var linhas = [];
   var totalMin = 0, totalExtras = 0, diasTrab = 0;
+  var profRel = null;
+  (window.PT.state.profiles || []).forEach(function(x){ if(x.id === funcId) profRel = x; });
+  var cfgRel = P.configAlmoco(Object.assign({}, emp || {}, profRel || {}));
   dias.forEach(function(dia){
     var regs = registrosDoDia(funcId, dia);
-    var calc = P.calcularHorasDia(regs);
+    var calc = P.calcularHorasDia(regs, cfgRel);
     var porTipo = {};
     regs.forEach(function(r){ porTipo[r.tipo] = r.hora; });
     if(calc.trabalhadasMin > 0) diasTrab++;
@@ -1829,10 +1940,12 @@ function montarFechamento(){
     linhas.push({
       dia: dia,
       entrada: porTipo.entrada ? horaCurtaLocal(porTipo.entrada) : "--:--",
-      saidaAlmoco: porTipo.saida_almoco ? horaCurtaLocal(porTipo.saida_almoco) : "--:--",
-      retorno: porTipo.retorno_almoco ? horaCurtaLocal(porTipo.retorno_almoco) : "--:--",
-      saida: (porTipo.saida || porTipo.saida_hora_extra) ? horaCurtaLocal(porTipo.saida || porTipo.saida_hora_extra) : "--:--",
-      saidaExtra: !!porTipo.saida_hora_extra,
+      saidaAlmoco: porTipo.saida_almoco ? horaCurtaLocal(porTipo.saida_almoco) : (calc.almocoAutomatico ? calc.almocoSaidaEfetiva + " (auto)" : "--:--"),
+      retorno: porTipo.retorno_almoco ? horaCurtaLocal(porTipo.retorno_almoco) : (calc.almocoAutomatico ? calc.almocoRetornoEfetiva + " (auto)" : "--:--"),
+      saida: porTipo.saida ? horaCurtaLocal(porTipo.saida) : "--:--",
+      entradaExtra: porTipo.entrada_hora_extra ? horaCurtaLocal(porTipo.entrada_hora_extra) : "--:--",
+      saidaExtraHora: porTipo.saida_hora_extra ? horaCurtaLocal(porTipo.saida_hora_extra) : "--:--",
+      saidaExtra: !!porTipo.saida_hora_extra && !porTipo.saida && !porTipo.entrada_hora_extra,
       horasMin: calc.trabalhadasMin,
       extrasMin: calc.extrasMin,
       registros: regs
@@ -1852,7 +1965,7 @@ function montarFechamento(){
   $("pt-rel-titulo").textContent = "Fechamento — " + fechamentoAtual.funcionarioNome + " (" + dataBrLocal(range.inicio) + " a " + dataBrLocal(range.fim) + ")";
   var tbody = document.querySelector("#pt-rel-tabela tbody");
   tbody.innerHTML = linhas.map(function(l){
-    return "<tr><td>" + esc(l.dia.slice(8, 10)) + "</td><td>" + esc(l.entrada) + "</td><td>" + esc(l.saidaAlmoco) + "</td><td>" + esc(l.retorno) + "</td><td>" + esc(l.saida) + (l.saidaExtra ? " *" : "") + "</td><td>" + esc(P.formatarDuracao(l.horasMin)) + "</td><td>" + esc(P.formatarDuracao(l.extrasMin)) + "</td></tr>";
+    return "<tr><td>" + esc(l.dia.slice(8, 10)) + "</td><td>" + esc(l.entrada) + "</td><td>" + esc(l.saidaAlmoco) + "</td><td>" + esc(l.retorno) + "</td><td>" + esc(l.saida) + "</td><td>" + esc(l.entradaExtra || "--:--") + "</td><td>" + esc(l.saidaExtraHora || "--:--") + (l.saidaExtra ? " *" : "") + "</td><td>" + esc(P.formatarDuracao(l.horasMin)) + "</td><td>" + esc(P.formatarDuracao(l.extrasMin)) + "</td></tr>";
   }).join("");
   $("pt-rel-total-dias").textContent = String(diasTrab);
   $("pt-rel-total-horas").textContent = P.formatarDuracao(totalMin);
@@ -2089,9 +2202,9 @@ function cartaoLinhaDia(f, diaISO){
     entrada: cartaoHora(l.entrada),
     saidaAlmoco: cartaoHora(l.saidaAlmoco),
     retorno: cartaoHora(l.retorno),
-    saida: l.saidaExtra ? "" : cartaoHora(l.saida),
-    extraEntrada: "",
-    extraSaida: l.saidaExtra ? cartaoHora(l.saida) : "",
+    saida: cartaoHora(l.saida),
+    extraEntrada: cartaoHora(l.entradaExtra),
+    extraSaida: cartaoHora(l.saidaExtraHora) || (l.saidaExtra ? cartaoHora(l.saida) : ""),
     extras: cartaoDuracao(l.extrasMin)
   };
 }
@@ -3044,6 +3157,8 @@ function applyRemoteRow(t, r){
     if(t.key === "employees"){
       if(!row.foto && list[idx].foto) row.foto = list[idx].foto;
       if(!row.descritor && list[idx].descritor) row.descritor = list[idx].descritor;
+      if(list[idx].almocoModo) row.almocoModo = list[idx].almocoModo;
+      if(list[idx].almocoDuracaoMin != null) row.almocoDuracaoMin = list[idx].almocoDuracaoMin;
     }
     if(t.key === "records" && !row.fotoVerificacao && list[idx].fotoVerificacao) row.fotoVerificacao = list[idx].fotoVerificacao;
     if(t.key === "records"){
@@ -3566,13 +3681,13 @@ async function selectedPdf(){
     doc.setFillColor(11,18,32);doc.rect(0,0,210,28,"F");doc.setTextColor(245,215,110);doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("MK AUDIOVISUAL — CARTÃO DE PONTO",14,12);
     doc.setFontSize(11);doc.setTextColor(255,255,255);doc.text((e?e.nome:"")+" • "+(e?e.cargo:"")+(prof.matricula?" • Matrícula "+prof.matricula:""),14,21);
     doc.setTextColor(30,41,59);doc.setFontSize(10);doc.text("Período: "+range.inicio.split("-").reverse().join("/")+" a "+range.fim.split("-").reverse().join("/"),14,36);
-    var y=46,cols=[14,28,55,82,109,136,163,190],heads=["Dia","Entrada","Saída almoço","Retorno","Saída","Horas","Extras/Falta"];
+    var y=46,cols=[14,24,42,66,90,108,132,154,172],heads=["Dia","Entrada","Saída almoço","Entrada almoço","Saída","Entrada extra","Saída extra","Horas","Extras/Falta"];
     doc.setFontSize(8);heads.forEach(function(h,i){doc.text(h,cols[i],y)});y+=4;doc.line(14,y,196,y);y+=6;
     dias.forEach(function(date){
       var regs=state().records.filter(function(r){return r.funcionarioId===id&&r.data===date}),by={};regs.forEach(function(r){by[r.tipo]=String(r.hora||"").slice(0,5)});
-      var calc=window.PT_PURE.calcularHorasDia(regs);total+=calc.trabalhadasMin;extras+=calc.extrasMin;
+      var calc=window.PT_PURE.calcularHorasDia(regs,window.PT_PURE.configAlmoco(Object.assign({},e||{},prof||{})));total+=calc.trabalhadasMin;extras+=calc.extrasMin;
       var falta=e&&isAbsence(e,date);if(falta)faltas++;
-      var vals=[date.slice(8,10),by.entrada||"--:--",by.saida_almoco||"--:--",by.retorno_almoco||"--:--",by.saida||by.saida_hora_extra||"--:--",window.PT_PURE.formatarDuracao(calc.trabalhadasMin),falta?"FALTA":window.PT_PURE.formatarDuracao(calc.extrasMin)];
+      var vals=[date.slice(8,10),by.entrada||"--:--",by.saida_almoco||(calc.almocoAutomatico?calc.almocoSaidaEfetiva+" (auto)":"--:--"),by.retorno_almoco||(calc.almocoAutomatico?calc.almocoRetornoEfetiva+" (auto)":"--:--"),by.saida||"--:--",by.entrada_hora_extra||"--:--",by.saida_hora_extra||"--:--",window.PT_PURE.formatarDuracao(calc.trabalhadasMin),falta?"FALTA":window.PT_PURE.formatarDuracao(calc.extrasMin)];
       if(falta)doc.setTextColor(185,28,28);else doc.setTextColor(30,41,59);
       vals.forEach(function(v,i){doc.text(String(v),cols[i],y)});y+=6;
     });
@@ -3583,11 +3698,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v8"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v9"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v8</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v9</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3621,10 +3736,10 @@ function inject(){
     '<div class="cartao"><h2>👑 Painel Admin RH</h2><p>Faltas automáticas, solicitações e pendências de sincronização em um só lugar.</p><div id="pt-v4-dashboard"></div>'+
     '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v4-notify">🔔 Ativar notificações neste aparelho</button><button type="button" class="btn btn-cinza" id="pt-v4-sync">🔄 Sincronizar agora</button></div></div>'+
     '<div class="cartao" id="pt-v4-manual-card"><h2>✍️ Corrigir / adicionar ponto manual</h2><p>Somente Admin RH. Toda correção fica registrada para auditoria.</p>'+
-    '<label>Funcionário</label><select id="pt-v4-manual-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-manual-data" type="date" value="'+today+'"></div><div><label>Hora</label><input id="pt-v4-manual-hora" type="time"></div><div><label>Tipo</label><select id="pt-v4-manual-tipo"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option><option value="saida_hora_extra">Saída hora extra</option></select></div></div>'+
+    '<label>Funcionário</label><select id="pt-v4-manual-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-manual-data" type="date" value="'+today+'"></div><div><label>Hora</label><input id="pt-v4-manual-hora" type="time"></div><div><label>Tipo</label><select id="pt-v4-manual-tipo"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Entrada almoço</option><option value="saida">Saída</option><option value="entrada_hora_extra">Entrada hora extra</option><option value="saida_hora_extra">Saída hora extra</option></select></div></div>'+
     '<label>Motivo da correção</label><input id="pt-v4-manual-motivo" placeholder="Ex.: esqueceu de bater / ajuste autorizado"><button type="button" class="btn btn-dourado btn-grande" id="pt-v4-manual-save">Salvar correção manual</button></div>'+
     '<div class="cartao"><h2>📨 Solicitação de falta / correção</h2><p>O RH recebe a solicitação neste painel e aprova ou recusa. Falta sem batida entra automaticamente como falta; só o Admin RH altera.</p>'+
-    '<label>Funcionário</label><select id="pt-v4-req-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-req-data" type="date" value="'+today+'"></div><div><label>Tipo de solicitação</label><select id="pt-v4-req-tipo"><option value="falta_justificada">Justificar falta</option><option value="adicionar_falta">Adicionar falta justificada</option><option value="corrigir_ponto">Corrigir ponto</option></select></div><div><label>Hora (correção)</label><input id="pt-v4-req-hora" type="time"></div><div><label>Batida (correção)</label><select id="pt-v4-req-batida"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option></select></div></div>'+
+    '<label>Funcionário</label><select id="pt-v4-req-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-req-data" type="date" value="'+today+'"></div><div><label>Tipo de solicitação</label><select id="pt-v4-req-tipo"><option value="falta_justificada">Justificar falta</option><option value="adicionar_falta">Adicionar falta justificada</option><option value="corrigir_ponto">Corrigir ponto</option></select></div><div><label>Hora (correção)</label><input id="pt-v4-req-hora" type="time"></div><div><label>Batida (correção)</label><select id="pt-v4-req-batida"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Entrada almoço</option><option value="saida">Saída</option><option value="entrada_hora_extra">Entrada hora extra</option><option value="saida_hora_extra">Saída hora extra</option></select></div></div>'+
     '<label>Motivo</label><input id="pt-v4-req-motivo" placeholder="Descreva o motivo"><button type="button" class="btn btn-azul btn-grande" id="pt-v4-req-save">Enviar solicitação ao RH</button><h3>Solicitações</h3><div id="pt-v4-requests"></div></div>'+
     '<div class="cartao"><h2>🗂️ Cartões de ponto selecionados</h2><p>Selecione um ou vários funcionários e gere um único PDF, com uma página para cada cartão.</p>'+
     '<div class="pt-v4-grid"><div><label>Mês</label><input id="pt-v4-card-mes" type="month" value="'+month+'"></div><div><label>Quinzena</label><select id="pt-v4-card-quinzena"><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select></div></div>'+
@@ -4026,7 +4141,7 @@ function showTab(tab){
   if(tab==="confirmacoes"||tab==="contatos")renderAll();
   window.scrollTo({top:0,behavior:"smooth"});
 }
-function tipoLabel(t){return{entrada:"Entrada",saida_almoco:"Saída almoço",retorno_almoco:"Retorno almoço",saida:"Saída",saida_hora_extra:"Saída hora extra"}[t]||t}
+function tipoLabel(t){return{entrada:"Entrada",saida_almoco:"Saída almoço",retorno_almoco:"Entrada almoço",saida:"Saída",entrada_hora_extra:"Entrada hora extra",saida_hora_extra:"Saída hora extra"}[t]||t}
 function dataBr(iso){return String(iso||"").split("-").reverse().join("/")}
 function inject(){
   if(!$("pt-v6-login")){
@@ -4036,7 +4151,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v8 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v9 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4070,10 +4185,10 @@ function inject(){
     '<div class="cartao"><h2>👥 Contatos liberados</h2><p>Escolha um contato para ver as batidas dele, ou use a planilha para ver todos os liberados de uma vez.</p>'+
     '<input id="pt-v6-busca-contato" placeholder="Buscar contato por nome, cargo, matrícula ou setor..." autocomplete="off">'+
     '<div id="pt-v6-contatos" class="pt-v6-grid-contatos" style="margin-top:12px"></div><div id="pt-v6-contato-detalhe" style="margin-top:14px"></div></div>'+
-    '<div class="cartao"><h2>📋 Planilha de pontos — tipo Excel</h2><p>Filtre por contato e período. Cada linha é um dia: entrada, saída do almoço, retorno, saída, total trabalhado e hora extra. Mostra somente os contatos liberados para você.</p>'+
+    '<div class="cartao"><h2>📋 Planilha de pontos — tipo Excel</h2><p>Filtre por contato e período. Cada linha é um dia na sequência completa: Entrada, Saída almoço, Entrada almoço, Saída, Entrada extra, Saída extra, total trabalhado e hora extra. Almoço automático aparece marcado. Mostra somente os contatos liberados para você.</p>'+
     '<div class="pt-v6-filtros"><div><label>Contato</label><select id="pt-v6-f-contato"><option value="">Todos os liberados</option></select></div>'+
     '<div><label>De</label><input id="pt-v6-f-inicio" type="date" value="'+monthStart+'"></div><div><label>Até</label><input id="pt-v6-f-fim" type="date" value="'+iso+'"></div>'+
-    '<div><label>Tipo</label><select id="pt-v6-f-tipo"><option value="">Todos</option><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option><option value="saida_hora_extra">Saída hora extra</option></select></div>'+
+    '<div><label>Tipo</label><select id="pt-v6-f-tipo"><option value="">Todos</option><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Entrada almoço</option><option value="saida">Saída</option><option value="entrada_hora_extra">Entrada hora extra</option><option value="saida_hora_extra">Saída hora extra</option></select></div>'+
     '<div><label>Buscar</label><input id="pt-v6-f-busca" placeholder="Nome, cargo, matrícula..." autocomplete="off"></div></div>'+
     '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v6-f-aplicar">Aplicar filtros</button><button type="button" class="btn btn-cinza" id="pt-v6-f-limpar">Limpar</button><button type="button" class="btn btn-dourado" id="pt-v6-csv">⬇️ Baixar planilha para Excel</button></div>'+
     '<div id="pt-v6-planilha-resumo" style="margin:12px 0"></div><div class="pt-v6-planilha" id="pt-v6-planilha"></div></div>'+
@@ -4093,7 +4208,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v6";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v9";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4103,7 +4218,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[45]/,"• v6")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v9")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -4150,12 +4265,28 @@ function renderContactDetail(){
   var recs=filterRecords(state().records,{contato:e.id}).slice(0,30);
   box.innerHTML='<div class="cartao" style="margin:0"><h3>'+esc(e.nome)+'</h3><p>'+esc(e.cargo||"")+(p.telefone?" • "+esc(p.telefone):"")+(p.email?" • "+esc(p.email):"")+'</p>'+
   '<h3>Últimas batidas</h3>'+(recs.length?'<div class="pt-v6-planilha"><table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Origem</th><th>Localização</th></tr></thead><tbody>'+recs.map(function(r){return'<tr><td>'+esc(dataBr(r.data))+'</td><td>'+esc(String(r.hora||"").slice(0,5))+'</td><td>'+esc(tipoLabel(r.tipo))+'</td><td>'+esc(r.origem||"facial")+'</td><td class="pt-loc-rh">'+((r.latitude!=null&&r.longitude!=null)?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(r.latitude+","+r.longitude)+'">Ver no mapa</a>'+(r.enderecoLocalizacao?'<br>📍 '+esc(r.enderecoLocalizacao):'')+(r.precisaoLocalizacao!=null?'<br>Precisão: ±'+Math.round(r.precisaoLocalizacao)+' m':''):'—')+'</td></tr>'}).join("")+"</tbody></table></div>":"<p>Nenhuma batida registrada.</p>")+
+  '<h3>Horário de almoço deste funcionário</h3><p>O administrador escolhe: o funcionário bate a saída e a entrada do almoço, ou o almoço é automático pelo horário e duração abaixo (ele não bate o almoço e o sistema desconta sozinho).</p>'+
+  '<label>Como fica o almoço</label><select id="pt-v9-almoco-modo"><option value="bater"'+(((p.almocoModo||e.almocoModo)!=="automatico")?" selected":"")+'>Funcionário bate saída e entrada do almoço</option><option value="automatico"'+(((p.almocoModo||e.almocoModo)==="automatico")?" selected":"")+'>Almoço automático (não bate o almoço)</option></select>'+
+  '<div class="pt-v6-grid"><div><label>Saída do almoço</label><input id="pt-v9-almoco-saida" type="time" value="'+esc(p.almocoSaida||e.almocoSaida||"12:00")+'"></div>'+
+  '<div><label>Entrada do almoço</label><input id="pt-v9-almoco-retorno" type="time" value="'+esc(p.almocoRetorno||e.almocoRetorno||"13:00")+'"></div>'+
+  '<div><label>Duração (minutos)</label><input id="pt-v9-almoco-duracao" type="number" min="0" max="480" step="5" value="'+esc(p.almocoDuracaoMin!=null?p.almocoDuracaoMin:(e.almocoDuracaoMin!=null?e.almocoDuracaoMin:60))+'"></div></div>'+
+  '<button type="button" class="btn btn-azul btn-grande" id="pt-v9-almoco-save">💾 Salvar almoço deste funcionário</button>'+
   '<h3>Modo individual no celular do funcionário</h3><p>O RH libera aqui. O funcionário instala/abre no celular dele, entra uma vez com login e senha e depois só vê a câmera para reconhecer e bater o ponto. A sessão fica salva até ele sair.</p>'+
   '<label><input id="pt-v6-ind-liberado" type="checkbox" '+(p.modoIndividual?"checked":"")+'> Liberar modo individual</label>'+
   '<div class="pt-v6-grid"><div><label>Login do funcionário</label><input id="pt-v6-ind-login" value="'+esc(p.individualLogin||"")+'" autocomplete="off" autocapitalize="off"></div>'+
   '<div><label>Senha</label><input id="pt-v6-ind-senha" type="password" autocomplete="new-password" placeholder="'+(p.individualSenhaHash?"Em branco mantém a atual":"Crie uma senha")+'"></div></div>'+
   '<label><input id="pt-v6-ind-ativo" type="checkbox" '+(p.individualAtivo!==false?"checked":"")+'> Acesso individual ativo</label>'+
   '<button type="button" class="btn btn-dourado btn-grande" id="pt-v6-ind-save">💾 Salvar liberação individual</button></div>';
+  $("pt-v9-almoco-save").onclick=function(){
+    var modo=$("pt-v9-almoco-modo").value==="automatico"?"automatico":"bater";
+    var saida=$("pt-v9-almoco-saida").value||"12:00",retorno=$("pt-v9-almoco-retorno").value||"13:00";
+    var dur=Math.max(0,Math.min(480,Number($("pt-v9-almoco-duracao").value)||0));
+    e.almocoModo=modo;e.almocoSaida=saida;e.almocoRetorno=retorno;e.almocoDuracaoMin=dur;e.atualizadoEm=now();
+    var np=Object.assign({},p,{id:e.id,almocoModo:modo,almocoSaida:saida,almocoRetorno:retorno,almocoDuracaoMin:dur,atualizadoEm:now()});
+    var idx=-1;state().profiles.forEach(function(x,i){if(x.id===e.id)idx=i});if(idx>=0)state().profiles[idx]=np;else state().profiles.push(np);
+    save();queueProfile(np);if(window.__ptV4Sync)window.__ptV4Sync();renderAll();
+    alert(modo==="automatico"?("Almoço automático salvo para "+e.nome+": "+saida+"–"+retorno+" ("+dur+" min). Ele não bate o almoço; a sequência fica Entrada, Saída, Entrada extra, Saída extra."):("Almoço batido salvo para "+e.nome+": ele bate saída e entrada do almoço."));
+  };
   $("pt-v6-ind-save").onclick=async function(){
     var login=($("pt-v6-ind-login").value||"").trim().toLowerCase(),pass=$("pt-v6-ind-senha").value||"",lib=$("pt-v6-ind-liberado").checked;
     if(lib&&!login){alert("Informe o login do funcionário.");return}
@@ -4175,21 +4306,21 @@ function sheetFilters(){
 function dailyRows(){
   var f=sheetFilters(); var raw=filterRecords(state().records,Object.assign({},f,{tipo:""}));
   var map={};
-  raw.forEach(function(r){var k=r.funcionarioId+"|"+r.data; if(!map[k])map[k]={funcionarioId:r.funcionarioId,data:r.data,porTipo:{}}; if(!map[k].porTipo[r.tipo]||String(r.hora)<String(map[k].porTipo[r.tipo].hora))map[k].porTipo[r.tipo]=r;});
-  var rows=Object.keys(map).map(function(k){var d=map[k],pt=d.porTipo;
-    function min(t){var r=pt[t]; if(!r)return null; var a=String(r.hora||"").split(":"); return (+a[0])*60+(+a[1]||0)}
-    var e=min("entrada"),sa=min("saida_almoco"),ra=min("retorno_almoco"),sai=min("saida"),extra=min("saida_hora_extra");
-    var fim=sai!=null?sai:extra,total=0;
-    if(e!=null&&sa!=null&&sa>e)total+=sa-e;
-    if(ra!=null&&fim!=null&&fim>ra)total+=fim-ra;
-    if(e!=null&&fim!=null&&sa==null&&ra==null&&fim>e)total=fim-e;
-    d.totalMin=total; d.extrasMin=Math.max(0,total-480); d.almocoMin=(sa!=null&&ra!=null&&ra>sa)?ra-sa:null;
+  raw.forEach(function(r){var k=r.funcionarioId+"|"+r.data; if(!map[k])map[k]={funcionarioId:r.funcionarioId,data:r.data,porTipo:{},regs:[]}; map[k].regs.push(r); if(!map[k].porTipo[r.tipo]||String(r.hora)<String(map[k].porTipo[r.tipo].hora))map[k].porTipo[r.tipo]=r;});
+  var rows=Object.keys(map).map(function(k){var d=map[k];
+    var e=emp(d.funcionarioId),p=profile(d.funcionarioId)||{};
+    var cfg=window.PT_PURE.configAlmoco(Object.assign({},e||{},p));
+    var calc=window.PT_PURE.calcularHorasDia(d.regs,cfg);
+    d.cfgAlmoco=cfg; d.totalMin=calc.trabalhadasMin; d.extrasMin=calc.extrasMin;
+    d.almocoMin=calc.almocoMin; d.almocoAutomatico=calc.almocoAutomatico;
+    d.almocoSaidaEfetiva=calc.almocoSaidaEfetiva; d.almocoRetornoEfetiva=calc.almocoRetornoEfetiva;
     return d;
   });
   if(f.tipo)rows=rows.filter(function(d){return !!d.porTipo[f.tipo]});
   rows.sort(function(a,b){var ea=emp(a.funcionarioId),eb=emp(b.funcionarioId);return String(ea?ea.nome:"").localeCompare(String(eb?eb.nome:""),"pt-BR")||String(a.data).localeCompare(String(b.data))});
   return rows;
 }
+function horaAlmoco(d,t){var r=d.porTipo[t];if(r)return String(r.hora||"").slice(0,5);if(d.almocoAutomatico)return (t==="saida_almoco"?d.almocoSaidaEfetiva:d.almocoRetornoEfetiva)+" (auto)";return"—"}
 function fmtMin(m){if(m==null)return"—";return Math.floor(m/60)+"h"+String(m%60).padStart(2,"0")}
 function horaTipo(d,t){var r=d.porTipo[t];return r?String(r.hora||"").slice(0,5):"—"}
 function renderSheet(){
@@ -4201,15 +4332,15 @@ function renderSheet(){
   var tot=rows.reduce(function(a,d){return a+d.totalMin},0),ext=rows.reduce(function(a,d){return a+d.extrasMin},0);
   var resumo=$("pt-v6-planilha-resumo");
   if(resumo)resumo.innerHTML='<span class="tag ativo">'+rows.length+' dia(s)</span> <span class="tag">Total trabalhado: '+fmtMin(tot)+'</span> <span class="tag tipo-saida_hora_extra">Hora extra: '+fmtMin(ext)+'</span> <span style="color:#64748b">somente contatos liberados para você</span>';
-  box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Retorno almoço</th><th>Almoço</th><th>Saída</th><th>Total</th><th>Hora extra</th></tr></thead><tbody>'+
-  rows.slice(0,2000).map(function(d){var e=emp(d.funcionarioId);var sai=d.porTipo.saida?horaTipo(d,"saida"):(d.porTipo.saida_hora_extra?horaTipo(d,"saida_hora_extra")+" *":"—");
-    return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+'</span></td><td>'+esc(dataBr(d.data))+'</td><td>'+horaTipo(d,"entrada")+'</td><td>'+horaTipo(d,"saida_almoco")+'</td><td>'+horaTipo(d,"retorno_almoco")+'</td><td>'+fmtMin(d.almocoMin)+'</td><td>'+sai+'</td><td><b>'+fmtMin(d.totalMin)+'</b></td><td><b>'+fmtMin(d.extrasMin)+'</b></td></tr>'}).join("")+
-  '</tbody><tfoot><tr><th class="esq" colspan="7">TOTAL DO PERÍODO</th><th>'+fmtMin(tot)+'</th><th>'+fmtMin(ext)+'</th></tr></tfoot></table><p style="padding:8px;color:#64748b">* saída registrada como hora extra. Hora extra = total do dia acima de 8h.</p>':"<p style='padding:14px'>Nenhum ponto com estes filtros.</p>";
+  box.innerHTML=rows.length?'<table><thead><tr><th class="esq">Funcionário</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Entrada almoço</th><th>Tempo de almoço</th><th>Saída</th><th>Entrada extra</th><th>Saída extra</th><th>Total</th><th>Hora extra</th></tr></thead><tbody>'+
+  rows.slice(0,2000).map(function(d){var e=emp(d.funcionarioId);
+    return'<tr><td class="esq"><b>'+esc(e?e.nome:"Funcionário")+'</b><br><span style="color:#64748b">'+esc(e?e.cargo||"":"")+(d.cfgAlmoco&&d.cfgAlmoco.automatico?' • almoço automático':"")+'</span></td><td>'+esc(dataBr(d.data))+'</td><td>'+horaTipo(d,"entrada")+'</td><td>'+horaAlmoco(d,"saida_almoco")+'</td><td>'+horaAlmoco(d,"retorno_almoco")+'</td><td>'+fmtMin(d.almocoMin)+'</td><td>'+horaTipo(d,"saida")+'</td><td>'+horaTipo(d,"entrada_hora_extra")+'</td><td>'+horaTipo(d,"saida_hora_extra")+'</td><td><b>'+fmtMin(d.totalMin)+'</b></td><td><b>'+fmtMin(d.extrasMin)+'</b></td></tr>'}).join("")+
+  '</tbody><tfoot><tr><th class="esq" colspan="9">TOTAL DO PERÍODO</th><th>'+fmtMin(tot)+'</th><th>'+fmtMin(ext)+'</th></tr></tfoot></table><p style="padding:8px;color:#64748b">Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. (auto) = almoço automático descontado pelo horário/duração do cadastro. Hora extra = período de extra batido + o que o expediente normal passar de 8h.</p>':"<p style='padding:14px'>Nenhum ponto com estes filtros.</p>";
 }
 function downloadCsv(){
   var rows=dailyRows();
-  var head=["Funcionário","Cargo","Data","Entrada","Saída almoço","Retorno almoço","Tempo de almoço","Saída","Total trabalhado","Hora extra"];
-  var lines=[head].concat(rows.map(function(d){var e=emp(d.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(d.data),horaTipo(d,"entrada"),horaTipo(d,"saida_almoco"),horaTipo(d,"retorno_almoco"),fmtMin(d.almocoMin),d.porTipo.saida?horaTipo(d,"saida"):horaTipo(d,"saida_hora_extra"),fmtMin(d.totalMin),fmtMin(d.extrasMin)]}));
+  var head=["Funcionário","Cargo","Data","Entrada","Saída almoço","Entrada almoço","Tempo de almoço","Saída","Entrada extra","Saída extra","Total trabalhado","Hora extra"];
+  var lines=[head].concat(rows.map(function(d){var e=emp(d.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(d.data),horaTipo(d,"entrada"),horaAlmoco(d,"saida_almoco"),horaAlmoco(d,"retorno_almoco"),fmtMin(d.almocoMin),horaTipo(d,"saida"),horaTipo(d,"entrada_hora_extra"),horaTipo(d,"saida_hora_extra"),fmtMin(d.totalMin),fmtMin(d.extrasMin)]}));
   var csv=lines.map(function(l){return l.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-pontos-rh.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
