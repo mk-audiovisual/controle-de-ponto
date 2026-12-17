@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v22</title>
+<title>Controle de Ponto — MK v23</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -137,8 +137,8 @@ input[type="checkbox"]{width:auto}
 .aviso{background:#fef3c7;border:1px solid #f59e0b;color:#78350f;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
 .erro{background:#fee2e2;border:1px solid #dc2626;color:#7f1d1d;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
 .sucesso{background:#dcfce7;border:1px solid #16a34a;color:#14532d;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0}
-#pt-video-wrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:62vh;margin:0 auto}
-#pt-video{width:100%;height:100%;object-fit:cover;display:block}
+#pt-video-wrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;width:min(100%,calc(62vh * 0.75));max-height:62vh;margin:0 auto}
+#pt-video{width:100%;height:100%;object-fit:cover;object-position:center;display:block;transform:scaleX(-1)}
 #pt-overlay{position:absolute;inset:0;width:100%;height:100%}
 #pt-reconhecido{text-align:center;margin-top:12px}
 #pt-reconhecido .nome{font-size:24px;font-weight:800;color:#111}
@@ -213,7 +213,7 @@ nav{box-shadow:0 8px 24px rgba(15,23,42,.08)}nav button{border-radius:999px}nav 
 #pt-v4-admin-exit{display:none;position:fixed;right:14px;bottom:14px;z-index:9999;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800;backdrop-filter:blur(8px)}
 body.pt-kiosk{overflow:hidden;background:#020617}body.pt-kiosk header,body.pt-kiosk nav,body.pt-kiosk footer,body.pt-kiosk #aba-ponto>.cartao:nth-of-type(2),body.pt-kiosk #pt-btn-sair-modo{display:none!important}
 body.pt-kiosk main{max-width:none;padding:0}body.pt-kiosk #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:radial-gradient(900px 600px at 50% -10%,#2b3d6b,transparent 65%),linear-gradient(180deg,#0b1220,#020617);color:#fff;padding:18px}
-body.pt-kiosk .pt-v4-clock{color:#fff}body.pt-kiosk .pt-v4-date{color:#cbd5e1}body.pt-kiosk #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-kiosk #aba-ponto p{color:#cbd5e1}body.pt-kiosk #pt-video-wrap{max-width:min(94vw,620px);max-height:58dvh}body.pt-kiosk #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-kiosk #pt-proximo{color:#e2e8f0}body.pt-kiosk #pt-v4-admin-exit{display:block}
+body.pt-kiosk .pt-v4-clock{color:#fff}body.pt-kiosk .pt-v4-date{color:#cbd5e1}body.pt-kiosk #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-kiosk #aba-ponto p{color:#cbd5e1}body.pt-kiosk #pt-video-wrap{width:min(94vw,620px,calc(58dvh * 0.75));max-height:58dvh}body.pt-kiosk #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-kiosk #pt-proximo{color:#e2e8f0}body.pt-kiosk #pt-v4-admin-exit{display:block}
 body.pt-employee nav,body.pt-employee #aba-funcionarios,body.pt-employee #aba-registros,body.pt-employee #aba-relatorios,body.pt-employee #aba-configuracoes{display:none!important}
 .pt-v4-modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.78);align-items:center;justify-content:center;padding:16px}.pt-v4-modal.aberto{display:flex}.pt-v4-box{width:min(94vw,440px);max-height:94dvh;overflow:auto;background:linear-gradient(180deg,#16213a,#0b1220);color:#fff;border:1px solid rgba(245,215,110,.7);border-radius:22px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.6)}.pt-v4-box h2{color:#f5d76e;margin:0 0 8px}.pt-v4-box video{width:100%;border-radius:16px;background:#000}.pt-v4-box ol{line-height:1.55;color:#e2e8f0}
 @media(max-width:640px){.pt-v4-clock{font-size:28px}header h1{font-size:18px}}
@@ -242,7 +242,7 @@ body.pt-v6-individual #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;
 body.pt-v6-individual #aba-ponto>.cartao:nth-of-type(2),body.pt-v6-individual #pt-tipo-manual,body.pt-v6-individual label[for="pt-tipo-manual"]{display:none!important}
 body.pt-v6-individual .pt-v4-clock{color:#fff}body.pt-v6-individual .pt-v4-date{color:#cbd5e1}
 body.pt-v6-individual #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-v6-individual #aba-ponto p{color:#cbd5e1}
-body.pt-v6-individual #pt-video-wrap{max-width:min(94vw,620px);max-height:56dvh}
+body.pt-v6-individual #pt-video-wrap{width:min(94vw,620px,calc(56dvh * 0.75));max-height:56dvh}
 body.pt-v6-individual #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-v6-individual #pt-proximo{color:#e2e8f0}
 #pt-v6-sair-individual{display:none;position:fixed;right:14px;bottom:14px;z-index:9999;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800}
 body.pt-v6-individual #pt-v6-sair-individual{display:block}
@@ -1141,10 +1141,21 @@ function precarregarFaceApi(){
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",precarregarFaceApi,{once:true});
 else precarregarFaceApi();
 async function descritorDeImagem(imgEl){
-  var det = await faceapi.detectSingleFace(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
-    .withFaceLandmarks().withFaceDescriptor();
-  if(!det || !det.descriptor) return null;
-  return { descritor: Array.from(det.descriptor), caixa: det.detection.box };
+  var dets = await faceapi.detectAllFaces(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }))
+    .withFaceLandmarks().withFaceDescriptors();
+  var w = imgEl.naturalWidth || imgEl.videoWidth || imgEl.width || 0;
+  var h = imgEl.naturalHeight || imgEl.videoHeight || imgEl.height || 0;
+  var ok = (dets || []).filter(function(d){
+    if(!d || !d.descriptor || !d.detection) return false;
+    var b = d.detection.box, rw = b.width / Math.max(1,w), rh = b.height / Math.max(1,h);
+    var asp = b.width / Math.max(1,b.height);
+    return rw >= 0.10 && rw <= 0.72 && rh >= 0.10 && rh <= 0.82 && asp >= 0.55 && asp <= 1.45;
+  }).sort(function(a,b){
+    function dc(d){ var bb=d.detection.box; return Math.hypot((bb.x+bb.width/2)/Math.max(1,w)-0.5,(bb.y+bb.height/2)/Math.max(1,h)-0.5); }
+    return dc(a) - dc(b);
+  });
+  if(!ok.length) return null;
+  return { descritor: Array.from(ok[0].descriptor), caixa: ok[0].detection.box };
 }
 function redimensionarFoto(imgEl, larguraMax, qualidade){
   var w = imgEl.naturalWidth || imgEl.width || 0;
@@ -1231,7 +1242,7 @@ async function ligarCameraFoto(){
     return;
   }
   try {
-    fotoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    fotoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 }, aspectRatio: { ideal: 0.75 } }, audio: false });
     v.srcObject = fotoStream;
     v.style.display = "";
     $("pt-btn-foto-tirar").style.display = "";
@@ -1419,6 +1430,7 @@ var detectando = false;
 var candidatoId = null, candidatoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
 var semRostoDesde = 0, guiaMostrado = false;
+var ptGuiaMsg = "";
 
 function avisoCamera(html, tipo){
   var el = $("pt-aviso-camera");
@@ -1459,7 +1471,7 @@ async function ligarCameraPonto(){
      O vídeo/guia aparecem assim que a câmera abre; a leitura começa no
      instante em que o modelo termina, sem nova espera nem toque extra. */
   var modeloPromise = window.__ptCarregarFace().then(function(){ faceCarregado = true; return true; });
-  var cameraPromise = navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  var cameraPromise = navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 }, aspectRatio: { ideal: 0.75 } }, audio: false });
   try {
     pontoStream = await cameraPromise;
     v.srcObject = pontoStream;
@@ -1533,13 +1545,31 @@ function prepararOverlay(){
   ctx.clearRect(0, 0, m.dw, m.dh);
   return { cv: cv, ctx: ctx, m: m };
 }
+function prepararOverlaySemLimpar(o){ return o; }
 function caixaParaTela(box, m){
-  return { x: box.x * m.escala + m.offX, y: box.y * m.escala + m.offY, width: box.width * m.escala, height: box.height * m.escala };
+  /* Vídeo espelhado (scaleX(-1), como espelho): inverte só o X da caixa.
+     A escala/corte do object-fit:cover continuam os de medidasVideo(). */
+  var largura = box.width * m.escala;
+  return { x: m.dw - (box.x * m.escala + m.offX) - largura, y: box.y * m.escala + m.offY, width: largura, height: box.height * m.escala };
+}
+function caixaPlausivel(box, vw, vh){
+  if(!box || !vw || !vh) return false;
+  var rw = box.width / vw, rh = box.height / vh, asp = box.width / Math.max(1, box.height);
+  /* Rejeita "rosto" gigante do cenário (telhado/parede) e ruído minúsculo. */
+  return rw >= 0.10 && rw <= 0.72 && rh >= 0.10 && rh <= 0.82 && asp >= 0.55 && asp <= 1.45;
+}
+function centroCaixa(box, vw, vh){
+  return { x: (box.x + box.width / 2) / vw, y: (box.y + box.height / 2) / vh };
+}
+function caixaCentralizada(box, vw, vh){
+  var c = centroCaixa(box, vw, vh);
+  return c.x >= 0.27 && c.x <= 0.73 && c.y >= 0.22 && c.y <= 0.78;
 }
 function desenharCaixa(box, cor, texto){
   var o = prepararOverlay();
   if(!o) return;
   if(!box) return;
+  desenharGuia(true); o = prepararOverlaySemLimpar(o);
   var b = caixaParaTela(box, o.m);
   o.ctx.strokeStyle = cor || "#d4af37";
   o.ctx.lineWidth = 3;
@@ -1550,12 +1580,16 @@ function desenharCaixa(box, cor, texto){
     o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
     var ty = (b.y - 8 > fs) ? b.y - 8 : b.y + b.height + fs + 4;
     if(ty > o.m.dh - 4) ty = o.m.dh - 4;
-    o.ctx.fillText(texto, b.x + 4, ty);
+    var tx = Math.max(4, Math.min(b.x + 4, o.m.dw - o.ctx.measureText(texto).width - 8));
+    o.ctx.fillStyle = "rgba(2,6,23,.72)";
+    o.ctx.fillRect(tx - 4, ty - fs - 3, o.ctx.measureText(texto).width + 8, fs + 8);
+    o.ctx.fillStyle = cor || "#d4af37";
+    o.ctx.fillText(texto, tx, ty);
   }
 }
 /* Guia fixo: aparece sempre que a câmera está ligada e nenhum rosto foi
    detectado, para o usuário saber onde colocar o rosto. */
-function desenharGuia(){
+function desenharGuia(suave){
   var o = prepararOverlay();
   if(!o) return false;
   var dw = o.m.dw, dh = o.m.dh;
@@ -1563,18 +1597,22 @@ function desenharGuia(){
   var gh = gw * 1.25;
   if(gh > dh * 0.66){ gh = dh * 0.66; gw = gh / 1.25; }
   var gx = (dw - gw) / 2, gy = (dh - gh) / 2;
-  o.ctx.strokeStyle = "#d4af37";
-  o.ctx.lineWidth = 3;
+  o.ctx.strokeStyle = suave ? "rgba(212,175,55,.45)" : "#d4af37";
+  o.ctx.lineWidth = suave ? 2 : 3;
   o.ctx.setLineDash([10, 8]);
-  o.ctx.strokeRect(gx, gy, gw, gh);
+  o.ctx.beginPath();
+  if(o.ctx.ellipse) o.ctx.ellipse(dw / 2, dh / 2, gw / 2, gh / 2, 0, 0, Math.PI * 2);
+  else o.ctx.strokeRect(gx, gy, gw, gh);
+  o.ctx.stroke();
   o.ctx.setLineDash([]);
+  if(suave) return true;
   var fs = Math.max(13, Math.round(dw * 0.042));
   o.ctx.fillStyle = "#d4af37";
   o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
   o.ctx.textAlign = "center";
   var ty = (gy + gh + fs + 8 <= dh - 4) ? gy + gh + fs + 8 : gy - 8;
   if(ty < fs) ty = fs;
-  o.ctx.fillText("Enquadre o rosto aqui", dw / 2, ty);
+  o.ctx.fillText(ptGuiaMsg || "Enquadre o rosto aqui no centro", dw / 2, ty);
   o.ctx.textAlign = "left";
   return true;
 }
@@ -1589,6 +1627,8 @@ window.__ptDesenharCaixa = desenharCaixa;
 window.__ptDesenharGuia = desenharGuia;
 window.__ptMedidasVideo = medidasVideo;
 window.__ptCaixaParaTela = caixaParaTela;
+window.__ptCaixaPlausivel = caixaPlausivel;
+window.__ptCaixaCentralizada = caixaCentralizada;
 async function detectarUmaVez(){
   if(detectando || !pontoStream) return;
   if(!faceCarregado || !window.faceapi){
@@ -1599,33 +1639,48 @@ async function detectarUmaVez(){
   if(!v || v.readyState < 2){ desenharGuia(); return; }
   detectando = true;
   try {
-    var det = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 }))
-      .withFaceLandmarks().withFaceDescriptor();
+    /* v23: TODOS os rostos, não só o primeiro. Na foto do usuário o
+       detectSingleFace pegou uma caixa gigante do cenário (telhado) e
+       ignorou o rosto real no canto. Agora cada candidato plausível é
+       comparado ao cadastro; caixa gigante/minúscula é descartada. */
+    var dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+      .withFaceLandmarks().withFaceDescriptors();
     falhasDeteccao = 0;
-    if(!det || !det.descriptor){
-      reconhecido = null;
-      reconhecidoFoto = null;
+    var vw = v.videoWidth || 0, vh = v.videoHeight || 0;
+    var plausiveis = (dets || []).filter(function(d){
+      return d && d.descriptor && d.detection && caixaPlausivel(d.detection.box, vw, vh);
+    });
+    if(!plausiveis.length){
+      reconhecido = null; reconhecidoFoto = null;
       candidatoId = null; candidatoVezes = 0;
-      /* Guia só quando precisar: se a pessoa acabou de sair/ser atendida,
-         não pisca instrução; após 700ms sem rosto, mostra enquadramento. */
+      ptGuiaMsg = (dets && dets.length) ? "Centralize o rosto no oval" : "";
       if(!semRostoDesde) semRostoDesde = Date.now();
       window.__ptSemRostoEm = Date.now();
-      if(Date.now() - semRostoDesde >= 700){
+      if(Date.now() - semRostoDesde >= 500){
         if(!guiaMostrado){ guiaMostrado = true; if(window.__ptVoz)window.__ptVoz("enquadre",25); }
         desenharGuia();
       }
       atualizarReconhecido();
       return;
     }
-    semRostoDesde = 0; guiaMostrado = false;
-    var desc = Array.from(det.descriptor);
+    semRostoDesde = 0; guiaMostrado = false; ptGuiaMsg = "";
     var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false && e.descritor && e.descritor.length; });
-    var match = P.melhorCorrespondencia(desc, ativos);
+    var avaliados = plausiveis.map(function(d){
+      var c = centroCaixa(d.detection.box, vw, vh);
+      return { det: d, match: P.melhorCorrespondencia(Array.from(d.descriptor), ativos),
+               distCentro: Math.hypot(c.x - 0.5, c.y - 0.5),
+               score: (d.detection && d.detection.score) || 0 };
+    });
+    var comMatch = avaliados.filter(function(a){ return !!a.match; })
+      .sort(function(a,b){ return (a.match.distancia - b.match.distancia) || (a.distCentro - b.distCentro); });
+    var escolhido = comMatch[0] || avaliados.sort(function(a,b){
+      return (a.distCentro - b.distCentro) || (b.score - a.score);
+    })[0];
+    var det = escolhido.det, match = escolhido.match;
     if(match){
       if(candidatoId === match.funcionario.id) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
-      /* v18 instantâneo: correspondência forte bate na primeira leitura.
-         Só a faixa limítrofe pede uma segunda leitura rápida (~120ms),
-         para não trocar velocidade por reconhecimento errado. */
+      /* Limiar NÃO afrouxado (0,6). Forte (<=0,5) bate na 1ª leitura p/
+         fila rápida; faixa limítrofe pede 2ª leitura do mesmo rosto. */
       if(match.distancia <= 0.5 || candidatoVezes >= 2){
         reconhecido = match;
         desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome + " ✓");
@@ -1633,9 +1688,13 @@ async function detectarUmaVez(){
         reconhecido = null;
         desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
       }
+    } else if(!caixaCentralizada(det.detection.box, vw, vh)){
+      /* Rosto real fora do centro: orienta em vez de "não reconhecido". */
+      candidatoId = null; candidatoVezes = 0; reconhecido = null;
+      ptGuiaMsg = "Centralize o rosto no oval";
+      desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
     } else {
-      candidatoId = null; candidatoVezes = 0;
-      reconhecido = null;
+      candidatoId = null; candidatoVezes = 0; reconhecido = null;
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
       if(window.__ptVoz)window.__ptVoz("desconhecido",20);
     }
@@ -1644,12 +1703,8 @@ async function detectarUmaVez(){
     falhasDeteccao++;
     if(falhasDeteccao >= MAX_FALHAS_DETECCAO){
       pararDeteccaoComErro("O reconhecimento facial parou de responder. Feche a câmera e ligue de novo com internet.");
-    } else {
-      desenharGuia();
-    }
-  } finally {
-    detectando = false;
-  }
+    } else { desenharGuia(); }
+  } finally { detectando = false; }
 }
 window.__ptDetectarUmaVez = detectarUmaVez;
 function iniciarDeteccao(){
@@ -1692,7 +1747,7 @@ function atualizarReconhecido(){
   }
   btn.title = "";
   if(!reconhecido){
-    box.innerHTML = '<p style="color:#64748b">Aguardando um rosto na câmera...</p>';
+    box.innerHTML = '<p style="color:#64748b">' + esc(ptGuiaMsg || "Coloque o rosto no centro do oval...") + '</p>';
     btn.disabled = true;
     proxEl.textContent = "";
     return;
@@ -4068,11 +4123,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v22"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v23"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v22</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v23</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4539,7 +4594,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v22 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v23 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4596,7 +4651,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v22";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v23";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4606,7 +4661,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v22")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v23")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
