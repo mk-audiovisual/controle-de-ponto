@@ -90,9 +90,9 @@
 })();
 </script>
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v27</title>
+<title>Controle de Ponto — MK v28</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -180,7 +180,7 @@ footer{color:#64748b}
 /* Trava de login da Central (mesmo padrão do Almoxarifado) */
 #mk-gate{position:fixed;inset:0;z-index:2147483647;background:#0b1220;color:#e8ecf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #mk-gate *{box-sizing:border-box}
-#mk-gate .mk-box{width:100%;max-width:360px;background:#111a2e;border:1px solid #d4af37;border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#mk-gate{overflow-y:auto}#mk-gate .mk-box{width:100%;max-width:360px;max-height:calc(100dvh - 40px);overflow-y:auto;background:#111a2e;border:1px solid #d4af37;border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #mk-gate h1{font-size:20px;margin:0 0 6px;color:#f5d76e}
 #mk-gate p{font-size:14px;color:#aab4c8;margin:0 0 14px;line-height:1.5}
 #mk-gate input{width:100%;padding:12px;border-radius:10px;border:1px solid #33415e;background:#0a0f1e;color:#fff;font-size:16px;margin-bottom:10px}
@@ -297,7 +297,7 @@ body.pt-kiosk #pt-v4-admin-exit{display:block!important}
    e o erro saía duplicado com a imagem aberta. Agora só o botão do estado
    atual aparece, em qualquer modo, e o oval fica no centro do quadro. */
 #pt-btn-camera[hidden],#pt-btn-camera-off[hidden]{display:none!important}
-#pt-guia-oval{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:3px dashed rgba(212,175,55,.75);border-radius:50%;pointer-events:none;z-index:2}
+#pt-guia-oval{display:none!important;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:3px dashed rgba(212,175,55,.75);border-radius:50%;pointer-events:none;z-index:2}
 body.pt-kiosk #pt-guia-oval{border-width:2px;border-color:rgba(212,175,55,.45)}
 </style>
 </head>
@@ -390,7 +390,7 @@ function clienteContrato(){try{return new URLSearchParams(location.search).has("
 function setDisp(el,v){if(el&&el.style.display!==v)el.style.display=v}
 function vis(el){return !!el&&el.style.display!=="none"}
 function destravarCampos(){
- var sel="#mk-gate input,#mk-gate button,input[type=password],input[autocomplete=username],input[autocomplete=current-password],input[id*=login i],input[id*=senha i],input[id*=user i],input[id*=pass i]";
+ var sel="#mk-gate input,input[type=password],input[autocomplete=username],input[autocomplete=current-password],input[id*=login i],input[id*=senha i],input[id*=user i],input[id*=pass i]";
  try{Array.prototype.forEach.call(document.querySelectorAll(sel),function(el){
   if(el.disabled)el.disabled=false;
   if(el.readOnly)el.readOnly=false;
@@ -404,7 +404,7 @@ function destravarCampos(){
   if(el&&(el.style.display==="none"||!vis(el)))el.style.pointerEvents="none";});
 }
 function aplicar(){var gate=document.getElementById("mk-gate");
- if(!gate){destravarCampos();return true}
+ if(!gate){return false}
  var check=document.getElementById("mk-gate-check"),locked=document.getElementById("mk-gate-locked"),
  login=document.getElementById("mk-gate-login"),forgot=document.getElementById("mk-gate-forgot");
  if(clienteContrato()){setDisp(gate,"none");return true}
@@ -447,7 +447,7 @@ try{obs=new MutationObserver(function(){tentar()});
 "use strict";
 var files={bemVindo:"gravacoes/bem-vindo.mp3",enquadre:"gravacoes/enquadre-rosto.mp3",aguardando:"gravacoes/aguardando-rosto.mp3",confirmando:"gravacoes/confirmando-rosto.mp3",reconhecido:"gravacoes/reconhecido.mp3",registrado:"gravacoes/ponto-registrado.mp3",desconhecido:"gravacoes/desconhecido.mp3",offline:"gravacoes/offline-salvo.mp3",sincronizado:"gravacoes/sincronizado.mp3",diaCompleto:"gravacoes/dia-completo.mp3",jaRegistrado:"gravacoes/ja-registrado.mp3",erroCamera:"gravacoes/erro-camera.mp3"};
 var audios={},last={},queue=[],playing=false,unlocked=false;
-Object.keys(files).forEach(function(k){var a=new Audio(files[k]);a.preload="auto";audios[k]=a});
+Object.keys(files).forEach(function(k){var a=new Audio(files[k]);a.preload="none";audios[k]=a});
 function enabled(){try{return localStorage.getItem("pt-voz-v1")!=="0"}catch(e){return true}}
 function unlock(){if(unlocked)return;unlocked=true;Object.keys(audios).forEach(function(k){try{audios[k].load()}catch(e){}});next()}
 document.addEventListener("pointerdown",unlock,{once:false});document.addEventListener("keydown",unlock);
@@ -457,12 +457,14 @@ function next(){
  playing=true;a.currentTime=0;
  var done=function(){playing=false;a.onended=null;a.onerror=null;next()};
  a.onended=done;a.onerror=done;
- var pr=a.play();if(pr&&pr.catch)pr.catch(function(){playing=false;setTimeout(next,300)});
+ var pr=a.play();
+ if(pr&&pr.then)pr.then(function(){last[item.key]=Date.now()}).catch(function(){playing=false;delete last[item.key];setTimeout(next,300)});
 }
 window.__ptVoz=function(name,cooldownSec,key){
  if(!enabled()||!audios[name])return;
  var k=key||name,now=Date.now(),cd=(cooldownSec||10)*1000;
- if(last[k]&&now-last[k]<cd)return;last[k]=now;
+ if(last[k]&&now-last[k]<cd)return;
+ if(name==="registrado"||name==="reconhecido")queue=queue.filter(function(x){return x.name!=="desconhecido"&&x.name!=="enquadre"});
  queue=queue.filter(function(x){return x.key!==k});queue.push({name:name,key:k});if(queue.length>3)queue=queue.slice(-3);next();
 };
 window.__ptVozLigada=enabled;
@@ -822,7 +824,8 @@ function configAlmoco(fonte){
   var dur = Number(fonte.almocoDuracaoMin != null ? fonte.almocoDuracaoMin : fonte.duracaoMin);
   if(!isFinite(dur) || dur < 0) dur = (aS != null && aR != null && aR > aS) ? (aR - aS) : 60;
   dur = Math.min(480, Math.round(dur));
-  if(aS != null) retorno = minParaHhmm(aS + dur);
+  if(aS != null && aR != null && aR > aS) dur = Math.min(480, aR - aS);
+  else if(aS != null) retorno = minParaHhmm(aS + dur);
   return { modo: modo, automatico: modo === "automatico", saida: saida, retorno: retorno, duracaoMin: dur };
 }
 /* Horas do dia a partir das batidas, na sequência completa:
@@ -837,7 +840,7 @@ function configAlmoco(fonte){
      entrada extra e sem saída) continua valendo como saída final. */
 function calcularHorasDia(registros, fonteConfig){
   var porTipo = {};
-  (registros || []).forEach(function(r){
+  (registros || []).slice().sort(function(a,b){ return String(a.hora||"").localeCompare(String(b.hora||"")); }).forEach(function(r){
     if(r && r.tipo && r.hora && !porTipo[r.tipo]) porTipo[r.tipo] = r.hora;
   });
   var cfg = configAlmoco(fonteConfig);
@@ -852,7 +855,7 @@ function calcularHorasDia(registros, fonteConfig){
   if(e != null){
     var rel = function(t){ if(t == null) return null; while(t < e) t += 1440; return t; };
     sa = rel(sa); ra = rel(ra); sai = rel(sai); ee = rel(ee); she = rel(she);
-    if(ra != null && sa != null && ra < sa) ra += 1440;
+    if(ra != null && sa != null && ra < sa && e >= 1080) ra += 1440; /* só turno da noite */
     if(she != null && ee != null && she < ee) she += 1440;
   }
   var legadoExtraComoSaida = (sai == null && ee == null && she != null);
@@ -862,7 +865,7 @@ function calcularHorasDia(registros, fonteConfig){
   if(e != null && fimNormal != null && fimNormal > e){
     if(sa != null && ra != null && ra > sa){
       almocoMin = ra - sa;
-      almocoSaidaEfetiva = minParaHhmm(sa); almocoRetornoEfetiva = minParaHhmm(ra);
+      almocoSaidaEfetiva = minParaHhmm(sa % 1440); almocoRetornoEfetiva = minParaHhmm(ra % 1440);
       normal = Math.max(0, (Math.min(sa, fimNormal) - e) + (fimNormal - Math.max(ra, e)));
       if(sa <= e || ra >= fimNormal) normal = Math.max(0, fimNormal - e - almocoMin);
     } else if(cfg.automatico){
@@ -872,7 +875,7 @@ function calcularHorasDia(registros, fonteConfig){
       var ini = Math.max(e, aS), fim = Math.min(fimNormal, aR);
       almocoMin = Math.max(0, fim - ini);
       almocoAuto = almocoMin > 0;
-      if(almocoAuto){ almocoSaidaEfetiva = minParaHhmm(aS); almocoRetornoEfetiva = minParaHhmm(aR); }
+      if(almocoAuto){ almocoSaidaEfetiva = minParaHhmm(Math.max(e,aS) % 1440); almocoRetornoEfetiva = minParaHhmm(Math.min(fimNormal,aR) % 1440); }
       normal = Math.max(0, (fimNormal - e) - almocoMin);
     } else {
       normal = fimNormal - e;
@@ -930,7 +933,7 @@ function distanciaEuclidiana(a, b){
   }
   return Math.sqrt(soma);
 }
-/* v27: descritor antigo pode voltar do banco/local como objeto
+/* v28: descritor antigo pode voltar do banco/local como objeto
    {"0":..,"1":..} (Float32Array gravado em JSON), texto JSON ou array.
    Antes, objeto/texto tinha length incompatível e a distância virava
    Infinity: funcionário cadastrado nunca reconhecia. Normaliza e só
@@ -1046,7 +1049,7 @@ var QUIOSQUE_KEY = "pt-quiosque-v1";
 var APP = "controle-de-ponto";
 var ABAS_TODAS = ["ponto", "confirmacoes", "contatos", "funcionarios", "registros", "relatorios", "configuracoes"];
 var FACE_LIB_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js";
-/* v27: só bases do MESMO pacote/versão da biblioteca. As bases antigas
+/* v28: só bases do MESMO pacote/versão da biblioteca. As bases antigas
    (face-api.js 0.22.2) foram removidas: descritor gerado com um conjunto
    de pesos e comparado com outro aumenta a distância e o funcionário
    cadastrado deixa de reconhecer. jsDelivr/unpkg servem os mesmos arquivos. */
@@ -1174,7 +1177,7 @@ function abasLiberadas(){
   var s = sessaoAtual();
   /* Administrador mestre vê todas as abas (igual à Frota v2). */
   if(s && (s.admin === true || String(s.login || "").toLowerCase() === "claudinho")) return ABAS_TODAS.slice();
-  if(!s || !s.abas || !s.abas.length) return ABAS_TODAS.slice();
+  if(!s) return ABAS_TODAS.slice(); if(!s.abas || !s.abas.length) return ["ponto"]; /* v28: sem abas != tudo */
   return ABAS_TODAS.filter(function(t){ return s.abas.indexOf(t) !== -1; });
 }
 function quiosqueLigado(){
@@ -1254,7 +1257,7 @@ else precarregarFaceApi();
 async function descritorDeImagem(imgEl){
   var w = imgEl.naturalWidth || imgEl.videoWidth || imgEl.width || 0;
   var h = imgEl.naturalHeight || imgEl.videoHeight || imgEl.height || 0;
-  /* v27: 416 primeiro (mais detalhe p/ foto de cadastro), 320 de reserva;
+  /* v28: 416 primeiro (mais detalhe p/ foto de cadastro), 320 de reserva;
      caixa perto da câmera (rosto grande) não é mais descartada. */
   var tamanhos = [416, 320];
   for(var t = 0; t < tamanhos.length; t++){
@@ -1269,6 +1272,7 @@ async function descritorDeImagem(imgEl){
       function dc(d){ var bb=d.detection.box; return Math.hypot((bb.x+bb.width/2)/Math.max(1,w)-0.5,(bb.y+bb.height/2)/Math.max(1,h)-0.5); }
       return (dc(a) - dc(b)) || (((b.detection||{}).score||0) - ((a.detection||{}).score||0));
     });
+    if(ok.length>1) return { multiplos: ok.length };
     if(ok.length) return { descritor: Array.from(ok[0].descriptor), caixa: ok[0].detection.box,
                            score: (ok[0].detection && ok[0].detection.score) || 0 };
   }
@@ -1304,9 +1308,10 @@ function arquivoParaImagem(file){
 }
 
 /* ---------------- funcionários ---------------- */
-var fotoAtual = null; /* { base64, descritor } */
+var fotoAtual = null; var fotoProcessando = 0; /* { base64, descritor } */
 var fotoStream = null;
 function limparFormFuncionario(){
+  fotoProcessando++;
   $("pt-func-id").value = "";
   $("pt-func-nome").value = "";
   $("pt-func-cargo").value = "";
@@ -1323,6 +1328,8 @@ function limparFormFuncionario(){
   pararCameraFoto();
 }
 async function processarFotoCadastro(imgEl){
+  var tokenFoto = ++fotoProcessando;
+  var idFoto = $("pt-func-id").value;
   var st = $("pt-foto-status");
   st.textContent = "Procurando o rosto na foto...";
   try {
@@ -1341,17 +1348,25 @@ async function processarFotoCadastro(imgEl){
   catch(e){ r = null; }
   try { rOriginal = await descritorDeImagem(imgEl); } catch(e){}
   if(!r && rOriginal) r = rOriginal;
+  if(tokenFoto !== fotoProcessando || $("pt-func-id").value !== idFoto) return;
+  if((r && r.multiplos) || (rOriginal && rOriginal.multiplos)){
+    fotoAtual = null; st.textContent = "";
+    mostrarMsg($("pt-msg-func"), "A foto tem mais de um rosto. Tire outra foto só com o funcionário, de frente e com boa luz.", "erro");
+    return;
+  }
   if(!r){
     fotoAtual = null;
     st.textContent = "";
     mostrarMsg($("pt-msg-func"), "Não encontrei nenhum rosto nessa foto. Tire outra foto de frente, com boa luz, só com o funcionário.", "erro");
     return;
   }
-  /* v27: dois templates da mesma foto (original e reduzida) — a leitura ao
+  /* v28: dois templates da mesma foto (original e reduzida) — a leitura ao
      vivo casa com o mais próximo dos dois, sem afrouxar o limiar. */
   var templates = [r.descritor];
   if(rOriginal && P.distanciaEuclidiana(rOriginal.descritor, r.descritor) >= 0.01) templates.push(rOriginal.descritor);
+  var dupFoto = window.PT.state.employees.filter(function(e){ return e.id !== idFoto && P.descritoresFuncionario(e).some(function(d){ return P.distanciaEuclidiana(d, r.descritor) <= 0.6; }); })[0];
   fotoAtual = { base64: base64, descritor: r.descritor, descritores: templates };
+  if(dupFoto) mostrarMsg($("pt-msg-func"), "Atenção: este rosto já parece cadastrado para " + dupFoto.nome + ". Confira antes de salvar para não duplicar.", "aviso");
   var prev = $("pt-foto-previa");
   prev.src = base64;
   prev.style.display = "";
@@ -1359,6 +1374,8 @@ async function processarFotoCadastro(imgEl){
   mostrarMsg($("pt-msg-func"), "Rosto detectado. Agora preencha o nome e o cargo e toque em Salvar funcionário.", "sucesso");
 }
 async function ligarCameraFoto(){
+  if(fotoStream) return;
+  if(window.__ptPararCameraPonto) window.__ptPararCameraPonto();
   var v = $("pt-foto-video");
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     mostrarMsg($("pt-msg-func"), "Este aparelho ou navegador não tem câmera disponível aqui. Use o botão de enviar foto da galeria.", "erro");
@@ -1553,8 +1570,8 @@ var pontoTimer = null;
 var reconhecido = null; /* { funcionario, distancia, confianca } */
 var reconhecidoFoto = null;
 var detectando = false;
-var candidatoId = null, candidatoVezes = 0;
-var leiturasRecentes = []; /* v27: {id, desc, dist, em} p/ média limítrofe */
+var candidatoId = null, candidatoVezes = 0, candidatoEm = 0;
+var leiturasRecentes = []; /* v28: {id, desc, dist, em} p/ média limítrofe */
 var ultimaSegundaPassada = 0, pertoId = null, pertoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
 var semRostoDesde = 0, guiaMostrado = false;
@@ -1616,7 +1633,11 @@ async function abrirCameraComFallback(){
 }
 window.__ptAbrirCameraComFallback = abrirCameraComFallback;
 var ligandoCameraPonto = false;
+var cameraGeracao = 0; /* v28: token anti-corrida ligar/parar */
+window.__ptCameraManualOff = false;
 async function ligarCameraPonto(){
+  window.__ptCameraManualOff = false;
+  var geracao = ++cameraGeracao;
   var v = $("pt-video");
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     avisoCamera("Este aparelho ou navegador não suporta câmera aqui. O aplicativo continua funcionando nas outras abas.", "aviso");
@@ -1635,7 +1656,10 @@ async function ligarCameraPonto(){
   var modeloPromise = window.__ptCarregarFace().then(function(){ faceCarregado = true; return true; });
   var cameraPromise = abrirCameraComFallback();
   try {
-    pontoStream = await cameraPromise;
+    var streamNovo = await cameraPromise;
+    if(geracao !== cameraGeracao){ streamNovo.getTracks().forEach(function(t){try{t.stop()}catch(e){}}); ligandoCameraPonto=false; modeloPromise.catch(function(){}); return; }
+    pontoStream = streamNovo;
+    pontoStream.getVideoTracks().forEach(function(t){ t.onended = function(){ if(pontoStream && !streamAtivo()){ reconhecido=null; candidatoId=null; candidatoVezes=0; atualizarReconhecido(); atualizarBotoesCamera("desligada"); avisoCamera("A câmera foi interrompida pelo aparelho. Toque em Ligar câmera.", "erro"); } }; });
     v.srcObject = pontoStream;
     v.play().catch(function(){});
     faceErro = null;
@@ -1661,6 +1685,7 @@ async function ligarCameraPonto(){
   ligandoCameraPonto = false;
   try {
     await modeloPromise;
+    if(geracao !== cameraGeracao) return;
     avisoCamera("");
     iniciarDeteccao();
   } catch(e){
@@ -1673,6 +1698,8 @@ async function ligarCameraPonto(){
   }
 }
 function pararCameraPonto(){
+  cameraGeracao++; ligandoCameraPonto = false;
+  candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; pertoId = null; pertoVezes = 0;
   if(pontoTimer){ clearTimeout(pontoTimer); clearInterval(pontoTimer); pontoTimer = null; }
   if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); pontoStream = null; }
   var v = $("pt-video");
@@ -1726,7 +1753,7 @@ function caixaPlausivel(box, vw, vh){
   if(!box || !vw || !vh) return false;
   var rw = box.width / vw, rh = box.height / vh, asp = box.width / Math.max(1, box.height);
   /* Rejeita "rosto" gigante do cenário (telhado/parede) e ruído minúsculo. */
-  /* v27: rosto perto da câmera (caixa grande) é plausível; quem prova a
+  /* v28: rosto perto da câmera (caixa grande) é plausível; quem prova a
      identidade é o descritor dentro do limiar, não o tamanho da caixa. */
   return rw >= 0.06 && rw <= 0.92 && rh >= 0.06 && rh <= 0.96 && asp >= 0.45 && asp <= 1.6;
 }
@@ -1791,7 +1818,9 @@ function desenharGuia(suave){
 }
 function pararDeteccaoComErro(msg){
   if(pontoTimer){ clearTimeout(pontoTimer); clearInterval(pontoTimer); pontoTimer = null; }
+  reconhecido = null; reconhecidoFoto = null; candidatoId = null; candidatoVezes = 0; leiturasRecentes = [];
   faceErro = msg;
+  if(window.__ptVoz)window.__ptVoz("erroCamera",30);
   avisoCamera(msg, "erro");
   desenharGuia();
   atualizarReconhecido();
@@ -1809,7 +1838,8 @@ async function detectarUmaVez(){
     return;
   }
   var v = $("pt-video");
-  if(!v || v.readyState < 2){ desenharGuia(); return; }
+  if(!v || v.readyState < 2){ reconhecido = null; atualizarReconhecido(); desenharGuia(); return; }
+  var streamDaLeitura = pontoStream;
   detectando = true;
   try {
     /* v23: TODOS os rostos, não só o primeiro. Na foto do usuário o
@@ -1818,16 +1848,17 @@ async function detectarUmaVez(){
        comparado ao cadastro; caixa gigante/minúscula é descartada. */
     var dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
       .withFaceLandmarks().withFaceDescriptors();
+    if(pontoStream !== streamDaLeitura) return;
     falhasDeteccao = 0;
     var vw = v.videoWidth || 0, vh = v.videoHeight || 0;
-    /* Funcionários + templates do perfil sincronizado (descritores v27). */
+    /* Funcionários + templates do perfil sincronizado (descritores v28). */
     var perfis = {};
     (window.PT.state.profiles || []).forEach(function(x){ if(x && x.id) perfis[x.id] = x; });
     var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false; })
       .map(function(e){
         var prof = perfis[e.id];
         if(prof && Array.isArray(prof.descritores) && prof.descritores.length)
-          return Object.assign({}, e, { descritores: (e.descritores || []).concat(prof.descritores) });
+          return Object.assign({}, e, { descritores: prof.descritores }); /* v28: perfil é a fonte nova; unir revivia foto antiga */
         return e;
       })
       .filter(function(e){ return P.descritoresFuncionario(e).length > 0; });
@@ -1849,7 +1880,7 @@ async function detectarUmaVez(){
     };
     /* 2ª passada em 416 quando ninguém casou (rosto pequeno/longe ou foto
        de cadastro em outra escala), no máximo 1x a cada 700ms. */
-    if(ativos.length && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO &&
+    if(ativos.length && avaliados.some(function(a){return a.plausivel}) && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO &&
        Date.now() - ultimaSegundaPassada >= 700){
       ultimaSegundaPassada = Date.now();
       try {
@@ -1891,10 +1922,18 @@ async function detectarUmaVez(){
       desenharCaixa(det.detection.box, "#dc2626", "Sem rosto cadastrado");
     } else if(match){
       pertoId = null; pertoVezes = 0;
-      if(candidatoId === match.funcionario.id) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
+      if(candidatoId === match.funcionario.id && Date.now() - candidatoEm <= 2500) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
+      candidatoEm = Date.now();
       /* Limiar NÃO afrouxado (0,6). Forte (<=0,5) bate na 1ª leitura p/
          fila rápida; faixa limítrofe pede 2ª leitura do mesmo rosto. */
-      if(match.distancia <= 0.5 || candidatoVezes >= 2){
+      var margemOk = (match.segundaDistancia == null || !isFinite(match.segundaDistancia) || (match.segundaDistancia - match.distancia) >= 0.04);
+      if(!caixaCentralizada(det.detection.box, vw, vh)){
+        reconhecido = null; ptGuiaMsg = "Centralize o rosto no oval";
+        desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
+      } else if(!margemOk && candidatoVezes < 3){
+        reconhecido = null;
+        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
+      } else if(match.distancia <= 0.5 || candidatoVezes >= 2){
         reconhecido = match;
         desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome + " ✓");
       } else {
@@ -2138,7 +2177,7 @@ function ptLocEndereco(lat,lng){
         }
       }
     })
-    .catch(function(){ /* offline/sem resposta: ficam as coordenadas */ })
+    .catch(function(){ ptLocUltimoEndereco.em = Date.now(); })
     .then(function(){ ptLocBuscandoEndereco = false; });
 }
 function ptLocRecebeu(pos){
@@ -2170,6 +2209,8 @@ function ptLocErro(err){
   aguardando.forEach(function(fn){ try { fn(); } catch(e){} });
 }
 function iniciarLocalizacaoTempoReal(forcar){
+  var gateEl=document.getElementById("mk-gate");
+  if(!forcar && gateEl && gateEl.style.display!=="none" && !document.body.classList.contains("pt-kiosk")){ ptLocRender(); return; }
   ptLocRender();
   if(!navigator.geolocation){ ptLocEstado = "indisponivel"; ptLocRender(); return; }
   if(ptLocWatchId !== null && !forcar) return;
@@ -2208,6 +2249,10 @@ function posicaoAtual(){
 }
 function posicaoImediata(){
   iniciarLocalizacaoTempoReal(false);
+  if(ptLocAtual && (ptLocIdadeSeg() > 600 || (ptLocAtual.precisao != null && ptLocAtual.precisao > 1000))){
+    return { lat: null, lng: null, precisao: ptLocAtual.precisao, endereco: "", em: null,
+      idadeSeg: ptLocIdadeSeg(), origem: "antiga", negada: false };
+  }
   if(ptLocAtual){
     var idade = ptLocIdadeSeg();
     return { lat: ptLocAtual.lat, lng: ptLocAtual.lng, precisao: ptLocAtual.precisao,
@@ -2238,8 +2283,8 @@ async function registrarBatidaInterna(tipoForcado){
   if(!reconhecido){ return; }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
-  var jaTem = window.PT.state.records.some(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; });
-  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); mostrarConfirmacaoCanteiro("✓ " + f.nome + " — já registrado " + horaAgoraCurta()); atualizarReconhecido(); return; }
+  var jaTem = window.PT.state.records.filter(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; })[0];
+  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(tipo) + " já registrado " + horaCurta(jaTem.hora)); atualizarReconhecido(); return; }
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
   btn.disabled = true; btnExtra.disabled = true;
@@ -2289,7 +2334,7 @@ async function registrarBatidaInterna(tipoForcado){
   else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
-  mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + horaCurta(rec.hora));
+  mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(rec.tipo) + " " + horaCurta(rec.hora));
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
@@ -2314,7 +2359,7 @@ function nomeFuncionarioLocal(id){
   return emp ? emp.nome : "(funcionário removido)";
 }
 $("pt-btn-camera").addEventListener("click", ligarCameraPonto);
-$("pt-btn-camera-off").addEventListener("click", pararCameraPonto);
+$("pt-btn-camera-off").addEventListener("click", function(){ window.__ptCameraManualOff = true; pararCameraPonto(); });
 $("pt-btn-bater").addEventListener("click", function(){ registrarBatida(null); });
 $("pt-btn-extra").addEventListener("click", function(){ registrarBatida($("pt-btn-extra").getAttribute("data-tipo-extra") || "entrada_hora_extra"); });
 $("pt-tipo-manual").addEventListener("change", function(){
@@ -2342,7 +2387,7 @@ function renderRegistros(){
     return;
   }
   box.innerHTML = "<ul class='lista'>" + lista.map(function(r){
-    var foto = r.fotoVerificacao ? '<img class="foto-verif" src="' + r.fotoVerificacao + '" alt="Foto da batida">' : "";
+    var foto = r.fotoVerificacao ? '<img class="foto-verif" src="' + esc(r.fotoVerificacao) + '" alt="Foto da batida">' : "";
     return "<li><div class='topo'>" + foto + "<div class='quem'><b>" + esc(nomeFuncionarioLocal(r.funcionarioId)) + "</b><br>" +
       "<span class='tag tipo-" + esc(r.tipo) + "'>" + esc(P.rotuloTipo(r.tipo)) + "</span> " +
       "<b>" + esc(horaCurta(r.hora)) + "</b><br>" +
@@ -2368,7 +2413,7 @@ function editarRegistro(id){
   var novaHora = prompt("Nova hora da batida (HH:MM):", horaCurta(rec.hora));
   if(novaHora === null) return;
   novaHora = String(novaHora).trim();
-  if(!/^\d{2}:\d{2}$/.test(novaHora)){ alert("Hora inválida. Use o formato HH:MM, por exemplo 08:05."); return; }
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(novaHora)){ alert("Hora inválida. Use o formato HH:MM, por exemplo 08:05."); return; }
   var novoTipo = prompt("Novo tipo da batida (entrada, saida_almoco, retorno_almoco, saida, entrada_hora_extra, saida_hora_extra):", rec.tipo);
   if(novoTipo === null) return;
   novoTipo = String(novoTipo).trim();
@@ -2376,6 +2421,12 @@ function editarRegistro(id){
     alert("Tipo inválido.");
     return;
   }
+  var motivoEd = prompt("Motivo da correção (obrigatório):", rec.observacao || "");
+  if(motivoEd === null || !String(motivoEd).trim()){ alert("Informe o motivo da correção."); return; }
+  var dup = window.PT.state.records.some(function(r){ return r.id !== rec.id && r.funcionarioId === rec.funcionarioId && r.data === rec.data && r.tipo === novoTipo; });
+  if(dup){ alert("Já existe batida deste tipo neste dia. Exclua ou corrija a outra primeiro."); return; }
+  rec.historicoCorrecoes = (rec.historicoCorrecoes || []).concat([{ antes: { hora: rec.hora, tipo: rec.tipo }, depois: { hora: novaHora + ":00", tipo: novoTipo }, motivo: String(motivoEd).trim(), em: new Date().toISOString() }]);
+  rec.origem = "correcao-manual-rh"; rec.observacao = String(motivoEd).trim();
   rec.hora = novaHora + ":00";
   rec.tipo = novoTipo;
   rec.atualizadoEm = new Date().toISOString();
@@ -3183,7 +3234,7 @@ $("pt-btn-exportar").addEventListener("click", function(){
   document.body.appendChild(a);
   a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  mostrarMsg($("pt-msg-backup"), "Backup exportado.", "sucesso");
+  mostrarMsg($("pt-msg-backup"), "Backup exportado. Guarde em local seguro: ele contém fotos, descritores faciais e dados pessoais.", "aviso");
 });
 $("pt-btn-importar").addEventListener("click", function(){ $("pt-arquivo-backup").click(); });
 $("pt-arquivo-backup").addEventListener("change", function(){
@@ -3197,7 +3248,7 @@ $("pt-arquivo-backup").addEventListener("change", function(){
       if(!dados || (!Array.isArray(dados.employees) && !Array.isArray(dados.records))){
         throw new Error("formato");
       }
-      ["employees","records","closures","profiles","requests","access"].forEach(function(k){
+      ["employees","records","closures","profiles","requests"].forEach(function(k){ /* v28: acessos não voltam por backup */
         if(!Array.isArray(dados[k])) return;
         if(!Array.isArray(window.PT.state[k])) window.PT.state[k]=[];
         dados[k].forEach(function(item){
@@ -3298,7 +3349,7 @@ function $(id){ return document.getElementById(id); }
 function lsGet(k){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function lsDel(k){ try { localStorage.removeItem(k); } catch(e){} }
-function show(id){ ["mk-gate-check","mk-gate-locked","mk-gate-login","mk-gate-forgot"].forEach(function(x){ var el = $(x); if(el) el.style.display = (x === id) ? "" : "none"; }); }
+function show(id){ var g=$("mk-gate"); if(g) g.style.display=""; ["mk-gate-check","mk-gate-locked","mk-gate-login","mk-gate-forgot"].forEach(function(x){ var el = $(x); if(el) el.style.display = (x === id) ? "" : "none"; }); }
 function liberar(){ var g = $("mk-gate"); if(g) g.style.display = "none"; }
 function headers(){ return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json" }; }
 function fetchTimeout(url, opts, ms){
@@ -3532,6 +3583,18 @@ function main(){
     .catch(function(){ if(!gateResolvido){ fim(); liberar(); } });
 }
 try { main(); } catch(e){ try { liberar(); } catch(e2){} }
+/* v28: trava revalidada com o sistema aberto (1x/min + ao voltar). */
+function revalidarTrava(){ if(document.hidden) return;
+  fetchTimeout(SB_URL + "/rest/v1/sistemas?codigo=eq." + encodeURIComponent(APP) + "&select=travado", { headers: headers() }, 2500)
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(rows){ if(rows && rows[0] && rows[0].travado === true){
+      lsSet(TRAVA_KEY,{travado:true,temLogin:true,ts:Date.now()});
+      if(window.__ptPararCameraPonto)window.__ptPararCameraPonto();
+      show("mk-gate-locked"); } })
+    .catch(function(){});
+}
+setInterval(revalidarTrava,60000);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) revalidarTrava(); });
 })();
 </script>
 
@@ -3630,8 +3693,8 @@ function porQuem(){
 /* ---- conversão local <-> banco ---- */
 function empToRow(e){ return { id: e.id, nome: e.nome || "", cargo: e.cargo || "", foto: e.foto || null, descritor: e.descritor || null, almoco_saida: e.almocoSaida || "12:00", almoco_retorno: e.almocoRetorno || "13:00", ativo: e.ativo !== false, criado_em: e.criadoEm || nowIso(), atualizado_em: e.atualizadoEm || nowIso() }; }
 function empFromRow(r){ return { id: r.id, nome: r.nome || "", cargo: r.cargo || "", foto: r.foto || null, descritor: r.descritor || null, almocoSaida: r.almoco_saida || "12:00", almocoRetorno: r.almoco_retorno || "13:00", ativo: r.ativo !== false, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
-function recToRow(r){ return { id: r.id, funcionario_id: r.funcionarioId || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: (r.latitude == null ? null : Number(r.latitude)), longitude: (r.longitude == null ? null : Number(r.longitude)), precisao_localizacao: (r.precisaoLocalizacao == null ? null : Number(r.precisaoLocalizacao)), endereco_localizacao: r.enderecoLocalizacao || null, localizacao_em: r.localizacaoEm || null, localizacao_idade_seg: (r.localizacaoIdadeSeg == null ? null : Number(r.localizacaoIdadeSeg)), localizacao_origem: r.localizacaoOrigem || null, foto_verificacao: r.fotoVerificacao || null, confianca: (r.confianca == null ? null : Number(r.confianca)), registrado_em: r.registradoEm || nowIso(), atualizado_em: r.atualizadoEm || nowIso() }; }
-function recFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: r.latitude, longitude: r.longitude, precisaoLocalizacao: (r.precisao_localizacao == null ? null : Number(r.precisao_localizacao)), enderecoLocalizacao: r.endereco_localizacao || "", localizacaoEm: r.localizacao_em || null, localizacaoIdadeSeg: (r.localizacao_idade_seg == null ? null : Number(r.localizacao_idade_seg)), localizacaoOrigem: r.localizacao_origem || "", fotoVerificacao: r.foto_verificacao || null, confianca: r.confianca, registradoEm: r.registrado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
+function recToRow(r){ return { id: r.id, funcionario_id: r.funcionarioId || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: (r.latitude == null ? null : Number(r.latitude)), longitude: (r.longitude == null ? null : Number(r.longitude)), precisao_localizacao: (r.precisaoLocalizacao == null ? null : Number(r.precisaoLocalizacao)), endereco_localizacao: r.enderecoLocalizacao || null, localizacao_em: r.localizacaoEm || null, localizacao_idade_seg: (r.localizacaoIdadeSeg == null ? null : Number(r.localizacaoIdadeSeg)), localizacao_origem: r.localizacaoOrigem || null, origem: r.origem || null, observacao: r.observacao || null, foto_verificacao: r.fotoVerificacao || null, confianca: (r.confianca == null ? null : Number(r.confianca)), registrado_em: r.registradoEm || nowIso(), atualizado_em: r.atualizadoEm || nowIso() }; }
+function recFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", data: r.data || null, hora: r.hora || null, tipo: r.tipo || "", latitude: r.latitude, longitude: r.longitude, precisaoLocalizacao: (r.precisao_localizacao == null ? null : Number(r.precisao_localizacao)), enderecoLocalizacao: r.endereco_localizacao || "", localizacaoEm: r.localizacao_em || null, localizacaoIdadeSeg: (r.localizacao_idade_seg == null ? null : Number(r.localizacao_idade_seg)), localizacaoOrigem: r.localizacao_origem || "", origem: r.origem || "", observacao: r.observacao || "", fotoVerificacao: r.foto_verificacao || null, confianca: r.confianca, registradoEm: r.registrado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
 function fecToRow(f){ return { id: f.id, funcionario_id: f.funcionarioId || "", periodo_inicio: f.periodoInicio || null, periodo_fim: f.periodoFim || null, total_horas: Number(f.totalHoras || 0), horas_extras: Number(f.horasExtras || 0), assinatura: f.assinatura || null, assinado_em: f.assinadoEm || null, criado_em: f.criadoEm || nowIso(), atualizado_em: f.atualizadoEm || nowIso() }; }
 function fecFromRow(r){ return { id: r.id, funcionarioId: r.funcionario_id || "", periodoInicio: r.periodo_inicio || null, periodoFim: r.periodo_fim || null, totalHoras: Number(r.total_horas || 0), horasExtras: Number(r.horas_extras || 0), assinatura: r.assinatura || null, assinadoEm: r.assinado_em || null, criadoEm: r.criado_em || nowIso(), atualizadoEm: r.atualizado_em || nowIso() }; }
 
@@ -3779,7 +3842,7 @@ function flushOutbox(){
              novo reenfileira). */
           if(entry.table === "pt_records" && (r.status === 400 || r.status === 404)){
             var limpo = Object.assign({}, entry.row);
-            delete limpo.precisao_localizacao; delete limpo.endereco_localizacao;
+            delete limpo.origem; delete limpo.observacao; delete limpo.precisao_localizacao; delete limpo.endereco_localizacao;
             delete limpo.localizacao_em; delete limpo.localizacao_idade_seg; delete limpo.localizacao_origem;
             try { var pend = lsGet("pt-loc-extras-pendentes-v8", []); if(pend.indexOf(String(entry.key)) === -1){ pend.push(String(entry.key)); lsSet("pt-loc-extras-pendentes-v8", pend); } } catch(e){}
             return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(limpo) }, 8000)
@@ -3832,7 +3895,7 @@ function pullPaged(urlBase){
   }
   return passo();
 }
-var excCursor = "", excFullDone = false;
+var excCursor = "", excFullDone = false, excPullOk = true;
 function pullExclusoes(full){
   var incremental = !full && excFullDone && !!excCursor;
   var desde = incremental ? new Date(Date.parse(excCursor) - 15000).toISOString() : "";
@@ -3845,10 +3908,10 @@ function pullExclusoes(full){
         if(r.criado_em && r.criado_em > excCursor) excCursor = r.criado_em;
         if(applyExclusaoRow(r)) changed = true;
       });
-      excFullDone = true;
+      excFullDone = true; excPullOk = true;
       return changed;
     })
-    .catch(function(){ return false; });
+    .catch(function(){ excPullOk = false; return false; });
 }
 window.__ptRefreshTombstones = function(full){ return pullExclusoes(full); };
 var mainCursor = "", mainFullDone = false;
@@ -3859,7 +3922,7 @@ function pullAll(full){
   var maxRemote = mainCursor;
   var tudoOk = true;
   /* Lápides primeiro: linha apagada não volta pelo pull das tabelas. */
-  var chain = pullExclusoes(fazerFull).then(function(c){ if(c) changed = true; });
+  var chain = pullExclusoes(fazerFull).then(function(c){ if(c) changed = true; if(!excPullOk) tudoOk = false; });
   TABLES.forEach(function(tb){
     chain = chain.then(function(){
       var url = SB_URL + "/rest/v1/" + tb.table + "?select=*&order=atualizado_em." + (fazerFull ? "desc" : "asc") +
@@ -3891,7 +3954,7 @@ function pullAll(full){
       var teto = nowIso();
       mainCursor = (maxRemote && maxRemote < teto) ? maxRemote : teto;
     }
-    return changed;
+    return { changed: changed, ok: tudoOk };
   });
 }
 function maybeRender(){
@@ -3924,9 +3987,11 @@ function cycle(force, full){
   if(force || !lastOkAt) setStatus("Sincronizando agora...");
   return flushOutbox()
     .then(function(){ return pullAll(fazerFull); })
-    .then(function(changed){
+    .then(function(res){
+      var changed = res && res.changed, pullOk = !res || res.ok !== false;
       try { if(window.PT) window.PT.salvar(); } catch(e){}
       if(changed) maybeRender();
+      if(!pullOk){ setStatus("Falha na sincronização — tentando de novo em poucos segundos."); return false; }
       lastOkAt = new Date();
       var pend = getOutbox().length + getExcOutbox().length;
       setStatus(pend ? ("Sincronizado — " + pend + " pendente(s) na fila, tentando de novo sozinho.") :
@@ -4085,7 +4150,7 @@ function save(){window.PT.salvar();renderStatus()}
 function emp(id){return state().employees.filter(function(e){return e.id===id})[0]||null}
 function profile(id){return state().profiles.filter(function(p){return p.id===id})[0]||null}
 function session(){try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");return s&&s.exp>Date.now()?s:null}catch(e){return null}}
-function isAdminSession(){var s=session();return !!(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"||!s.abas||!s.abas.length||s.abas.indexOf("relatorios")!==-1||s.abas.indexOf("funcionarios")!==-1||s.abas.indexOf("configuracoes")!==-1))}
+function isAdminSession(){var s=session();return !!(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"||s.abas.indexOf("relatorios")!==-1||s.abas.indexOf("funcionarios")!==-1||s.abas.indexOf("configuracoes")!==-1))}
 function headers(up){var h={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};if(up)h.Prefer="return=minimal,resolution=merge-duplicates";return h}
 function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
 function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -4181,6 +4246,7 @@ async function enterKiosk(){
   keepAwake();autoCamera();
 }
 function autoCamera(){
+  if(window.__ptCameraManualOff)return;
   var gate=$("mk-gate"),btn=$("pt-btn-camera");
   if(!kioskOn()&&!document.body.classList.contains("pt-employee"))return;
   if(gate&&gate.style.display!=="none")return;
@@ -4201,7 +4267,7 @@ function adminRecord(r){
   var sistemas=String(r.sistemas||"").split(",").map(function(x){return x.trim()});
   if(sistemas.indexOf(APP)===-1)return false;
   var list=abas&&abas[APP];
-  return !list||!list.length||list.indexOf("relatorios")!==-1||list.indexOf("funcionarios")!==-1||list.indexOf("configuracoes")!==-1;
+  return (r.admin===true||String(r.login||"").toLowerCase()==="claudinho")||(!!list&&list.length&&(list.indexOf("relatorios")!==-1||list.indexOf("funcionarios")!==-1||list.indexOf("configuracoes")!==-1));
 }
 async function exitKiosk(){
   var login=($("pt-v4-exit-login").value||"").trim().toLowerCase(),pass=$("pt-v4-exit-pass").value||"",err=$("pt-v4-exit-erro");
@@ -4218,7 +4284,7 @@ async function exitKiosk(){
   }
   try{localStorage.setItem("pt-quiosque-v1","0")}catch(e){}
   var chk=$("pt-conf-quiosque");if(chk)chk.checked=false;
-  $("pt-v4-exit").classList.remove("aberto");
+  $("pt-v4-exit").classList.remove("aberto");$("pt-v4-exit-pass").value="";
   if(wakeLock){try{await wakeLock.release()}catch(e){}wakeLock=null}
   try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}
   applyKiosk();if(window.aplicarPermissoesAbas)window.aplicarPermissoesAbas();showTab("configuracoes");
@@ -4235,6 +4301,7 @@ function hasPunch(id,date){return state().records.some(function(r){return r.func
 function approvedAbsence(id,date){return state().requests.some(function(r){return r.funcionarioId===id&&r.data===date&&r.status==="aprovada"&&(r.tipo==="falta_justificada"||r.tipo==="adicionar_falta")})}
 function isAbsence(e,date){
   var today=iso(new Date());
+  if(window.__ptEhFeriado&&window.__ptEhFeriado(date))return false;
   return e.ativo!==false&&date<today&&workday(e,date)&&!hasPunch(e.id,date)&&!approvedAbsence(e.id,date);
 }
 function absencesBetween(start,end){
@@ -4364,11 +4431,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v27"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v28"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v27</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v28</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4506,7 +4573,10 @@ setInterval(function(){
   if(!active||!btn||btn.disabled)return;
   var tipo=$("pt-tipo-manual").value,key=rec.funcionario.id+"|"+iso(new Date())+"|"+tipo;
   if(key===autoKey)return;
-  if(rec.funcionario.id===autoUltimoId && !autoViuSemRosto && Date.now()-autoUltimoEm<8000)return;
+  if(tipo==="entrada_hora_extra")return; /* v28: extra só com toque explícito */
+  if(document.querySelector(".pt-v4-modal.aberto,.modal.aberto,#pt-modal-sair[style*=flex],dialog[open]"))return;
+  if(rec.funcionario.id===autoUltimoId && !autoViuSemRosto)return; /* v28: precisa sair do enquadramento */
+  if(rec.funcionario.id===autoUltimoId && Date.now()-autoUltimoEm<30000)return;
   autoKey=key;autoUltimoId=rec.funcionario.id;autoUltimoEm=Date.now();autoViuSemRosto=false;
   btn.click();
 },120);
@@ -4587,7 +4657,7 @@ function ts(x){return Date.parse(x&&(x.atualizadoEm||x.criadoEm||x.registradoEm)
 function mergeState(snap){
   if(!snap||!snap.state||!window.PT)return false;
   var changed=false;
-  ["employees","records","closures","profiles","requests","access"].forEach(function(k){
+  ["employees","records","closures","profiles","requests"].forEach(function(k){ /* v28: acessos não voltam por backup */
     if(!Array.isArray(snap.state[k]))return;
     if(!Array.isArray(window.PT.state[k]))window.PT.state[k]=[];
     snap.state[k].forEach(function(item){
@@ -4677,7 +4747,7 @@ function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catc
 function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function now(){return new Date().toISOString()}
 function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
-function state(){var s=window.PT.state;["employees","records","closures","profiles","requests","access"].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[]});return s}
+function state(){var s=window.PT.state;["employees","records","closures","profiles","requests"].forEach(function(k){ /* v28: acessos não voltam por backup */if(!Array.isArray(s[k]))s[k]=[]});return s}
 function save(){window.PT.salvar()}
 function emp(id){return state().employees.filter(function(e){return e.id===id})[0]||null}
 function profile(id){return state().profiles.filter(function(p){return p.id===id})[0]||null}
@@ -4695,7 +4765,8 @@ function currentAccess(){
 }
 function allowedIds(){
   var a=currentAccess();
-  if(!a||a.todosContatos===true)return null; /* null = todos */
+  if(!a){ if(rhSession()&&!isMaster())return []; return null; }
+  if(a.todosContatos===true)return null; /* null = todos */
   return (a.contatos||[]).map(String);
 }
 function canSee(id){var ids=allowedIds();return ids===null||ids.indexOf(String(id))!==-1}
@@ -4846,7 +4917,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v27 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v28 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4903,7 +4974,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v27";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v28";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4913,7 +4984,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v27")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v28")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -4946,8 +5017,8 @@ function renderContacts(){
   var q=($("pt-v6-busca-contato").value||"").toLowerCase();
   var list=visibleEmployees().filter(function(e){var p=profile(e.id)||{};return !q||((e.nome+" "+(e.cargo||"")+" "+(p.matricula||"")+" "+(p.departamento||"")).toLowerCase().indexOf(q)!==-1)});
   box.innerHTML=list.length?list.map(function(e){
-    var p=profile(e.id)||{},hoje=state().records.filter(function(r){return r.funcionarioId===e.id&&r.data===new Date().toISOString().slice(0,10)}).length;
-    return'<button type="button" class="pt-v6-contato'+(selectedContact===e.id?" ativo":"")+'" data-v6-contact="'+esc(e.id)+'">'+(e.foto?'<img src="'+e.foto+'" alt="">':'<img alt="">')+'<span><b>'+esc(e.nome)+'</b><br><span style="color:#64748b">'+esc(e.cargo||"")+(p.matricula?" • Mat. "+esc(p.matricula):"")+(p.departamento?" • "+esc(p.departamento):"")+'<br>'+hoje+' batida(s) hoje'+(p.modoIndividual?' • <span class="tag ativo">individual liberado</span>':"")+'</span></span></button>';
+    var p=profile(e.id)||{},hoje=state().records.filter(function(r){return r.funcionarioId===e.id&&r.data===iso(new Date())}).length;
+    return'<button type="button" class="pt-v6-contato'+(selectedContact===e.id?" ativo":"")+'" data-v6-contact="'+esc(e.id)+'">'+(e.foto?'<img src="'+esc(e.foto)+'" alt="">':'<img alt="">')+'<span><b>'+esc(e.nome)+'</b><br><span style="color:#64748b">'+esc(e.cargo||"")+(p.matricula?" • Mat. "+esc(p.matricula):"")+(p.departamento?" • "+esc(p.departamento):"")+'<br>'+hoje+' batida(s) hoje'+(p.modoIndividual?' • <span class="tag ativo">individual liberado</span>':"")+'</span></span></button>';
   }).join(""):"<p>Nenhum contato liberado para você.</p>";
   box.querySelectorAll("[data-v6-contact]").forEach(function(b){b.onclick=function(){selectedContact=b.getAttribute("data-v6-contact");var sel=$("pt-v6-f-contato");if(sel)sel.value=selectedContact;renderAll();var d=$("pt-v6-contato-detalhe");if(d)d.scrollIntoView({behavior:"smooth"})}});
   renderContactDetail();
@@ -5036,7 +5107,7 @@ function downloadCsv(){
   var rows=dailyRows();
   var head=["Funcionário","Cargo","Data","Entrada","Saída almoço","Entrada almoço","Tempo de almoço","Saída","Entrada extra","Saída extra","Total trabalhado","Hora extra"];
   var lines=[head].concat(rows.map(function(d){var e=emp(d.funcionarioId);return[e?e.nome:"",e?e.cargo||"":"",dataBr(d.data),horaTipo(d,"entrada"),horaAlmoco(d,"saida_almoco"),horaAlmoco(d,"retorno_almoco"),fmtMin(d.almocoMin),horaTipo(d,"saida"),horaTipo(d,"entrada_hora_extra"),horaTipo(d,"saida_hora_extra"),fmtMin(d.totalMin),fmtMin(d.extrasMin)]}));
-  var csv=lines.map(function(l){return l.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
+  var csv=lines.map(function(l){return l.map(function(v){var s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(";")}).join("\n");
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="planilha-pontos-rh.csv";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
 function renderAccessAdmin(){
@@ -5130,7 +5201,7 @@ var MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto
 var DIAS=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function state(){var s=window.PT.state;["employees","records","closures","profiles","requests","access"].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[]});return s}
+function state(){var s=window.PT.state;["employees","records","closures","profiles","requests"].forEach(function(k){ /* v28: acessos não voltam por backup */if(!Array.isArray(s[k]))s[k]=[]});return s}
 function emp(id){return state().employees.filter(function(e){return String(e.id)===String(id)})[0]||null}
 function profile(id){return state().profiles.filter(function(p){return String(p.id)===String(id)})[0]||null}
 function canSee(id){try{return !window.__ptV6Test||window.__ptV6Test.canSee(id)}catch(e){return true}}
@@ -5227,6 +5298,7 @@ function feriadoNacional(iso){
   if(iso===desloca(60))return "Corpus Christi";
   return "";
 }
+window.__ptEhFeriado=function(iso){return !!feriadoNacional(iso)};
 function hhmmMin(v){if(!v)return null;var p=String(v).slice(0,5).split(":");var n=Number(p[0])*60+Number(p[1]);return isNaN(n)?null:n}
 function fmtHM(m){if(m==null||isNaN(m))return"";var neg=m<0;m=Math.abs(Math.round(m));return (neg?"-":"")+String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
 function previstasDoDia(p,date,wd,feriado){
@@ -5406,7 +5478,7 @@ function desenharLogo(doc,empInfo,x,y,maxW,maxH){
   var lw=empInfo.logoLargura||maxW,lh=empInfo.logoAltura||maxH;
   var esc=Math.min(maxW/Math.max(1,lw),maxH/Math.max(1,lh));
   var w=Math.max(1,lw*esc),h=Math.max(1,lh*esc);
-  try{doc.addImage(empInfo.logo,"PNG",x+(maxW-w)/2,y+(maxH-h)/2,w,h);return true}catch(e){return false}
+  try{doc.addImage(empInfo.logo,String(empInfo.logo).indexOf("image/jpeg")!==-1?"JPEG":"PNG",x+(maxW-w)/2,y+(maxH-h)/2,w,h);return true}catch(e){return false}
 }
 function folhaCabecalho(doc,data,empInfo,continuacao){
   var e=data.e,p=data.p,x0=8,w=281,y=8;
@@ -5446,24 +5518,23 @@ function folhaLinhaValores(r){
     if(autoVal)return autoVal+"*";
     return "";
   }
-  var sai2=r.by.saida_hora_extra?marca("saida_hora_extra"):marca("saida");
   return {
     ent1:marca("entrada"),
     sai1:marca("saida_almoco",r.calc.almocoAutomatico?r.calc.almocoSaidaEfetiva:null),
     ent2:marca("retorno_almoco",r.calc.almocoAutomatico?r.calc.almocoRetornoEfetiva:null),
-    sai2:sai2
+    sai2:marca("saida"), ent3:marca("entrada_hora_extra"), sai3:marca("saida_hora_extra")
   };
 }
 function official(doc,data,empInfo,obsGeral){
-  var cols=[24,28,28,28,28,17,17,17,17,17,15,15,15,15]; /* soma 281 */
-  var heads=["Data","Ent. 1","Saí. 1","Ent. 2","Saí. 2","Previstas","Diurnas","Noturnas","Not.Red.","Intervalo","Interjor.","Faltas","Ext. 50%","Ext. 100%"];
+  var cols=[22,22,22,22,22,22,22,15,15,15,15,13,13,13,13,13]; /* soma 281 */
+  var heads=["Data","Ent. 1","Saí. 1","Ent. 2","Saí. 2","Ent. 3","Saí. 3","Previstas","Diurnas","Noturnas","Not.Red.","Intervalo","Interjor.","Faltas","Ext. 50%","Ext. 100%"];
   var xs=[8];cols.forEach(function(c){xs.push(xs[xs.length-1]+c)});
-  var chunks=[];for(var i=0;i<data.rows.length;i+=31)chunks.push(data.rows.slice(i,i+31));
+  var chunks=[];for(var i=0;i<data.rows.length;i+=24)chunks.push(data.rows.slice(i,i+24));
   if(!chunks.length)chunks=[[]];
   chunks.forEach(function(rows,chunkIdx){
     if(chunkIdx>0)doc.addPage("a4","landscape");
     var y=folhaCabecalho(doc,data,empInfo,chunkIdx>0);
-    var altCab=7,rowH=rows.length>20?4.05:5.4;
+    var altCab=7,rowH=rows.length>16?4.6:5.4;
     doc.setDrawColor(30,41,59);doc.setLineWidth(.35);doc.setTextColor(15,23,42);
     doc.rect(8,y,281,altCab+rows.length*rowH);
     for(var c=1;c<cols.length;c++)doc.line(xs[c],y,xs[c],y+altCab+rows.length*rowH);
@@ -5488,17 +5559,17 @@ function official(doc,data,empInfo,obsGeral){
       }
       if(mesclado){
         doc.setFont("helvetica","bold");doc.setFontSize(7.6);
-        doc.text(fit(doc,mesclado,110),(xs[1]+xs[5])/2,ty,{align:"center"});
+        doc.text(fit(doc,mesclado,132),(xs[1]+xs[7])/2,ty,{align:"center"});
         doc.setFont("helvetica","normal");doc.setFontSize(7.8);
       }else{
         var v=folhaLinhaValores(r);
-        [v.ent1,v.sai1,v.ent2,v.sai2].forEach(function(t,i){if(t)doc.text(t,(xs[1+i]+xs[2+i])/2,ty,{align:"center"})});
+        [v.ent1,v.sai1,v.ent2,v.sai2,v.ent3,v.sai3].forEach(function(t,i){if(t)doc.text(t,(xs[1+i]+xs[2+i])/2,ty,{align:"center"})});
       }
       var nums=[fmtHM(r.previstasMin),r.diurnasMin?fmtHM(r.diurnasMin):"",r.noturnasMin?fmtHM(r.noturnasMin):"",
         r.notRedMin?fmtHM(r.notRedMin):"",r.calc.almocoMin?fmtHM(r.calc.almocoMin):"",
         r.interjorMin?fmtHM(r.interjorMin):"",r.faltasMin?fmtHM(r.faltasMin):"",
         r.ext50Min?fmtHM(r.ext50Min):"",r.ext100Min?fmtHM(r.ext100Min):""];
-      nums.forEach(function(t,i){if(t)doc.text(t,(xs[5+i]+xs[6+i])/2,ty,{align:"center"})});
+      nums.forEach(function(t,i){if(t)doc.text(t,(xs[7+i]+xs[8+i])/2,ty,{align:"center"})});
     });
     var yFim=y+altCab+rows.length*rowH;
     if(chunkIdx<chunks.length-1)return;
@@ -5516,7 +5587,7 @@ function official(doc,data,empInfo,obsGeral){
     if(obs)legenda+=" Observações: "+obs;
     var linhas=doc.splitTextToSize(legenda,196);
     linhas.slice(0,4).forEach(function(l,i){doc.text(l,8,ty+5+i*3.8)});
-    var sigY=Math.min(ty+24,196);
+    var sigY=Math.min(ty+8+Math.min(linhas.length,4)*3.8+16,196);
     doc.setFontSize(7.8);doc.setTextColor(51,65,85);
     doc.text(doc.splitTextToSize("Eu, "+(data.e.nome||"colaborador")+", concordo com as marcações e cálculos no modelo compensatório.",78),211,sigY-13);
     signatureBlock(doc,211,sigY,78,employeeSignature(data),data.e.nome,"Assinatura do colaborador");
@@ -5552,7 +5623,7 @@ function classic(doc,data,empInfo,obsGeral){
     yy+=10;doc.line(x0,yy,x0+w,yy);
     var cols=[12,18,23.67,23.67,23.67,23.67,23.67,23.67,18],xs=[x0];
     cols.forEach(function(c){xs.push(xs[xs.length-1]+c)});
-    var altCab=20,altLin=7.2,yFim=yy+altCab+rows.length*altLin;
+    var altCab=20,altLin=6.2,yFim=yy+altCab+rows.length*altLin;
     doc.rect(x0,yy,w,yFim-yy);
     [0,1,2,4,6,8,9].forEach(function(i){doc.line(xs[i],yy,xs[i],yFim)});
     [3,5,7].forEach(function(i){doc.line(xs[i],yy+altCab/2,xs[i],yFim)});
@@ -5589,16 +5660,16 @@ function classic(doc,data,empInfo,obsGeral){
     if(data.cfg.automatico)obs.push("Almoço automático "+data.cfg.saida+"–"+data.cfg.retorno+" ("+data.cfg.duracaoMin+" min), sem batida de almoço.");
     if(empInfo.observacoes)obs.push(empInfo.observacoes);
     if(obsGeral)obs.push(obsGeral);
-    doc.text(doc.splitTextToSize(obs.join(" ")||" ",182),14,by+5);
+    doc.text(doc.splitTextToSize(obs.join(" ")||" ",182).slice(0,2),14,by+5);
     [16,28].forEach(function(off){doc.line(14,by+off,196,by+off)});
     if(chunkIdx===chunks.length-1){
-      var ty=by+36,t=data.tot;
+      var ty=by+32,t=data.tot;
       doc.setFont("helvetica","bold");doc.setFontSize(9);
       doc.text("NORMAIS: "+fmtMin(t.normaisMin)+"   EXT.50%: "+fmtHM(t.ext50Min)+"   EXT.100%: "+fmtHM(t.ext100Min)+"   TOTAL: "+fmtMin(t.totalMin)+"   FALTAS: "+t.faltas+"   JUSTIFICADAS: "+t.justificadas,105,ty,{align:"center"});
       doc.setFont("helvetica","normal");doc.setFontSize(8);
       doc.text("Valores / descontos / saldo a receber: preencher conforme folha de pagamento.",105,ty+6,{align:"center"});
-      signatureBlock(doc,18,ty+28,76,employeeSignature(data),e.nome,"Assinatura do empregado");
-      signatureBlock(doc,116,ty+28,76,assinaturaEmpresa(),empInfo.responsavel||empInfo.nome,"Assinatura da empresa");
+      signatureBlock(doc,18,ty+24,76,employeeSignature(data),e.nome,"Assinatura do empregado");
+      signatureBlock(doc,116,ty+24,76,assinaturaEmpresa(),empInfo.responsavel||empInfo.nome,"Assinatura da empresa");
     }
   });
 }

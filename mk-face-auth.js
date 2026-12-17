@@ -63,7 +63,11 @@ function visible(el){
  }
  return true;
 }
-function passwordFields(){return Array.prototype.slice.call(document.querySelectorAll('input[type="password"]')).filter(function(el){return visible(el)&&!el.closest('#mkFacePanel')})}
+function passwordFields(){var all=Array.prototype.slice.call(document.querySelectorAll('input[type="password"]')).filter(function(el){return visible(el)&&!el.closest('#mkFacePanel')});
+ var v6=document.getElementById('pt-v6-login');
+ if(v6&&getComputedStyle(v6).display!=='none'){var f=all.filter(function(el){return el.closest('#pt-v6-login')});if(f.length)return f}
+ var gate=all.filter(function(el){return el.closest('#mk-gate-login')});if(gate.length)return gate;
+ return all.filter(function(el){return el.closest('[id*="login" i],[class*="login" i],form')})}
 function loginPassword(){
  var pws=passwordFields().filter(function(el){
   var hint=((el.id||'')+' '+(el.name||'')+' '+(el.autocomplete||'')+' '+(el.placeholder||'')).toLowerCase();
@@ -293,7 +297,7 @@ function closePanel(){
  stopCamera();var p=$('mkFacePanel');if(p)p.style.display='none';
 }
 function openPanel(){
- var p=$('mkFacePanel');if(!p)return;
+ var p=$('mkFacePanel');if(!p)return;document.body.appendChild(p);
  var cred=currentCredential();
  if(cred.login&&!$('mkFaceLogin').value)$('mkFaceLogin').value=cred.login;
  if(cred.password&&!$('mkFacePassword').value)$('mkFacePassword').value=cred.password;

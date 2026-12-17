@@ -1,8 +1,8 @@
-/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v27
+/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v28
    Tempo real: navegação rede-primeiro (versão nova entra sem limpar cache),
    Supabase NUNCA em cache (dado sempre fresco), estáticos stale-while-revalidate.
    Instalação tolera arquivo ausente no destino (tutorial/ícone preservado). */
-var CACHE = "controle-de-ponto-v27";
+var CACHE = "controle-de-ponto-v28";
 var FILES = [
     "./",
     "./index.html",
@@ -46,6 +46,7 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== self.location.origin) return; /* CDN etc.: rede */
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then(function (res) {
+      if(!res.ok) return caches.match("index.html").then(function(c){ return c || res; });
       var copia = res.clone();
       caches.open(CACHE).then(function (c) { c.put("index.html", copia); });
       return res;
