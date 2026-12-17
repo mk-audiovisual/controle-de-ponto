@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v26</title>
+<title>Controle de Ponto — MK v27</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -930,17 +930,65 @@ function distanciaEuclidiana(a, b){
   }
   return Math.sqrt(soma);
 }
-/* Melhor correspondência entre um descritor e os funcionários cadastrados.
-   Devolve null quando ninguém está dentro do limiar (0,6). */
-function melhorCorrespondencia(descritor, funcionarios){
-  var melhor = null, melhorDist = Infinity;
-  (funcionarios || []).forEach(function(f){
-    if(!f || !f.ativo || !f.descritor || !f.descritor.length) return;
-    var d = distanciaEuclidiana(descritor, f.descritor);
-    if(d < melhorDist){ melhorDist = d; melhor = f; }
+/* v27: descritor antigo pode voltar do banco/local como objeto
+   {"0":..,"1":..} (Float32Array gravado em JSON), texto JSON ou array.
+   Antes, objeto/texto tinha length incompatível e a distância virava
+   Infinity: funcionário cadastrado nunca reconhecia. Normaliza e só
+   aceita vetor de 128 números finitos (formato do faceRecognitionNet). */
+function normalizarDescritor(d){
+  if(typeof d === "string"){ try { d = JSON.parse(d); } catch(e){ return null; } }
+  if(!d || typeof d !== "object") return null;
+  var arr;
+  if(Array.isArray(d) || (typeof d.length === "number")) arr = Array.prototype.slice.call(d);
+  else {
+    arr = [];
+    for(var i = 0; i < 128; i++){ if(!(i in d) && !(String(i) in d)) return null; arr.push(d[i]); }
+  }
+  if(arr.length !== 128) return null;
+  var soma = 0;
+  for(var j = 0; j < 128; j++){ arr[j] = Number(arr[j]); if(!isFinite(arr[j])) return null; soma += arr[j] * arr[j]; }
+  return soma > 0 ? arr : null;
+}
+function descritoresFuncionario(f){
+  if(!f) return [];
+  var lista = [f.descritor].concat(Array.isArray(f.descritores) ? f.descritores : []);
+  var out = [];
+  lista.forEach(function(d){
+    var n = normalizarDescritor(d);
+    if(n && !out.some(function(x){ return distanciaEuclidiana(x, n) < 0.01; })) out.push(n);
   });
-  if(!melhor || melhorDist > LIMIAR_RECONHECIMENTO) return null;
-  return { funcionario: melhor, distancia: melhorDist, confianca: Math.max(0, Math.min(1, 1 - melhorDist)) };
+  return out;
+}
+function mediaDescritores(lista){
+  var ok = (lista || []).map(normalizarDescritor).filter(Boolean);
+  if(!ok.length) return null;
+  var media = new Array(128).fill(0);
+  ok.forEach(function(d){ for(var i = 0; i < 128; i++) media[i] += d[i] / ok.length; });
+  return media;
+}
+/* Melhor candidato (mesmo acima do limiar, p/ leitura limítrofe/diagnóstico).
+   ativo indefinido = ativo (cadastro antigo); só ativo===false exclui —
+   antes !f.ativo rejeitava quem a tela considerava ativo. */
+function melhorCandidato(descritor, funcionarios){
+  var desc = normalizarDescritor(descritor);
+  if(!desc) return null;
+  var melhor = null, melhorDist = Infinity, segundaDist = Infinity;
+  (funcionarios || []).forEach(function(f){
+    if(!f || f.ativo === false) return;
+    var templates = descritoresFuncionario(f);
+    if(!templates.length) return;
+    var d = Math.min.apply(null, templates.map(function(t){ return distanciaEuclidiana(desc, t); }));
+    if(d < melhorDist){ segundaDist = melhorDist; melhorDist = d; melhor = f; }
+    else if(d < segundaDist){ segundaDist = d; }
+  });
+  if(!melhor) return null;
+  return { funcionario: melhor, distancia: melhorDist, segundaDistancia: segundaDist,
+           confianca: Math.max(0, Math.min(1, 1 - melhorDist)) };
+}
+/* Melhor correspondência: devolve null fora do limiar (0,6, NÃO afrouxado). */
+function melhorCorrespondencia(descritor, funcionarios){
+  var c = melhorCandidato(descritor, funcionarios);
+  return (c && c.distancia <= LIMIAR_RECONHECIMENTO) ? c : null;
 }
 function rotuloTipo(tipo){ return ROTULO_TIPO[tipo] || tipo || ""; }
 function hojeISO(){
@@ -969,6 +1017,10 @@ var PURE = {
   fimEsperado: fimEsperado,
   ehHoraExtra: ehHoraExtra,
   distanciaEuclidiana: distanciaEuclidiana,
+  normalizarDescritor: normalizarDescritor,
+  descritoresFuncionario: descritoresFuncionario,
+  mediaDescritores: mediaDescritores,
+  melhorCandidato: melhorCandidato,
   melhorCorrespondencia: melhorCorrespondencia,
   rotuloTipo: rotuloTipo,
   hojeISO: hojeISO,
@@ -994,11 +1046,13 @@ var QUIOSQUE_KEY = "pt-quiosque-v1";
 var APP = "controle-de-ponto";
 var ABAS_TODAS = ["ponto", "confirmacoes", "contatos", "funcionarios", "registros", "relatorios", "configuracoes"];
 var FACE_LIB_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js";
+/* v27: só bases do MESMO pacote/versão da biblioteca. As bases antigas
+   (face-api.js 0.22.2) foram removidas: descritor gerado com um conjunto
+   de pesos e comparado com outro aumenta a distância e o funcionário
+   cadastrado deixa de reconhecer. jsDelivr/unpkg servem os mesmos arquivos. */
 var MODEL_BASES = [
   "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/",
-  "https://unpkg.com/@vladmandic/face-api@1.7.14/model/",
-  "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/",
-  "https://justadudewhohacks.github.io/face-api.js/models"
+  "https://unpkg.com/@vladmandic/face-api@1.7.14/model/"
 ];
 var JSPDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 
@@ -1198,21 +1252,27 @@ function precarregarFaceApi(){
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",precarregarFaceApi,{once:true});
 else precarregarFaceApi();
 async function descritorDeImagem(imgEl){
-  var dets = await faceapi.detectAllFaces(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }))
-    .withFaceLandmarks().withFaceDescriptors();
   var w = imgEl.naturalWidth || imgEl.videoWidth || imgEl.width || 0;
   var h = imgEl.naturalHeight || imgEl.videoHeight || imgEl.height || 0;
-  var ok = (dets || []).filter(function(d){
-    if(!d || !d.descriptor || !d.detection) return false;
-    var b = d.detection.box, rw = b.width / Math.max(1,w), rh = b.height / Math.max(1,h);
-    var asp = b.width / Math.max(1,b.height);
-    return rw >= 0.10 && rw <= 0.72 && rh >= 0.10 && rh <= 0.82 && asp >= 0.55 && asp <= 1.45;
-  }).sort(function(a,b){
-    function dc(d){ var bb=d.detection.box; return Math.hypot((bb.x+bb.width/2)/Math.max(1,w)-0.5,(bb.y+bb.height/2)/Math.max(1,h)-0.5); }
-    return dc(a) - dc(b);
-  });
-  if(!ok.length) return null;
-  return { descritor: Array.from(ok[0].descriptor), caixa: ok[0].detection.box };
+  /* v27: 416 primeiro (mais detalhe p/ foto de cadastro), 320 de reserva;
+     caixa perto da câmera (rosto grande) não é mais descartada. */
+  var tamanhos = [416, 320];
+  for(var t = 0; t < tamanhos.length; t++){
+    var dets = await faceapi.detectAllFaces(imgEl, new faceapi.TinyFaceDetectorOptions({ inputSize: tamanhos[t], scoreThreshold: 0.35 }))
+      .withFaceLandmarks().withFaceDescriptors();
+    var ok = (dets || []).filter(function(d){
+      if(!d || !d.descriptor || !d.detection) return false;
+      var b = d.detection.box, rw = b.width / Math.max(1,w), rh = b.height / Math.max(1,h);
+      var asp = b.width / Math.max(1,b.height);
+      return rw >= 0.06 && rw <= 0.92 && rh >= 0.06 && rh <= 0.96 && asp >= 0.45 && asp <= 1.6;
+    }).sort(function(a,b){
+      function dc(d){ var bb=d.detection.box; return Math.hypot((bb.x+bb.width/2)/Math.max(1,w)-0.5,(bb.y+bb.height/2)/Math.max(1,h)-0.5); }
+      return (dc(a) - dc(b)) || (((b.detection||{}).score||0) - ((a.detection||{}).score||0));
+    });
+    if(ok.length) return { descritor: Array.from(ok[0].descriptor), caixa: ok[0].detection.box,
+                           score: (ok[0].detection && ok[0].detection.score) || 0 };
+  }
+  return null;
 }
 function redimensionarFoto(imgEl, larguraMax, qualidade){
   var w = imgEl.naturalWidth || imgEl.width || 0;
@@ -1276,16 +1336,22 @@ async function processarFotoCadastro(imgEl){
   var img2 = new Image();
   img2.src = base64;
   await new Promise(function(res){ img2.onload = res; img2.onerror = res; });
-  var r;
+  var r, rOriginal = null;
   try { r = await descritorDeImagem(img2); }
   catch(e){ r = null; }
+  try { rOriginal = await descritorDeImagem(imgEl); } catch(e){}
+  if(!r && rOriginal) r = rOriginal;
   if(!r){
     fotoAtual = null;
     st.textContent = "";
     mostrarMsg($("pt-msg-func"), "Não encontrei nenhum rosto nessa foto. Tire outra foto de frente, com boa luz, só com o funcionário.", "erro");
     return;
   }
-  fotoAtual = { base64: base64, descritor: r.descritor };
+  /* v27: dois templates da mesma foto (original e reduzida) — a leitura ao
+     vivo casa com o mais próximo dos dois, sem afrouxar o limiar. */
+  var templates = [r.descritor];
+  if(rOriginal && P.distanciaEuclidiana(rOriginal.descritor, r.descritor) >= 0.01) templates.push(rOriginal.descritor);
+  fotoAtual = { base64: base64, descritor: r.descritor, descritores: templates };
   var prev = $("pt-foto-previa");
   prev.src = base64;
   prev.style.display = "";
@@ -1342,6 +1408,7 @@ async function salvarFuncionario(){
   if(fotoAtual){
     emp.foto = fotoAtual.base64;
     emp.descritor = fotoAtual.descritor;
+    emp.descritores = fotoAtual.descritores || [fotoAtual.descritor];
   }
   emp.atualizadoEm = agora;
   if(!existente) state.employees.push(emp);
@@ -1351,6 +1418,7 @@ async function salvarFuncionario(){
   var prof = null;
   state.profiles.forEach(function(x){ if(x.id === emp.id) prof = x; });
   if(!prof){ prof = { id: emp.id, criadoEm: agora }; state.profiles.push(prof); }
+  if(fotoAtual) prof.descritores = emp.descritores;
   prof.almocoModo = almocoModo; prof.almocoSaida = almocoSaida;
   prof.almocoRetorno = almocoRetorno; prof.almocoDuracaoMin = almocoDuracaoMin;
   prof.atualizadoEm = agora;
@@ -1437,7 +1505,8 @@ function renderFuncionarios(){
   }
   box.innerHTML = lista.map(function(e){
     var foto = e.foto ? '<img class="foto" src="' + e.foto + '" alt="Foto de ' + esc(e.nome) + '">' : '<img class="foto" src="./icon-192.png" alt="">';
-    return '<li><div class="topo">' + foto + '<div class="quem"><b>' + esc(e.nome) + '</b><span>' + esc(e.cargo || "") + ' • Almoço ' + (e.almocoModo === "automatico" ? "automático " : "") + esc(e.almocoSaida || "12:00") + '–' + esc(e.almocoRetorno || "13:00") + '</span><br><span class="tag ' + (e.ativo === false ? "inativo" : "ativo") + '">' + (e.ativo === false ? "Inativo" : "Ativo") + '</span></div></div>' +
+    var rostoOk = P.descritoresFuncionario(e).length > 0;
+    return '<li><div class="topo">' + foto + '<div class="quem"><b>' + esc(e.nome) + '</b><span>' + esc(e.cargo || "") + ' • Almoço ' + (e.almocoModo === "automatico" ? "automático " : "") + esc(e.almocoSaida || "12:00") + '–' + esc(e.almocoRetorno || "13:00") + '</span><br><span class="tag ' + (e.ativo === false ? "inativo" : "ativo") + '">' + (e.ativo === false ? "Inativo" : "Ativo") + '</span> <span class="tag ' + (rostoOk ? "ativo" : "inativo") + '">' + (rostoOk ? "Rosto cadastrado" : "Sem rosto válido — edite e recadastre a foto") + '</span></div></div>' +
       '<div class="acoes"><button type="button" data-editar="' + e.id + '">Editar</button>' +
       '<button type="button" data-alternar="' + e.id + '">' + (e.ativo === false ? "Ativar" : "Desativar") + '</button>' +
       '<button type="button" class="perigo" data-excluir="' + e.id + '">Excluir</button></div></li>';
@@ -1485,6 +1554,8 @@ var reconhecido = null; /* { funcionario, distancia, confianca } */
 var reconhecidoFoto = null;
 var detectando = false;
 var candidatoId = null, candidatoVezes = 0;
+var leiturasRecentes = []; /* v27: {id, desc, dist, em} p/ média limítrofe */
+var ultimaSegundaPassada = 0, pertoId = null, pertoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
 var semRostoDesde = 0, guiaMostrado = false;
 var ptGuiaMsg = "";
@@ -1655,7 +1726,9 @@ function caixaPlausivel(box, vw, vh){
   if(!box || !vw || !vh) return false;
   var rw = box.width / vw, rh = box.height / vh, asp = box.width / Math.max(1, box.height);
   /* Rejeita "rosto" gigante do cenário (telhado/parede) e ruído minúsculo. */
-  return rw >= 0.10 && rw <= 0.72 && rh >= 0.10 && rh <= 0.82 && asp >= 0.55 && asp <= 1.45;
+  /* v27: rosto perto da câmera (caixa grande) é plausível; quem prova a
+     identidade é o descritor dentro do limiar, não o tamanho da caixa. */
+  return rw >= 0.06 && rw <= 0.92 && rh >= 0.06 && rh <= 0.96 && asp >= 0.45 && asp <= 1.6;
 }
 function centroCaixa(box, vw, vh){
   return { x: (box.x + box.width / 2) / vw, y: (box.y + box.height / 2) / vh };
@@ -1747,12 +1820,48 @@ async function detectarUmaVez(){
       .withFaceLandmarks().withFaceDescriptors();
     falhasDeteccao = 0;
     var vw = v.videoWidth || 0, vh = v.videoHeight || 0;
-    var plausiveis = (dets || []).filter(function(d){
-      return d && d.descriptor && d.detection && caixaPlausivel(d.detection.box, vw, vh);
-    });
-    if(!plausiveis.length){
+    /* Funcionários + templates do perfil sincronizado (descritores v27). */
+    var perfis = {};
+    (window.PT.state.profiles || []).forEach(function(x){ if(x && x.id) perfis[x.id] = x; });
+    var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false; })
+      .map(function(e){
+        var prof = perfis[e.id];
+        if(prof && Array.isArray(prof.descritores) && prof.descritores.length)
+          return Object.assign({}, e, { descritores: (e.descritores || []).concat(prof.descritores) });
+        return e;
+      })
+      .filter(function(e){ return P.descritoresFuncionario(e).length > 0; });
+    function avaliar(lista){
+      return (lista || []).filter(function(d){ return d && d.descriptor && d.detection; }).map(function(d){
+        var desc = Array.from(d.descriptor);
+        var c = centroCaixa(d.detection.box, vw, vh);
+        return { det: d, desc: desc, candidato: P.melhorCandidato(desc, ativos),
+                 plausivel: caixaPlausivel(d.detection.box, vw, vh),
+                 distCentro: Math.hypot(c.x - 0.5, c.y - 0.5),
+                 score: (d.detection && d.detection.score) || 0 };
+      });
+    }
+    var avaliados = avaliar(dets);
+    var melhorDistancia = function(lista){
+      var m = Infinity;
+      lista.forEach(function(a){ if(a.candidato) m = Math.min(m, a.candidato.distancia); });
+      return m;
+    };
+    /* 2ª passada em 416 quando ninguém casou (rosto pequeno/longe ou foto
+       de cadastro em outra escala), no máximo 1x a cada 700ms. */
+    if(ativos.length && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO &&
+       Date.now() - ultimaSegundaPassada >= 700){
+      ultimaSegundaPassada = Date.now();
+      try {
+        var dets2 = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
+          .withFaceLandmarks().withFaceDescriptors();
+        avaliados = avaliados.concat(avaliar(dets2));
+      } catch(e2){}
+    }
+    var plausiveis = avaliados.filter(function(a){ return a.plausivel; });
+    if(!avaliados.length || (!plausiveis.length && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO)){
       reconhecido = null; reconhecidoFoto = null;
-      candidatoId = null; candidatoVezes = 0;
+      candidatoId = null; candidatoVezes = 0; leiturasRecentes = [];
       ptGuiaMsg = (dets && dets.length) ? "Centralize o rosto no oval" : "";
       if(!semRostoDesde) semRostoDesde = Date.now();
       window.__ptSemRostoEm = Date.now();
@@ -1764,20 +1873,24 @@ async function detectarUmaVez(){
       return;
     }
     semRostoDesde = 0; guiaMostrado = false; ptGuiaMsg = "";
-    var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false && e.descritor && e.descritor.length; });
-    var avaliados = plausiveis.map(function(d){
-      var c = centroCaixa(d.detection.box, vw, vh);
-      return { det: d, match: P.melhorCorrespondencia(Array.from(d.descriptor), ativos),
-               distCentro: Math.hypot(c.x - 0.5, c.y - 0.5),
-               score: (d.detection && d.detection.score) || 0 };
+    /* Melhor candidato entre TODOS os rostos (caixa implausível só entra se
+       o descritor provar: distância dentro do limiar). */
+    var ordenados = avaliados.slice().sort(function(a,b){
+      var da = a.candidato ? a.candidato.distancia : Infinity;
+      var db = b.candidato ? b.candidato.distancia : Infinity;
+      return (da - db) || (a.distCentro - b.distCentro) || (b.score - a.score);
     });
-    var comMatch = avaliados.filter(function(a){ return !!a.match; })
-      .sort(function(a,b){ return (a.match.distancia - b.match.distancia) || (a.distCentro - b.distCentro); });
-    var escolhido = comMatch[0] || avaliados.sort(function(a,b){
-      return (a.distCentro - b.distCentro) || (b.score - a.score);
-    })[0];
-    var det = escolhido.det, match = escolhido.match;
-    if(match){
+    var escolhido = ordenados[0];
+    if(!escolhido.plausivel && (!escolhido.candidato || escolhido.candidato.distancia > P.LIMIAR_RECONHECIMENTO))
+      escolhido = plausiveis.slice().sort(function(a,b){ return (a.distCentro - b.distCentro) || (b.score - a.score); })[0] || escolhido;
+    var det = escolhido.det, cand = escolhido.candidato;
+    var match = (cand && cand.distancia <= P.LIMIAR_RECONHECIMENTO) ? cand : null;
+    if(!ativos.length){
+      candidatoId = null; candidatoVezes = 0; reconhecido = null;
+      ptGuiaMsg = "Nenhum rosto válido cadastrado. Recadastre a foto em Funcionários.";
+      desenharCaixa(det.detection.box, "#dc2626", "Sem rosto cadastrado");
+    } else if(match){
+      pertoId = null; pertoVezes = 0;
       if(candidatoId === match.funcionario.id) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
       /* Limiar NÃO afrouxado (0,6). Forte (<=0,5) bate na 1ª leitura p/
          fila rápida; faixa limítrofe pede 2ª leitura do mesmo rosto. */
@@ -1788,13 +1901,39 @@ async function detectarUmaVez(){
         reconhecido = null;
         desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
       }
+    } else if(cand && cand.distancia <= 0.68 && caixaCentralizada(det.detection.box, vw, vh)){
+      /* Limítrofe: 3 leituras seguidas do MESMO funcionário; só reconhece
+         se a MÉDIA dos descritores ficar dentro do limiar 0,6 (sem afrouxar)
+         e longe do 2º colocado. */
+      var agora = Date.now();
+      leiturasRecentes = leiturasRecentes.filter(function(l){ return agora - l.em <= 2500 && l.id === cand.funcionario.id; });
+      leiturasRecentes.push({ id: cand.funcionario.id, desc: escolhido.desc, dist: cand.distancia, em: agora });
+      if(leiturasRecentes.length > 3) leiturasRecentes = leiturasRecentes.slice(-3);
+      var media = P.mediaDescritores(leiturasRecentes.map(function(l){ return l.desc; }));
+      var matchMedia = (leiturasRecentes.length >= 3 && media) ? P.melhorCandidato(media, ativos) : null;
+      if(matchMedia && matchMedia.funcionario.id === cand.funcionario.id &&
+         matchMedia.distancia <= P.LIMIAR_RECONHECIMENTO &&
+         (matchMedia.segundaDistancia - matchMedia.distancia) >= 0.05){
+        reconhecido = matchMedia;
+        desenharCaixa(det.detection.box, "#16a34a", matchMedia.funcionario.nome + " ✓");
+      } else {
+        candidatoId = null; candidatoVezes = 0; reconhecido = null;
+        ptGuiaMsg = "Confirmando rosto... fique de frente no oval";
+        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
+      }
     } else if(!caixaCentralizada(det.detection.box, vw, vh)){
       /* Rosto real fora do centro: orienta em vez de "não reconhecido". */
-      candidatoId = null; candidatoVezes = 0; reconhecido = null;
+      candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
       ptGuiaMsg = "Centralize o rosto no oval";
       desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
     } else {
-      candidatoId = null; candidatoVezes = 0; reconhecido = null;
+      candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
+      /* Perto sempre do mesmo funcionário: orienta recadastro da foto. */
+      if(cand && cand.distancia <= 0.75){
+        if(pertoId === cand.funcionario.id) pertoVezes++; else { pertoId = cand.funcionario.id; pertoVezes = 1; }
+        if(pertoVezes >= 5)
+          ptGuiaMsg = "Quase reconheceu " + cand.funcionario.nome + ". Melhore a luz e centralize; se repetir, recadastre a foto dele em Funcionários.";
+      } else { pertoId = null; pertoVezes = 0; }
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
       if(window.__ptVoz)window.__ptVoz("desconhecido",20);
     }
@@ -4225,11 +4364,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v26"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v27"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v26</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v27</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4707,7 +4846,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v26 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v27 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4764,7 +4903,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v26";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v27";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4774,7 +4913,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v26")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v27")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
