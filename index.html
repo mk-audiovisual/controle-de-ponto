@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v30</title>
+<title>Controle de Ponto — MK v31</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -297,7 +297,7 @@ body.pt-kiosk #pt-v4-admin-exit{display:block!important}
    e o erro saía duplicado com a imagem aberta. Agora só o botão do estado
    atual aparece, em qualquer modo, e o oval fica no centro do quadro. */
 #pt-btn-camera[hidden],#pt-btn-camera-off[hidden]{display:none!important}
-#pt-guia-oval{display:none!important;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:3px dashed rgba(212,175,55,.75);border-radius:50%;pointer-events:none;z-index:2}
+#pt-guia-oval{display:block;box-shadow:0 0 0 2px rgba(2,6,23,.35),inset 0 0 0 2px rgba(2,6,23,.25);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:4px dashed rgba(212,175,55,.95);border-radius:50%;pointer-events:none;z-index:2}
 body.pt-kiosk #pt-guia-oval{border-width:2px;border-color:rgba(212,175,55,.45)}
 </style>
 </head>
@@ -1914,11 +1914,11 @@ async function detectarUmaVez(){
     };
     /* 2ª passada em 416 quando ninguém casou (rosto pequeno/longe ou foto
        de cadastro em outra escala), no máximo 1x a cada 700ms. */
-    if(ativos.length && avaliados.some(function(a){return a.plausivel}) && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO &&
+    if((!avaliados.length || melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO) &&
        Date.now() - ultimaSegundaPassada >= 700){
       ultimaSegundaPassada = Date.now();
       try {
-        var dets2 = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
+        var dets2 = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.3 }))
           .withFaceLandmarks().withFaceDescriptors();
         avaliados = avaliados.concat(avaliar(dets2));
       } catch(e2){}
@@ -1927,7 +1927,12 @@ async function detectarUmaVez(){
     if(!avaliados.length || (!plausiveis.length && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO)){
       reconhecido = null; reconhecidoFoto = null;
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = [];
-      ptGuiaMsg = (dets && dets.length) ? "Centralize o rosto no oval" : "";
+      if(!ativos.length) ptGuiaMsg = "Nenhum rosto válido cadastrado ainda. Cadastre a foto em Funcionários antes de bater o ponto.";
+      else if(dets && dets.length){
+        var bb=dets[0].detection.box;
+        ptGuiaMsg = (bb.width/vw>0.78||bb.height/vh>0.82) ? "Rosto perto demais: afaste um pouco o celular até caber no oval." :
+          (bb.width/vw<0.16) ? "Rosto longe: aproxime um pouco até preencher o oval." : "Centralize o rosto no oval";
+      } else ptGuiaMsg = "Não vi o rosto: afaste um pouco, fique de frente no oval e melhore a luz.";
       if(!semRostoDesde) semRostoDesde = Date.now();
       window.__ptSemRostoEm = Date.now();
       if(Date.now() - semRostoDesde >= 500){
@@ -2007,6 +2012,12 @@ async function detectarUmaVez(){
         if(pertoVezes >= 5)
           ptGuiaMsg = "Quase reconheceu " + cand.funcionario.nome + ". Melhore a luz e centralize; se repetir, recadastre a foto dele em Funcionários.";
       } else { pertoId = null; pertoVezes = 0; }
+      if(det.detection.box.width/vw>0.78||det.detection.box.height/vh>0.82)
+        ptGuiaMsg = "Rosto perto demais: afaste um pouco até caber no oval para reconhecer.";
+      else if(det.detection.box.width/vw<0.16)
+        ptGuiaMsg = "Rosto longe: aproxime um pouco até preencher o oval.";
+      else if(!ptGuiaMsg)
+        ptGuiaMsg = "Vi o rosto, mas não bateu com nenhum cadastro. Fique de frente, melhore a luz; se repetir, recadastre a foto em Funcionários.";
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
       if(window.__ptVoz)window.__ptVoz("desconhecido",20);
     }
@@ -4466,11 +4477,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v30"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v31"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v30</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v31</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4952,7 +4963,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v30 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v31 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5009,7 +5020,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v30";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v31";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5019,7 +5030,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v30")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v31")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
