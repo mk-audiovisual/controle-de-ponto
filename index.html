@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v24</title>
+<title>Controle de Ponto — MK v25</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -210,7 +210,7 @@ nav{box-shadow:0 8px 24px rgba(15,23,42,.08)}nav button{border-radius:999px}nav 
 .pt-v4-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.pt-v4-mini{background:#f8fafc;border:1px solid #dbe3ef;border-radius:16px;padding:13px}.pt-v4-mini b{font-size:22px;display:block}.pt-v4-mini span{font-size:12px;color:#64748b}
 .pt-v4-checks{max-height:230px;overflow:auto;border:1px solid #dbe3ef;border-radius:14px;padding:10px;background:#fff}.pt-v4-checks label{display:flex;gap:9px;align-items:center;margin:7px 0;font-weight:600}
 .tag.falta{background:#fee2e2;color:#991b1b}.tag.pendente{background:#fef3c7;color:#92400e}.tag.aprovada{background:#dcfce7;color:#14532d}.tag.recusada{background:#e2e8f0;color:#475569}
-#pt-v4-admin-exit{display:none;position:fixed;right:14px;bottom:14px;z-index:9999;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800;backdrop-filter:blur(8px)}
+#pt-v4-admin-exit{display:none;position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:9999;min-width:52px;min-height:52px;touch-action:manipulation;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800;backdrop-filter:blur(8px)}
 body.pt-kiosk{overflow:hidden;background:#020617}body.pt-kiosk header,body.pt-kiosk nav,body.pt-kiosk footer,body.pt-kiosk #aba-ponto>.cartao:nth-of-type(2),body.pt-kiosk #pt-btn-sair-modo{display:none!important}
 body.pt-kiosk main{max-width:none;padding:0}body.pt-kiosk #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:radial-gradient(900px 600px at 50% -10%,#2b3d6b,transparent 65%),linear-gradient(180deg,#0b1220,#020617);color:#fff;padding:18px}
 body.pt-kiosk .pt-v4-clock{color:#fff}body.pt-kiosk .pt-v4-date{color:#cbd5e1}body.pt-kiosk #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-kiosk #aba-ponto p{color:#cbd5e1}body.pt-kiosk #pt-video-wrap{width:min(94vw,620px,calc(58dvh * 0.75));max-height:58dvh}body.pt-kiosk #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-kiosk #pt-proximo{color:#e2e8f0}body.pt-kiosk #pt-v4-admin-exit{display:block}
@@ -262,7 +262,7 @@ body.pt-kiosk #pt-localizacao-tempo-real,body.pt-v6-individual #pt-localizacao-t
 #pt-localizacao-permitir{margin-top:7px;border:0;border-radius:999px;padding:8px 14px;background:#d4af37;color:#111;font-weight:800;cursor:pointer}
 .pt-loc-rh{font-size:12px;color:#475569;line-height:1.45}
 
-/* ===== v24 tela limpa do canteiro/quiosque =====
+/* ===== v25 tela limpa do canteiro/quiosque =====
    Pedido do usuário: nenhuma informação na frente nesse módulo.
    Só câmera em tela cheia, guia oval mínimo, UM botão discreto
    ligar/desligar câmera e confirmação breve ao bater.
@@ -283,7 +283,7 @@ body.pt-kiosk #pt-reconhecido,body.pt-kiosk #pt-proximo,
 body.pt-kiosk label[for="pt-tipo-manual"],body.pt-kiosk #pt-tipo-manual,
 body.pt-kiosk #pt-btn-bater,body.pt-kiosk #pt-btn-extra,
 body.pt-kiosk #pt-msg-ponto,body.pt-kiosk #pt-btn-sair-modo,
-body.pt-kiosk #pt-v4-admin-exit,body.pt-kiosk #mk-sync-pill,
+body.pt-kiosk #mk-sync-pill,
 body.pt-kiosk #mkFaceToast,body.pt-kiosk #mkFaceLoginBox{display:none!important}
 body.pt-kiosk main{max-width:none;padding:0;margin:0}
 body.pt-kiosk #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:#000;padding:0;box-shadow:none}
@@ -291,6 +291,7 @@ body.pt-kiosk #pt-video-wrap{position:fixed;inset:0;width:100dvw;height:100dvh;m
 body.pt-kiosk #aba-ponto .btn-linha{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:20;margin:0;flex-wrap:nowrap}
 body.pt-kiosk #pt-btn-camera,body.pt-kiosk #pt-btn-camera-off{border:1px solid rgba(255,255,255,.45);background:rgba(2,6,23,.62);color:#fff;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:800;backdrop-filter:blur(8px);flex:none;min-width:0}
 body.pt-kiosk #pt-btn-camera:disabled,body.pt-kiosk #pt-btn-camera-off:disabled{display:none}
+body.pt-kiosk #pt-v4-admin-exit{display:block!important}
 </style>
 </head>
 <body>
@@ -1638,7 +1639,7 @@ function desenharCaixa(box, cor, texto){
 /* Guia fixo: aparece sempre que a câmera está ligada e nenhum rosto foi
    detectado, para o usuário saber onde colocar o rosto. */
 function desenharGuia(suave){
-  if(ptCanteiroLimpo()) suave = true; /* v24: oval mínimo, sem texto na frente */
+  if(ptCanteiroLimpo()) suave = true; /* v25: oval mínimo, sem texto na frente */
   var o = prepararOverlay();
   if(!o) return false;
   var dw = o.m.dw, dh = o.m.dh;
@@ -3861,20 +3862,20 @@ window.addEventListener("pageshow", function(){ if(loaded && navigator.onLine){ 
 </div>
 <div id="pt-v4-exit" class="pt-v4-modal" role="dialog" aria-modal="true" aria-label="Sair do quiosque">
   <div class="pt-v4-box">
-    <h2>🔒 Área do administrador</h2>
-    <p>Para sair do quiosque, entre com um login de administrador ou RH autorizado.</p>
+    <h2>⚙️ Sair / configurações</h2>
+    <p>Entre com um login de administrador ou RH autorizado para sair da câmera e abrir as configurações e os modos do sistema.</p>
     <label for="pt-v4-exit-login" style="color:#e2e8f0">Login</label>
     <input id="pt-v4-exit-login" autocomplete="username" autocapitalize="off">
     <label for="pt-v4-exit-pass" style="color:#e2e8f0">Senha</label>
     <input id="pt-v4-exit-pass" type="password" autocomplete="current-password">
     <div id="pt-v4-exit-erro" class="erro" style="display:none"></div>
     <div class="btn-linha">
-      <button type="button" class="btn btn-dourado" id="pt-v4-exit-confirm">Sair do quiosque</button>
+      <button type="button" class="btn btn-dourado" id="pt-v4-exit-confirm">Sair e abrir configurações</button>
       <button type="button" class="btn btn-cinza" id="pt-v4-exit-cancel">Voltar</button>
     </div>
   </div>
 </div>
-<button type="button" id="pt-v4-admin-exit">🔒 Admin</button>
+<button type="button" id="pt-v4-admin-exit" aria-label="Sair e abrir configurações" title="Sair / configurações">⚙️</button>
 <script>
 /* ===== Controle de Ponto v4 profissional — camada aditiva =====
    Mantém pt-state-v1 e as tabelas pt_employees/pt_records/pt_closures.
@@ -4030,7 +4031,7 @@ async function exitKiosk(){
   $("pt-v4-exit").classList.remove("aberto");
   if(wakeLock){try{await wakeLock.release()}catch(e){}wakeLock=null}
   try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}
-  applyKiosk();if(window.aplicarPermissoesAbas)window.aplicarPermissoesAbas();showTab("relatorios");
+  applyKiosk();if(window.aplicarPermissoesAbas)window.aplicarPermissoesAbas();showTab("configuracoes");
 }
 /* datas/faltas */
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -4173,11 +4174,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v24"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v25"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v24</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v25</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4237,8 +4238,8 @@ function bind(){
   $("pt-v4-mode-admin").onclick=function(){if(!isAdminSession()){alert("Área restrita ao Admin RH.");return}document.body.classList.remove("pt-employee");showTab("relatorios")};
   $("pt-v4-mode-kiosk").onclick=function(){if(!isAdminSession()){alert("Somente o Admin RH pode ativar o quiosque.");return}if(confirm("Ativar o quiosque permanente neste aparelho? Para sair será necessária a senha do administrador."))enterKiosk()};
   $("pt-v4-admin-exit").onclick=function(){$("pt-v4-exit").classList.add("aberto");setTimeout(function(){$("pt-v4-exit-login").focus()},100)};
-  /* v24 tela limpa: sem botão Admin na frente do canteiro. O administrador
-     sai tocando 5 vezes no canto superior esquerdo (abre o mesmo login). */
+  /* v25: tela limpa, mas engrenagem visível no canto superior direito
+     abre login admin -> configurações/modos. 5 toques continuam reserva. */
   var tapsAdmin=0,tapsAdminEm=0;
   document.addEventListener("click",function(e){
     if(!kioskOn())return;
@@ -4655,7 +4656,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v24 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v25 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4712,7 +4713,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v24";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v25";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4722,7 +4723,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v24")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v25")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
