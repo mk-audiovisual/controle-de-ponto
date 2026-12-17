@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v28</title>
+<title>Controle de Ponto — MK v29</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -1214,6 +1214,7 @@ function mostrarAba(tab){
   if(tab === "relatorios"){ if(window.__ptRenderFechamentos) window.__ptRenderFechamentos(); }
   if(tab === "configuracoes"){ if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync(); }
   if(tab !== "ponto"){ if(window.__ptPararCameraPonto) window.__ptPararCameraPonto(); }
+  if(tab !== "funcionarios"){ pararCameraFoto(); } /* v29: câmera do cadastro só no toque e não vaza ao sair da aba */
 }
 
 /* ---------------- face-api.js ---------------- */
@@ -1373,22 +1374,55 @@ async function processarFotoCadastro(imgEl){
   st.textContent = "Rosto detectado. Confira a foto e salve o cadastro.";
   mostrarMsg($("pt-msg-func"), "Rosto detectado. Agora preencha o nome e o cargo e toque em Salvar funcionário.", "sucesso");
 }
+var ligandoCameraFoto = false;
+async function abrirCameraFotoFallback(){
+  /* v29: função local (a do ponto fica em outro script; chamar o nome
+     solto gerava erro e a tela culpava a permissão sem nem pedir). */
+  var tentativas = [
+    { video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 } }, audio: false },
+    { video: { facingMode: "user" }, audio: false },
+    { video: true, audio: false }
+  ];
+  var ultimo = null;
+  for(var i = 0; i < tentativas.length; i++){
+    try { return await navigator.mediaDevices.getUserMedia(tentativas[i]); }
+    catch(e){ ultimo = e; if(e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e; }
+  }
+  throw ultimo || new Error("camera");
+}
 async function ligarCameraFoto(){
-  if(fotoStream) return;
+  if(fotoStream || ligandoCameraFoto) return;
+  ligandoCameraFoto = true;
+  var btn = $("pt-btn-foto-camera");
+  if(btn){ btn.disabled = true; btn.textContent = "Abrindo a câmera..."; }
   if(window.__ptPararCameraPonto) window.__ptPararCameraPonto();
   var v = $("pt-foto-video");
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    mostrarMsg($("pt-msg-func"), "Este aparelho ou navegador não tem câmera disponível aqui. Use o botão de enviar foto da galeria.", "erro");
-    return;
-  }
   try {
-    fotoStream = await abrirCameraComFallback();
+    if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      mostrarMsg($("pt-msg-func"), "A câmera só abre no endereço seguro do sistema. Use o botão de enviar foto da galeria.", "erro");
+      return;
+    }
+    fotoStream = await abrirCameraFotoFallback();
+    fotoStream.getVideoTracks().forEach(function(t){ t.onended = function(){ pararCameraFoto(); }; });
     v.srcObject = fotoStream;
     v.style.display = "";
     $("pt-btn-foto-tirar").style.display = "";
     await v.play().catch(function(){});
+    mostrarMsg($("pt-msg-func"), "Câmera aberta. Enquadre o rosto e toque em Capturar foto.", "sucesso");
   } catch(e){
-    mostrarMsg($("pt-msg-func"), "Não consegui abrir a câmera. Verifique a permissão do navegador ou envie uma foto da galeria.", "erro");
+    pararCameraFoto();
+    var nome = e && e.name;
+    var msg = nome === "NotAllowedError" || nome === "SecurityError"
+      ? "A câmera foi bloqueada. Toque no cadeado ao lado do endereço, permita a câmera e toque de novo em Tirar foto pela câmera. Ou envie uma foto da galeria."
+      : nome === "NotFoundError" || nome === "OverconstrainedError"
+      ? "Não encontrei câmera neste aparelho. Envie uma foto da galeria."
+      : nome === "NotReadableError" || nome === "AbortError"
+      ? "A câmera está ocupada por outro aplicativo. Feche o outro aplicativo e toque de novo, ou envie uma foto da galeria."
+      : "Não consegui abrir a câmera agora. Toque de novo ou envie uma foto da galeria.";
+    mostrarMsg($("pt-msg-func"), msg, "erro");
+  } finally {
+    ligandoCameraFoto = false;
+    if(btn){ btn.disabled = false; btn.textContent = "📷 Tirar foto pela câmera"; }
   }
 }
 function pararCameraFoto(){
@@ -3114,6 +3148,7 @@ $("pt-btn-foto-tirar").addEventListener("click", function(){
   var img = new Image();
   img.onload = function(){ window.__ptProcessarFotoCadastro(img); };
   img.src = c.toDataURL("image/jpeg", 0.9);
+  if(window.__ptPararCameraFoto) window.__ptPararCameraFoto(); /* v29: não vaza stream */
 });
 $("pt-btn-foto-galeria").addEventListener("click", function(){ $("pt-foto-arquivo").click(); });
 $("pt-foto-arquivo").addEventListener("change", async function(){
@@ -4431,11 +4466,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v28"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v29"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v28</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v29</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4917,7 +4952,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v28 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v29 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4974,7 +5009,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v28";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v29";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4984,7 +5019,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v28")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v29")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
