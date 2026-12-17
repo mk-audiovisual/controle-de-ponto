@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v9</title>
+<title>Controle de Ponto — MK v10</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -636,11 +636,11 @@ function diasDaQuinzena(ano, mes, quinzena){
    depender de coluna nova no banco. */
 function configAlmoco(fonte){
   fonte = fonte || {};
-  var modo = fonte.almocoModo === "automatico" ? "automatico" : "bater";
-  var saida = fonte.almocoSaida || "12:00";
-  var retorno = fonte.almocoRetorno || "13:00";
+  var modo = (fonte.almocoModo === "automatico" || fonte.modo === "automatico" || fonte.automatico === true) ? "automatico" : "bater";
+  var saida = fonte.almocoSaida || fonte.saida || "12:00";
+  var retorno = fonte.almocoRetorno || fonte.retorno || "13:00";
   var aS = hhmmParaMin(saida), aR = hhmmParaMin(retorno);
-  var dur = Number(fonte.almocoDuracaoMin);
+  var dur = Number(fonte.almocoDuracaoMin != null ? fonte.almocoDuracaoMin : fonte.duracaoMin);
   if(!isFinite(dur) || dur < 0) dur = (aS != null && aR != null && aR > aS) ? (aR - aS) : 60;
   dur = Math.min(480, Math.round(dur));
   if(aS != null) retorno = minParaHhmm(aS + dur);
@@ -2676,6 +2676,13 @@ $("pt-arquivo-backup").addEventListener("change", function(){
         if(!Array.isArray(window.PT.state[k])) window.PT.state[k]=[];
         dados[k].forEach(function(item){
           if(!item||!item.id) return;
+          /* Restaurar backup é decisão do administrador: item que tinha
+             sido apagado volta com data nova para vencer a lápide. */
+          var tipoImp={employees:"funcionario",records:"registro",closures:"fechamento",profiles:"perfil",requests:"solicitacao",access:"acesso"}[k];
+          if(tipoImp&&window.__ptIsDeleted&&window.__ptIsDeleted(tipoImp,item.id,item.atualizadoEm||item.criadoEm)){
+            item.atualizadoEm=new Date(Date.now()+1000).toISOString();
+            if(window.__ptForgetTombstone)window.__ptForgetTombstone(tipoImp,item.id);
+          }
           var idx=-1; window.PT.state[k].forEach(function(x,i){if(String(x.id)===String(item.id))idx=i;});
           if(idx<0) window.PT.state[k].push(item);
           else if(Date.parse(item.atualizadoEm||item.criadoEm||0)>Date.parse(window.PT.state[k][idx].atualizadoEm||window.PT.state[k][idx].criadoEm||0)){
@@ -3022,6 +3029,29 @@ var APP = "controle-de-ponto";
 var MAP_KEY = "pt-sb-map-v1";
 var OUT_KEY = "pt-sb-outbox-v1";
 var EXC_KEY = "pt-sb-exc-outbox-v1";
+var TOMB_KEY = "pt-exclusoes-aplicadas-v1";
+function getTombs(){ return lsGet(TOMB_KEY, []); }
+function recordTomb(tipo, id, criadoEm){
+  var list = getTombs(), ts = criadoEm || nowIso(), found = false;
+  list.forEach(function(x){ if(x.tipo===tipo && String(x.id)===String(id)){ found=true; if(Date.parse(ts)>Date.parse(x.criado_em||0)) x.criado_em=ts; } });
+  if(!found) list.push({ tipo: tipo, id: String(id), criado_em: ts });
+  if(list.length>5000) list = list.slice(list.length-5000);
+  lsSet(TOMB_KEY, list);
+}
+function isDeleted(tipo, id, atualizadoEm){
+  var list = getTombs();
+  for(var i=0;i<list.length;i++){
+    if(list[i].tipo===tipo && String(list[i].id)===String(id)){
+      var itemTs = Date.parse(atualizadoEm||"")||0, tombTs = Date.parse(list[i].criado_em||"")||0;
+      return !itemTs || itemTs<=tombTs;
+    }
+  }
+  return false;
+}
+function forgetTomb(tipo, id){ lsSet(TOMB_KEY, getTombs().filter(function(x){ return !(x.tipo===tipo && String(x.id)===String(id)); })); }
+window.__ptIsDeleted = isDeleted;
+window.__ptRecordTombstone = recordTomb;
+window.__ptForgetTombstone = forgetTomb;
 var CYCLE_MS = 60000;
 var loaded = false;
 var cycling = false;
@@ -3079,8 +3109,10 @@ var TABLES = [
   { key: "records", table: "pt_records", keyCol: "id", keyOf: function(r){ return r.id; }, toRow: recToRow, fromRow: recFromRow },
   { key: "closures", table: "pt_closures", keyCol: "id", keyOf: function(f){ return f.id; }, toRow: fecToRow, fromRow: fecFromRow }
 ];
-var EXC_LOCAL = { funcionario: "employees", registro: "records", fechamento: "closures" };
-var EXC_KEYOF = { funcionario: function(x){ return x.id; }, registro: function(x){ return x.id; }, fechamento: function(x){ return x.id; } };
+var EXC_LOCAL = { funcionario: "employees", registro: "records", fechamento: "closures", perfil: "profiles", solicitacao: "requests", acesso: "access" };
+var EXC_TABLE = { funcionario: "pt_employees", registro: "pt_records", fechamento: "pt_closures", perfil: "pt_employee_profiles", solicitacao: "pt_point_requests", acesso: "pt_employee_profiles" };
+var KEY_TIPO = { employees: "funcionario", records: "registro", closures: "fechamento" };
+var EXC_KEYOF = { funcionario: function(x){ return x.id; }, registro: function(x){ return x.id; }, fechamento: function(x){ return x.id; }, perfil: function(x){ return x.id; }, solicitacao: function(x){ return x.id; }, acesso: function(x){ return x.id; } };
 
 function tableOf(key){ for(var i = 0; i < TABLES.length; i++){ if(TABLES[i].key === key) return TABLES[i]; } return null; }
 function localList(key){ if(!window.PT || !window.PT.state) return []; var v = window.PT.state[key]; return Array.isArray(v) ? v : []; }
@@ -3104,6 +3136,7 @@ function onLocalChange(){
     list.forEach(function(row){
       var k = t.keyOf(row);
       if(!k) return;
+      if(isDeleted(KEY_TIPO[t.key], k, row.atualizadoEm || row.criadoEm)) return;
       var ts = row.atualizadoEm || row.criadoEm || nowIso();
       if(m[k] !== ts){
         m[k] = ts;
@@ -3127,9 +3160,16 @@ function registrarExclusao(listKey, table, key, tipo, resumo){
     item_id: String(key), por_nome: quem.nome, por_login: quem.login,
     criado_em: nowIso(), updated_at: nowIso()
   };
+  recordTomb(tipo, key, exc.criado_em);
   var excOut = getExcOutbox();
   excOut.push(exc);
   setExcOutbox(excOut);
+  try {
+    var extras = lsGet("pt-v4-outbox-v1", []).filter(function(o){
+      return !(String(o.id)===String(key) && (o.table==="pt_employee_profiles" || o.table==="pt_point_requests"));
+    });
+    lsSet("pt-v4-outbox-v1", extras);
+  } catch(e){}
   var map = getMap();
   if(map[table]){ delete map[table][String(key)]; setMap(map); }
   var outbox = getOutbox().filter(function(o){ return !(o.table === table && String(o.key) === String(key)); });
@@ -3144,6 +3184,7 @@ function registrarExclusao(listKey, table, key, tipo, resumo){
 }
 
 function applyRemoteRow(t, r){
+  if(isDeleted(KEY_TIPO[t.key], r[t.keyCol], r.atualizado_em)) return false;
   var list = localList(t.key);
   var row = t.fromRow(r);
   var k = t.keyOf(row);
@@ -3175,6 +3216,7 @@ function applyRemoteRow(t, r){
 }
 function applyExclusaoRow(r){
   if(!r || r.sistema !== APP) return false;
+  recordTomb(r.tipo, r.item_id, r.criado_em || r.updated_at);
   var localKey = EXC_LOCAL[r.tipo];
   if(!localKey || !window.PT || !window.PT.state) return false;
   var keyOf = EXC_KEYOF[r.tipo];
@@ -3227,6 +3269,16 @@ function flushOutbox(){
       return fetchTimeout(SB_URL + "/rest/v1/exp_exclusoes", { method: "POST", headers: headersUpsert(), body: JSON.stringify(exc) }, 8000)
         .then(function(r){ if(!r.ok) throw new Error("http " + r.status); })
         .then(function(){
+          /* Apaga a linha só na tabela do Ponto (pt_*). Nenhum outro
+             sistema/tabela é tocado; a lápide fica em exp_exclusoes com
+             sistema='controle-de-ponto' para os outros aparelhos. */
+          var table = EXC_TABLE[exc.tipo];
+          if(!table) return null;
+          return fetchTimeout(SB_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(exc.item_id),
+            { method: "DELETE", headers: headers() }, 8000)
+            .then(function(r){ if(!r.ok && r.status!==404) throw new Error("http " + r.status); });
+        })
+        .then(function(){
           var cur = getExcOutbox().filter(function(x){ return x.id !== exc.id; });
           setExcOutbox(cur);
         })
@@ -3249,9 +3301,20 @@ function pullPaged(urlBase){
   }
   return passo();
 }
+function pullExclusoes(){
+  return pullPaged(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&order=criado_em.desc")
+    .then(function(rows){
+      var changed = false;
+      (rows || []).forEach(function(r){ if(applyExclusaoRow(r)) changed = true; });
+      return changed;
+    })
+    .catch(function(){ return false; });
+}
+window.__ptRefreshTombstones = pullExclusoes;
 function pullAll(){
   var changed = false;
-  var chain = Promise.resolve();
+  /* Lápides primeiro: linha apagada não volta pelo pull das tabelas. */
+  var chain = pullExclusoes().then(function(c){ if(c) changed = true; });
   TABLES.forEach(function(t){
     chain = chain.then(function(){
       return pullPaged(SB_URL + "/rest/v1/" + t.table + "?select=*&order=atualizado_em.desc")
@@ -3259,17 +3322,12 @@ function pullAll(){
           (rows || []).forEach(function(r){ if(applyRemoteRow(t, r)) changed = true; });
           var map = getMap();
           var m = map[t.table] || {};
-          (rows || []).forEach(function(r){ var k = String(r[t.keyCol]); if(k && !m[k]) m[k] = r.atualizado_em || nowIso(); });
+          (rows || []).forEach(function(r){ var k = String(r[t.keyCol]); if(k && !m[k] && !isDeleted(KEY_TIPO[t.key], k, r.atualizado_em)) m[k] = r.atualizado_em || nowIso(); });
           map[t.table] = m;
           setMap(map);
         })
         .catch(function(){});
     });
-  });
-  chain = chain.then(function(){
-    return pullPaged(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&order=criado_em.desc")
-      .then(function(rows){ (rows || []).forEach(function(r){ if(applyExclusaoRow(r)) changed = true; }); })
-      .catch(function(){});
   });
   return chain.then(function(){ return changed; });
 }
@@ -3453,7 +3511,12 @@ var syncing=false;
 async function syncExtra(){
   if(syncing||!navigator.onLine)return;syncing=true;
   try{
-    var out=ls(OUT_KEY,[]);
+    if(window.__ptRefreshTombstones)await window.__ptRefreshTombstones();
+    var out=ls(OUT_KEY,[]).filter(function(e){
+      var tipo=e.table==="pt_point_requests"?"solicitacao":(e.row&&e.row.dados&&e.row.dados.tipo==="pt_access_v6"?"acesso":"perfil");
+      return !(window.__ptIsDeleted&&window.__ptIsDeleted(tipo,e.id,e.row&&e.row.atualizado_em));
+    });
+    setLs(OUT_KEY,out);
     for(var i=0;i<out.length;i++){
       var e=out[i];
       var r=await fetch(SB_URL+"/rest/v1/"+e.table,{method:"POST",headers:headers(true),body:JSON.stringify(e.row)});
@@ -3466,6 +3529,8 @@ async function syncExtra(){
       var rows=await rr.json(), list=state()[specs[j][1]], changed=false;
       (rows||[]).forEach(function(row){
         var item=row.dados||row, idx=-1;
+        var tipoRow=specs[j][1]==="requests"?"solicitacao":(item&&item.tipo==="pt_access_v6"?"acesso":"perfil");
+        if(item&&window.__ptIsDeleted&&window.__ptIsDeleted(tipoRow,item.id,item.atualizadoEm||row.atualizado_em))return;
         list.forEach(function(x,k){if(x.id===item.id)idx=k});
         if(idx<0){list.push(item);changed=true}
         else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}
@@ -3698,11 +3763,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v9"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v10"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v9</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v10</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3911,6 +3976,8 @@ function mergeState(snap){
     if(!Array.isArray(window.PT.state[k]))window.PT.state[k]=[];
     snap.state[k].forEach(function(item){
       if(!item||!item.id)return;
+      var tipoSnap={employees:"funcionario",records:"registro",closures:"fechamento",profiles:"perfil",requests:"solicitacao",access:"acesso"}[k];
+      if(tipoSnap&&window.__ptIsDeleted&&window.__ptIsDeleted(tipoSnap,item.id,item.atualizadoEm||item.criadoEm))return;
       var idx=-1;window.PT.state[k].forEach(function(x,i){if(String(x.id)===String(item.id))idx=i;});
       if(idx<0){window.PT.state[k].push(item);changed=true;}
       else if(ts(item)>ts(window.PT.state[k][idx])){
@@ -3957,9 +4024,9 @@ async function restore(){
       try{localStorage.removeItem("pt-sb-map-v1");}catch(e){}
       try{
         var extras=[];try{extras=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]");}catch(e){}
-        (window.PT.state.profiles||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
-        (window.PT.state.requests||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_point_requests"&&y.id===x.id);});extras.push({table:"pt_point_requests",id:x.id,row:{id:x.id,funcionario_id:x.funcionarioId,data:x.data,status:x.status,dados:x,atualizado_em:x.atualizadoEm}});});
-        (window.PT.state.access||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
+        (window.PT.state.profiles||[]).filter(function(x){return !(window.__ptIsDeleted&&window.__ptIsDeleted("perfil",x.id,x.atualizadoEm))}).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
+        (window.PT.state.requests||[]).filter(function(x){return !(window.__ptIsDeleted&&window.__ptIsDeleted("solicitacao",x.id,x.atualizadoEm))}).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_point_requests"&&y.id===x.id);});extras.push({table:"pt_point_requests",id:x.id,row:{id:x.id,funcionario_id:x.funcionarioId,data:x.data,status:x.status,dados:x,atualizado_em:x.atualizadoEm}});});
+        (window.PT.state.access||[]).filter(function(x){return !(window.__ptIsDeleted&&window.__ptIsDeleted("acesso",x.id,x.atualizadoEm))}).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
         localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(extras));
       }catch(e){}
       if(window.__ptSbOnLocalChange)window.__ptSbOnLocalChange();
@@ -4036,6 +4103,7 @@ function queueAccess(a){queueRow({id:a.id,dados:a,atualizado_em:a.atualizadoEm})
 function queueProfile(p){queueRow({id:p.id,dados:p,atualizado_em:p.atualizadoEm})}
 function mergeAccess(item){
   if(!item||item.tipo!=="pt_access_v6")return false;
+  if(window.__ptIsDeleted&&window.__ptIsDeleted("acesso",item.id,item.atualizadoEm))return false;
   var list=state().access,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});
   if(idx<0){list.push(item);return true}
   if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;return true}
@@ -4051,12 +4119,13 @@ var syncing=false;
 async function syncAccess(){
   if(syncing||!navigator.onLine)return;syncing=true;
   try{
+    if(window.__ptRefreshTombstones)await window.__ptRefreshTombstones();
     var offset=0,changed=extractAccessFromProfiles();
     while(true){
       var r=await fetch(SB_URL+"/rest/v1/pt_employee_profiles?select=*&order=atualizado_em.desc&limit=1000&offset="+offset,{headers:headers(false)});
       if(!r.ok)break;
       var rows=await r.json();if(!rows||!rows.length)break;
-      rows.forEach(function(row){var item=row.dados||row;if(item&&item.tipo==="pt_access_v6"){if(mergeAccess(item))changed=true}else if(item&&item.id){var list=state().profiles,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});if(idx<0){list.push(item);changed=true}else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}}});
+      rows.forEach(function(row){var item=row.dados||row;if(item&&window.__ptIsDeleted&&window.__ptIsDeleted(item.tipo==="pt_access_v6"?"acesso":"perfil",item.id,item.atualizadoEm||row.atualizado_em))return;if(item&&item.tipo==="pt_access_v6"){if(mergeAccess(item))changed=true}else if(item&&item.id){var list=state().profiles,idx=-1;list.forEach(function(x,i){if(x.id===item.id)idx=i});if(idx<0){list.push(item);changed=true}else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}}});
       if(rows.length<1000)break;offset+=1000;
     }
     if(changed){save();renderAll()}
@@ -4151,7 +4220,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v9 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v10 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4208,7 +4277,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v9";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v10";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4218,7 +4287,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v9")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v10")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -4416,6 +4485,861 @@ function start(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,500)});
 else setTimeout(start,500);
+})();
+</script>
+
+<script>
+/* ===== v10: folha oficial + cartão clássico (máquina antiga) =====
+   O administrador/RH escolhe um ou vários funcionários liberados, o
+   período e o modelo. Gera PDF para baixar ou abrir para imprimir, com
+   dados da empresa e do funcionário, sequência completa, almoço batido
+   ou automático, faltas/justificativas, totais e assinaturas. */
+(function(){
+"use strict";
+var EMPRESA_ID="__pt_empresa_v10__", ASS_EMPRESA_ID="__pt_assinatura_empresa_v10__";
+var MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+var DIAS=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function state(){var s=window.PT.state;["employees","records","closures","profiles","requests","access"].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[]});return s}
+function emp(id){return state().employees.filter(function(e){return String(e.id)===String(id)})[0]||null}
+function profile(id){return state().profiles.filter(function(p){return String(p.id)===String(id)})[0]||null}
+function canSee(id){try{return !window.__ptV6Test||window.__ptV6Test.canSee(id)}catch(e){return true}}
+function visibleEmployees(){return state().employees.filter(function(e){return canSee(e.id)}).sort(function(a,b){return String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR")})}
+function isIndividual(){try{var s=JSON.parse(localStorage.getItem("pt-individual-session-v6")||"null");return !!(s&&s.employeeId)}catch(e){return false}}
+function nowIso(){return new Date().toISOString()}
+function queueProfile(p){
+  try{
+    var out=[];try{out=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]")}catch(e){}
+    out=out.filter(function(x){return !(x.table==="pt_employee_profiles"&&String(x.id)===String(p.id))});
+    out.push({table:"pt_employee_profiles",id:p.id,row:{id:p.id,dados:p,atualizado_em:p.atualizadoEm}});
+    localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(out));
+  }catch(e){}
+  try{if(window.__ptV4Sync)window.__ptV4Sync()}catch(e){}
+}
+function saveProfile(p){
+  var list=state().profiles,idx=-1;
+  list.forEach(function(x,i){if(String(x.id)===String(p.id))idx=i});
+  if(idx>=0)list[idx]=p;else list.push(p);
+  window.PT.salvar();queueProfile(p);
+}
+function empresa(){
+  var p=profile(EMPRESA_ID)||{};
+  return {
+    nome:p.nome||"MK Audiovisual",
+    razaoSocial:p.razaoSocial||"",
+    cnpj:p.cnpj||"55.815.129/0001-40",
+    endereco:p.endereco||"",
+    telefone:p.telefone||"",
+    email:p.email||"audiovisualmk3@gmail.com",
+    responsavel:p.responsavel||"Mikael Lucas Soares da Silva",
+    responsavelCargo:p.responsavelCargo||"Responsável pela empresa",
+    jornada:p.jornada||"8 horas por dia",
+    horario:p.horario||"",
+    observacoes:p.observacoes||""
+  };
+}
+function assinaturaEmpresa(){var p=profile(ASS_EMPRESA_ID);return p&&p.assinatura?p.assinatura:null}
+function isoLocal(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function parseIso(iso){var p=String(iso||"").split("-");return new Date(Number(p[0]),Number(p[1])-1,Number(p[2]))}
+function dataBr(iso){return String(iso||"").split("-").reverse().join("/")}
+function addDays(iso,n){var d=parseIso(iso);d.setDate(d.getDate()+n);return isoLocal(d)}
+function datesBetween(inicio,fim){var out=[],d=inicio;while(d<=fim&&out.length<367){out.push(d);d=addDays(d,1)}return out}
+function fmtMin(m){if(m==null||isNaN(m))return"—";m=Math.max(0,Math.round(m));return Math.floor(m/60)+"h"+String(m%60).padStart(2,"0")}
+function hora(v){return v?String(v).slice(0,5):"—"}
+function workday(e,p,date){var dias=(p&&p.dias)||[1,2,3,4,5];return dias.indexOf(parseIso(date).getDay())!==-1}
+function approvedAbsenceIn(requests,id,date){return (requests||[]).some(function(r){return String(r.funcionarioId)===String(id)&&r.data===date&&r.status==="aprovada"&&(r.tipo==="falta_justificada"||r.tipo==="adicionar_falta")})}
+function approvedAbsence(id,date){return approvedAbsenceIn(state().requests,id,date)}
+function buildDataFrom(e,p,allRecords,allRequests,inicio,fim){
+  p=p||{};var id=e.id,cfg=window.PT_PURE.configAlmoco(Object.assign({},e||{},p));
+  var rows=[],tot={dias:0,trabalhados:0,faltas:0,justificadas:0,folgas:0,totalMin:0,normaisMin:0,extrasMin:0,almocoMin:0,batidas:0};
+  datesBetween(inicio,fim).forEach(function(date){
+    var regs=(allRecords||[]).filter(function(r){return String(r.funcionarioId)===String(id)&&r.data===date})
+      .sort(function(a,b){return String(a.hora).localeCompare(String(b.hora))});
+    var by={},dups=0;
+    regs.forEach(function(r){if(by[r.tipo])dups++;else by[r.tipo]=r});
+    var calc=window.PT_PURE.calcularHorasDia(regs,cfg);
+    var just=approvedAbsenceIn(allRequests,id,date),wd=workday(e,p,date),today=isoLocal(new Date());
+    var status="",obs=[];
+    if(regs.length){
+      tot.trabalhados++;
+      var esperado=cfg.automatico?["entrada","saida"]:["entrada","saida_almoco","retorno_almoco","saida"];
+      var faltando=esperado.filter(function(t){return !by[t]});
+      if(by.entrada_hora_extra&&!by.saida_hora_extra)faltando.push("saida_hora_extra");
+      status=faltando.length?"INCOMPLETO":"OK";
+      if(calc.almocoAutomatico)obs.push("Almoço automático");
+      if(regs.some(function(r){return r.origem==="manual-admin"}))obs.push("Correção manual RH");
+      regs.forEach(function(r){if(r.observacao&&obs.indexOf(r.observacao)===-1)obs.push(r.observacao)});
+      if(dups)obs.push(dups+" batida(s) repetida(s)");
+      if(just)obs.push("Falta justificada no período");
+    }else if(just){status="JUSTIFICADA";tot.justificadas++}
+    else if(!wd){status=parseIso(date).getDay()===0||parseIso(date).getDay()===6?"FIM DE SEMANA":"FOLGA";tot.folgas++}
+    else if(date<today){status="FALTA";tot.faltas++}
+    else status="SEM REGISTRO";
+    tot.dias++;tot.totalMin+=calc.trabalhadasMin;tot.extrasMin+=calc.extrasMin;
+    tot.normaisMin+=Math.max(0,calc.trabalhadasMin-calc.extrasMin);
+    if(calc.almocoMin)tot.almocoMin+=calc.almocoMin;
+    tot.batidas+=regs.length;
+    rows.push({data:date,diaSemana:DIAS[parseIso(date).getDay()],by:by,regs:regs,calc:calc,status:status,obs:obs.join("; ")});
+  });
+  return {e:e,p:p,cfg:cfg,rows:rows,tot:tot,inicio:inicio,fim:fim};
+}
+function buildData(id,inicio,fim){return buildDataFrom(emp(id),profile(id)||{},state().records,state().requests,inicio,fim)}
+function buildTestData(){
+  var e={id:"__teste-ficticio__",nome:"TESTE — Funcionário Fictício",cargo:"Cargo de exemplo",ativo:true,
+    almocoModo:"automatico",almocoSaida:"12:00",almocoRetorno:"13:00",almocoDuracaoMin:60};
+  var p={id:e.id,matricula:"TESTE-001",departamento:"Setor de exemplo",cpf:"000.000.000-00 (fictício)",
+    pis:"000.00000.00-0 (fictício)",ctps:"0000000/0000 (fictício)",admissao:"2025-01-06",
+    telefone:"(00) 00000-0000",email:"teste@exemplo.invalid",horarioTrabalho:"07:00 às 17:00",
+    jornadaSemanal:"44h semanais (exemplo)",dias:[1,2,3,4,5]};
+  function rec(data,hora,tipo){return{id:"teste-"+data+"-"+tipo,funcionarioId:e.id,data:data,hora:hora+":00",tipo:tipo,origem:"teste-ficticio"}}
+  var records=[
+    rec("2025-01-06","07:00","entrada"),rec("2025-01-06","17:00","saida"),
+    rec("2025-01-06","17:10","entrada_hora_extra"),rec("2025-01-06","18:10","saida_hora_extra"),
+    rec("2025-01-07","07:00","entrada"),rec("2025-01-07","17:00","saida"),
+    rec("2025-01-09","07:00","entrada"),rec("2025-01-09","16:00","saida")
+  ];
+  var requests=[{id:"teste-justificada",funcionarioId:e.id,data:"2025-01-08",status:"aprovada",tipo:"falta_justificada"}];
+  var data=buildDataFrom(e,p,records,requests,"2025-01-06","2025-01-10");
+  data.teste=true;
+  return data;
+}
+function employeeSignature(data){
+  if(data.teste)return null;
+  var exact=null;
+  state().closures.forEach(function(c){
+    if(String(c.funcionarioId)===String(data.e.id)&&c.periodoInicio===data.inicio&&c.periodoFim===data.fim&&c.assinatura)exact=c.assinatura;
+  });
+  if(exact)return exact;
+  var canvas=$("pt-assinatura"),sel=$("pt-rel-func");
+  if(canvas&&sel&&String(sel.value)===String(data.e.id)){
+    try{
+      var ctx=canvas.getContext("2d"),img=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      for(var i=3;i<img.length;i+=16){if(img[i]>0)return canvas.toDataURL("image/png")}
+    }catch(e){}
+  }
+  return null;
+}
+async function ensurePdf(){
+  if(window.jspdf&&window.jspdf.jsPDF)return true;
+  if(!navigator.onLine){alert("O PDF precisa de internet na primeira vez para carregar. Conecte e tente de novo.");return false}
+  try{
+    await new Promise(function(res,rej){
+      var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+      s.onload=res;s.onerror=rej;document.head.appendChild(s);
+    });
+  }catch(e){}
+  if(!(window.jspdf&&window.jspdf.jsPDF)){alert("Não consegui carregar o gerador de PDF. Verifique a internet e tente de novo.");return false}
+  return true;
+}
+function fit(doc,text,maxWidth){
+  text=String(text==null?"":text);
+  if(doc.getTextWidth(text)<=maxWidth)return text;
+  while(text.length>1&&doc.getTextWidth(text+"…")>maxWidth)text=text.slice(0,-1);
+  return text+"…";
+}
+function footer(doc,modelo){
+  var pages=doc.getNumberOfPages(),w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();
+  for(var i=1;i<=pages;i++){
+    doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(100,116,139);
+    doc.text(modelo+" • Controle de Ponto MK • Desenvolvido por Claudinho Maceió",10,h-6);
+    doc.text("Página "+i+" de "+pages,w-10,h-6,{align:"right"});
+  }
+}
+function signatureBlock(doc,x,y,w,img,name,label){
+  if(img){try{doc.addImage(img,"PNG",x+4,y-17,w-8,15)}catch(e){}}
+  doc.setDrawColor(30,41,59);doc.setLineWidth(.3);doc.line(x,y,x+w,y);
+  doc.setTextColor(30,41,59);doc.setFont("helvetica","bold");doc.setFontSize(8.5);
+  doc.text(fit(doc,name||"",w),x+w/2,y+4.5,{align:"center"});
+  doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(100,116,139);
+  doc.text(label,x+w/2,y+8.5,{align:"center"});
+}
+function officialPageHeader(doc,data,empInfo,continuacao){
+  var e=data.e,p=data.p;
+  doc.setFillColor(11,18,32);doc.rect(0,0,297,24,"F");
+  doc.setFillColor(212,175,55);doc.rect(0,24,297,1.4,"F");
+  doc.setTextColor(245,215,110);doc.setFont("helvetica","bold");doc.setFontSize(15);
+  doc.text(fit(doc,(empInfo.nome||"Empresa").toUpperCase(),175),10,10);
+  doc.setFontSize(10);doc.setTextColor(255,255,255);
+  doc.text("FOLHA DE PONTO — RELATÓRIO OFICIAL DO SISTEMA"+(continuacao?" (continuação)":""),10,18);
+  doc.setFontSize(8);doc.setTextColor(203,213,225);
+  doc.text("Emitido em "+new Date().toLocaleString("pt-BR"),287,10,{align:"right"});
+  doc.text("Período: "+dataBr(data.inicio)+" a "+dataBr(data.fim),287,18,{align:"right"});
+  doc.setTextColor(30,41,59);doc.setFontSize(8.5);
+  var left=[
+    "Empresa: "+(empInfo.razaoSocial||empInfo.nome||"—")+(empInfo.cnpj?"  •  CNPJ: "+empInfo.cnpj:""),
+    "Endereço: "+(empInfo.endereco||"—")+"  •  Telefone: "+(empInfo.telefone||"—")+"  •  E-mail: "+(empInfo.email||"—"),
+    "Responsável: "+(empInfo.responsavel||"—")+(empInfo.responsavelCargo?" — "+empInfo.responsavelCargo:"")
+  ];
+  var right=[
+    "Funcionário: "+(e.nome||"—")+(p.matricula?"  •  Matrícula: "+p.matricula:""),
+    "Cargo: "+(e.cargo||"—")+"  •  Setor: "+(p.departamento||"—")+"  •  Admissão: "+(p.admissao?dataBr(p.admissao):"—"),
+    "CPF: "+(p.cpf||"—")+"  •  PIS/PASEP: "+(p.pis||"—")+"  •  CTPS: "+(p.ctps||"—")
+  ];
+  left.forEach(function(t,i){doc.setFont("helvetica",i===0?"bold":"normal");doc.text(fit(doc,t,138),10,31+i*5)});
+  right.forEach(function(t,i){doc.setFont("helvetica",i===0?"bold":"normal");doc.text(fit(doc,t,138),154,31+i*5)});
+  doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(71,85,105);
+  var jornada=(p.horarioTrabalho||empInfo.horario||"—"),carga=(p.jornadaSemanal||empInfo.jornada||"—");
+  var almoco=data.cfg.automatico?("automático "+data.cfg.saida+"–"+data.cfg.retorno+" ("+data.cfg.duracaoMin+" min)"):"batido pelo funcionário";
+  doc.text(fit(doc,"Jornada/carga: "+carga+"  •  Horário previsto: "+jornada+"  •  Almoço: "+almoco+"  •  Telefone/e-mail do funcionário: "+(p.telefone||"—")+" / "+(p.email||"—"),277),10,47);
+  return 51;
+}
+function official(doc,data,empInfo,obsGeral){
+  var cols=[18,14,17,20,20,18,17,20,20,18,18,18,39];
+  var heads=["Data","Dia","Entrada","Saída\nalmoço","Entrada\nalmoço","Tempo\nalmoço","Saída","Entrada\nextra","Saída\nextra","Horas\nnormais","Horas\nextras","Total\ndia","Situação / observações"];
+  var y=officialPageHeader(doc,data,empInfo,false);
+  function tableHead(){
+    var x=10;doc.setFillColor(11,18,32);doc.rect(10,y,277,11,"F");
+    doc.setTextColor(245,215,110);doc.setFont("helvetica","bold");doc.setFontSize(7);
+    heads.forEach(function(h,i){
+      var lines=h.split("\n");
+      lines.forEach(function(line,j){doc.text(line,x+cols[i]/2,y+4.2+j*3.6,{align:"center"})});
+      x+=cols[i];
+    });
+    y+=11;
+  }
+  tableHead();
+  data.rows.forEach(function(r,idx){
+    if(y>184){doc.addPage("a4","landscape");y=officialPageHeader(doc,data,empInfo,true);tableHead()}
+    var vals=[
+      dataBr(r.data),r.diaSemana.slice(0,3),
+      hora(r.by.entrada&&r.by.entrada.hora),
+      r.by.saida_almoco?hora(r.by.saida_almoco.hora):(r.calc.almocoAutomatico?r.calc.almocoSaidaEfetiva+" auto":"—"),
+      r.by.retorno_almoco?hora(r.by.retorno_almoco.hora):(r.calc.almocoAutomatico?r.calc.almocoRetornoEfetiva+" auto":"—"),
+      r.calc.almocoMin?fmtMin(r.calc.almocoMin):"—",
+      hora(r.by.saida&&r.by.saida.hora),
+      hora(r.by.entrada_hora_extra&&r.by.entrada_hora_extra.hora),
+      hora(r.by.saida_hora_extra&&r.by.saida_hora_extra.hora),
+      fmtMin(Math.max(0,r.calc.trabalhadasMin-r.calc.extrasMin)),
+      fmtMin(r.calc.extrasMin),fmtMin(r.calc.trabalhadasMin),
+      r.status+(r.obs?" — "+r.obs:"")
+    ];
+    if(idx%2===0){doc.setFillColor(248,250,252);doc.rect(10,y,277,6.2,"F")}
+    if(r.status==="FALTA"){doc.setFillColor(254,226,226);doc.rect(10,y,277,6.2,"F")}
+    if(r.status==="JUSTIFICADA"){doc.setFillColor(254,243,199);doc.rect(10,y,277,6.2,"F")}
+    doc.setDrawColor(203,213,225);doc.setLineWidth(.15);doc.rect(10,y,277,6.2);
+    var x=10;doc.setFont("helvetica","normal");doc.setFontSize(7.2);doc.setTextColor(30,41,59);
+    vals.forEach(function(v,i){
+      if(i>0)doc.line(x,y,x,y+6.2);
+      doc.setFont("helvetica",i===12&&(r.status==="FALTA"||r.status==="JUSTIFICADA")?"bold":"normal");
+      doc.text(fit(doc,v,cols[i]-2),i===12?x+1.5:x+cols[i]/2,y+4.2,{align:i===12?"left":"center"});
+      x+=cols[i];
+    });
+    y+=6.2;
+  });
+  if(y>158){doc.addPage("a4","landscape");y=officialPageHeader(doc,data,empInfo,true)}
+  y+=5;
+  doc.setFillColor(241,245,249);doc.setDrawColor(148,163,184);doc.roundedRect(10,y,277,17,2,2,"FD");
+  doc.setTextColor(30,41,59);doc.setFont("helvetica","bold");doc.setFontSize(9);
+  var t=data.tot;
+  doc.text("TOTAIS DO PERÍODO",14,y+6);
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);
+  doc.text("Dias no período: "+t.dias+"  •  Trabalhados: "+t.trabalhados+"  •  Faltas: "+t.faltas+"  •  Justificadas: "+t.justificadas+"  •  Folgas/fins de semana: "+t.folgas+"  •  Batidas: "+t.batidas,14,y+11.5);
+  doc.text("Horas normais: "+fmtMin(t.normaisMin)+"  •  Horas extras: "+fmtMin(t.extrasMin)+"  •  Total trabalhado: "+fmtMin(t.totalMin)+"  •  Tempo de almoço descontado: "+fmtMin(t.almocoMin),14,y+15.5);
+  y+=23;
+  doc.setFontSize(8);doc.setTextColor(71,85,105);
+  var obs=[empInfo.observacoes,obsGeral].filter(Boolean).join(" ");
+  if(obs){doc.text(doc.splitTextToSize("Observações: "+obs,277),10,y);y+=8}
+  doc.text("Declaro que conferi os registros acima. Divergências devem ser comunicadas ao RH para correção registrada no sistema.",10,y);y+=14;
+  signatureBlock(doc,28,y,92,employeeSignature(data),data.e.nome,"Assinatura do funcionário");
+  signatureBlock(doc,177,y,92,assinaturaEmpresa(),empInfo.responsavel||empInfo.nome,(empInfo.responsavelCargo||"Assinatura da empresa")+" — "+(empInfo.nome||"Empresa"));
+}
+function classic(doc,data,empInfo,obsGeral){
+  var bege=[243,232,203],tinta=[43,36,26],linha=[84,70,52];
+  var chunks=[];for(var i=0;i<data.rows.length;i+=15)chunks.push(data.rows.slice(i,i+15));
+  if(!chunks.length)chunks=[[]];
+  chunks.forEach(function(rows,chunkIdx){
+    if(chunkIdx>0)doc.addPage("a4","portrait");
+    var x0=10,w=190,y=10;
+    doc.setFillColor(bege[0],bege[1],bege[2]);doc.setDrawColor(linha[0],linha[1],linha[2]);doc.setLineWidth(.8);
+    doc.rect(x0,y,w,277,"FD");doc.setTextColor(tinta[0],tinta[1],tinta[2]);
+    doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text("CARTÃO DE PONTO",105,y+8,{align:"center"});
+    doc.setFontSize(8.5);doc.text(fit(doc,(empInfo.nome||"Empresa").toUpperCase()+(empInfo.cnpj?"  •  CNPJ "+empInfo.cnpj:""),180),105,y+13,{align:"center"});
+    doc.setLineWidth(.3);doc.line(x0,y+16,x0+w,y+16);
+    var p=data.p,e=data.e;
+    var fields=[
+      ["Nº / MATRÍCULA",p.matricula||""],["NOME",e.nome||""],["CARGO / SETOR",(e.cargo||"")+(p.departamento?" — "+p.departamento:"")],
+      ["PERÍODO",dataBr(data.inicio)+" a "+dataBr(data.fim)],["HORÁRIO",(p.horarioTrabalho||empInfo.horario||"")+"  "+(p.jornadaSemanal||empInfo.jornada||"")]
+    ];
+    var yy=y+16;
+    fields.forEach(function(f){
+      doc.line(x0,yy+9,x0+w,yy+9);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(f[0],14,yy+6);
+      doc.setFont("helvetica","normal");doc.setFontSize(9.5);doc.text(fit(doc,f[1],132),58,yy+6);yy+=9;
+    });
+    doc.setFont("helvetica","bold");doc.setFontSize(11);
+    doc.text((chunkIdx===0?"1ª PARTE":(chunkIdx+1)+"ª PARTE")+" — "+dataBr(rows.length?rows[0].data:data.inicio)+" a "+dataBr(rows.length?rows[rows.length-1].data:data.fim),105,yy+7,{align:"center"});
+    yy+=10;doc.line(x0,yy,x0+w,yy);
+    var cols=[12,18,23.67,23.67,23.67,23.67,23.67,23.67,18],xs=[x0];
+    cols.forEach(function(c){xs.push(xs[xs.length-1]+c)});
+    var altCab=20,altLin=7.2,yFim=yy+altCab+rows.length*altLin;
+    doc.rect(x0,yy,w,yFim-yy);
+    [0,1,2,4,6,8,9].forEach(function(i){doc.line(xs[i],yy,xs[i],yFim)});
+    [3,5,7].forEach(function(i){doc.line(xs[i],yy+altCab/2,xs[i],yFim)});
+    doc.line(xs[2],yy+altCab/2,xs[8],yy+altCab/2);doc.line(x0,yy+altCab,x0+w,yy+altCab);
+    for(var r=1;r<rows.length;r++)doc.line(x0,yy+altCab+r*altLin,x0+w,yy+altCab+r*altLin);
+    doc.setFont("helvetica","bold");doc.setFontSize(8);
+    doc.text("DIA",(xs[0]+xs[1])/2,yy+11,{align:"center"});
+    doc.text("NORMAIS",(xs[1]+xs[2])/2,yy+8,{align:"center"});doc.text("HORAS",(xs[1]+xs[2])/2,yy+12,{align:"center"});
+    doc.text("EXTRAS",(xs[8]+xs[9])/2,yy+8,{align:"center"});doc.text("HORAS",(xs[8]+xs[9])/2,yy+12,{align:"center"});
+    doc.setFontSize(10);doc.text("MANHÃ",(xs[2]+xs[4])/2,yy+6.5,{align:"center"});
+    doc.text("TARDE",(xs[4]+xs[6])/2,yy+6.5,{align:"center"});doc.text("EXTRA",(xs[6]+xs[8])/2,yy+6.5,{align:"center"});
+    doc.setFontSize(7.5);
+    ["ENTRADA","SAÍDA","ENTRADA","SAÍDA","ENTRADA","SAÍDA"].forEach(function(t,i){doc.text(t,(xs[2+i]+xs[3+i])/2,yy+16.5,{align:"center"})});
+    doc.setFont("courier","bold");doc.setFontSize(9.5);
+    rows.forEach(function(row,i){
+      var vals=[
+        String(Number(row.data.slice(8,10))),
+        row.calc.trabalhadasMin?fmtMin(Math.max(0,row.calc.trabalhadasMin-row.calc.extrasMin)):"",
+        row.by.entrada?hora(row.by.entrada.hora):"",
+        row.by.saida_almoco?hora(row.by.saida_almoco.hora):(row.calc.almocoAutomatico?row.calc.almocoSaidaEfetiva:""),
+        row.by.retorno_almoco?hora(row.by.retorno_almoco.hora):(row.calc.almocoAutomatico?row.calc.almocoRetornoEfetiva:""),
+        row.by.saida?hora(row.by.saida.hora):"",
+        row.by.entrada_hora_extra?hora(row.by.entrada_hora_extra.hora):"",
+        row.by.saida_hora_extra?hora(row.by.saida_hora_extra.hora):"",
+        row.calc.extrasMin?fmtMin(row.calc.extrasMin):""
+      ];
+      if(!row.regs.length&&(row.status==="FALTA"||row.status==="JUSTIFICADA"))vals[2]=row.status;
+      var ly=yy+altCab+i*altLin+5;
+      vals.forEach(function(v,j){if(v)doc.text(fit(doc,v,cols[j]-1),(xs[j]+xs[j+1])/2,ly,{align:"center"})});
+    });
+    var by=yFim+7;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("OBSERVAÇÕES",14,by);
+    doc.setFont("helvetica","normal");doc.setFontSize(8);
+    var obs=[];
+    if(data.cfg.automatico)obs.push("Almoço automático "+data.cfg.saida+"–"+data.cfg.retorno+" ("+data.cfg.duracaoMin+" min), sem batida de almoço.");
+    if(empInfo.observacoes)obs.push(empInfo.observacoes);
+    if(obsGeral)obs.push(obsGeral);
+    doc.text(doc.splitTextToSize(obs.join(" ")||" ",182),14,by+5);
+    [16,28].forEach(function(off){doc.line(14,by+off,196,by+off)});
+    if(chunkIdx===chunks.length-1){
+      var ty=by+36,t=data.tot;
+      doc.setFont("helvetica","bold");doc.setFontSize(9);
+      doc.text("NORMAIS: "+fmtMin(t.normaisMin)+"     EXTRAS: "+fmtMin(t.extrasMin)+"     TOTAL: "+fmtMin(t.totalMin)+"     FALTAS: "+t.faltas+"     JUSTIFICADAS: "+t.justificadas,105,ty,{align:"center"});
+      doc.setFont("helvetica","normal");doc.setFontSize(8);
+      doc.text("Valores / descontos / saldo a receber: preencher conforme folha de pagamento.",105,ty+6,{align:"center"});
+      signatureBlock(doc,18,ty+28,76,employeeSignature(data),e.nome,"Assinatura do empregado");
+      signatureBlock(doc,116,ty+28,76,assinaturaEmpresa(),empInfo.responsavel||empInfo.nome,"Assinatura da empresa");
+    }
+  });
+}
+async function generateTest(modelo,acao){
+  if(isIndividual()){alert("Somente o administrador/RH gera o exemplo de teste.");return}
+  var data=buildTestData();
+  var empInfo=Object.assign({},empresa(),{nome:(empresa().nome||"Empresa")+" — TESTE",
+    observacoes:"DOCUMENTO DE TESTE: funcionário fictício, batidas de exemplo e almoço automático 12:00–13:00. Não contamina os dados reais e não tem valor oficial."});
+  var nome=(modelo==="classico"?"TESTE-cartao-ponto-classico":(modelo==="ambos"?"TESTE-folha-e-cartao-ponto":"TESTE-folha-ponto-oficial"))+"-funcionario-ficticio.pdf";
+  return generateList([data],modelo,acao,"Exemplo pronto: sequência Entrada, almoço automático, Saída, Entrada extra e Saída extra, com dia justificado e falta para conferência.",empInfo,nome);
+}
+function selectedIds(){
+  return Array.from(document.querySelectorAll("#pt-v10-funcionarios input:checked")).map(function(x){return x.value}).filter(canSee);
+}
+function period(){
+  return {inicio:$("pt-v10-inicio").value,fim:$("pt-v10-fim").value};
+}
+function updatePeriod(){
+  var tipo=$("pt-v10-periodo").value,mes=$("pt-v10-mes").value;
+  if(tipo==="personalizado"||!mes)return;
+  var p=mes.split("-"),ano=Number(p[0]),m=Number(p[1]),last=new Date(ano,m,0).getDate();
+  var ini=1,fim=last;
+  if(tipo==="quinzena1")fim=15;
+  if(tipo==="quinzena2")ini=16;
+  $("pt-v10-inicio").value=ano+"-"+String(m).padStart(2,"0")+"-"+String(ini).padStart(2,"0");
+  $("pt-v10-fim").value=ano+"-"+String(m).padStart(2,"0")+"-"+String(fim).padStart(2,"0");
+  summary();
+}
+function summary(){
+  var box=$("pt-v10-resumo");if(!box)return;
+  var ids=selectedIds(),per=period(),modelo=$("pt-v10-modelo").value;
+  var nomeModelo=modelo==="classico"?"cartão clássico da máquina antiga":(modelo==="ambos"?"folha oficial + cartão clássico":"folha oficial");
+  box.innerHTML='<span class="tag ativo">'+ids.length+' funcionário(s)</span> <span class="tag">'+esc(nomeModelo)+'</span> <span class="tag">'+esc(dataBr(per.inicio))+' a '+esc(dataBr(per.fim))+'</span>';
+}
+function renderEmployees(){
+  var box=$("pt-v10-funcionarios");if(!box)return;
+  var marked={};box.querySelectorAll("input:checked").forEach(function(x){marked[x.value]=true});
+  var q=($("pt-v10-busca").value||"").toLowerCase();
+  var list=visibleEmployees().filter(function(e){var p=profile(e.id)||{};return !q||((e.nome+" "+(e.cargo||"")+" "+(p.matricula||"")+" "+(p.departamento||"")).toLowerCase().indexOf(q)!==-1)});
+  box.innerHTML=list.length?list.map(function(e){
+    var p=profile(e.id)||{};
+    return '<label><input type="checkbox" value="'+esc(e.id)+'" '+(marked[e.id]?"checked":"")+'> <span><b>'+esc(e.nome)+'</b> <span style="color:#64748b">'+esc(e.cargo||"")+(p.matricula?" • Mat. "+esc(p.matricula):"")+(p.departamento?" • "+esc(p.departamento):"")+'</span></span></label>';
+  }).join(""):"<p>Nenhum funcionário liberado para você.</p>";
+  box.querySelectorAll("input").forEach(function(x){x.addEventListener("change",summary)});
+  summary();
+}
+async function generate(ids,inicio,fim,modelo,acao,obsGeral){
+  if(isIndividual()){alert("Somente o administrador/RH gera folha de ponto.");return}
+  ids=(ids||[]).filter(canSee);
+  if(!ids.length){alert("Selecione pelo menos um funcionário liberado.");return}
+  if(!inicio||!fim||inicio>fim){alert("Confira o período: a data inicial precisa ser antes da final.");return}
+  if(datesBetween(inicio,fim).length>366){alert("Escolha um período de até 366 dias por PDF.");return}
+  if(!(await ensurePdf()))return;
+  var empInfo=empresa();
+  var list=ids.map(function(id){return buildData(id,inicio,fim)});
+  return generateList(list,modelo,acao,obsGeral,empInfo,null);
+}
+async function generateList(list,modelo,acao,obsGeral,empInfo,nomeBase){
+  if(!(await ensurePdf()))return;
+  var inicio=list[0].inicio,fim=list[0].fim,ids=list.map(function(d){return d.e.id});
+  var firstOrientation=modelo==="classico"?"portrait":"landscape";
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:firstOrientation});
+  var first=true;
+  list.forEach(function(data){
+    if(modelo==="oficial"||modelo==="ambos"){
+      if(!first)doc.addPage("a4","landscape");
+      official(doc,data,empInfo,obsGeral||"");first=false;
+    }
+    if(modelo==="classico"||modelo==="ambos"){
+      if(!first)doc.addPage("a4","portrait");
+      classic(doc,data,empInfo,obsGeral||"");first=false;
+    }
+  });
+  footer(doc,modelo==="classico"?"Cartão de ponto clássico":(modelo==="ambos"?"Folha oficial e cartão clássico":"Folha de ponto oficial"));
+  if(list.some(function(d){return d.teste})){
+    var pages=doc.getNumberOfPages();
+    for(var pi=1;pi<=pages;pi++){doc.setPage(pi);var pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
+      doc.setFillColor(185,28,28);doc.rect(0,ph-13,pw,6,"F");doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","bold");doc.setFontSize(9);
+      doc.text("TESTE — FUNCIONÁRIO FICTÍCIO — DOCUMENTO DE EXEMPLO, SEM VALOR OFICIAL",pw/2,ph-8.8,{align:"center"});}
+  }
+  var nome=nomeBase||((modelo==="classico"?"cartao-ponto-classico":(modelo==="ambos"?"folha-e-cartao-ponto":"folha-ponto-oficial"))+"-"+inicio+"_a_"+fim+(ids.length===1?"-"+String(list[0].e.nome||"funcionario").replace(/[^\wÀ-ÿ-]+/g,"_"):"-selecionados")+".pdf");
+  if(acao==="imprimir"){
+    try{doc.autoPrint()}catch(e){}
+    var url=doc.output("bloburl"),win=window.open(url,"_blank");
+    if(!win){doc.save(nome);alert("O navegador bloqueou a janela de impressão, então o PDF foi baixado. Abra o arquivo e toque em imprimir.")}
+  }else doc.save(nome);
+  var msg=$("pt-v10-msg");if(msg){msg.className="sucesso";msg.textContent=(acao==="imprimir"?"PDF aberto para imprimir":"PDF baixado")+" — "+ids.length+" funcionário(s), "+dataBr(inicio)+" a "+dataBr(fim)+"."}
+}
+function fillCompany(){
+  var e=empresa();
+  [["nome","pt-v10-emp-nome"],["razaoSocial","pt-v10-emp-razao"],["cnpj","pt-v10-emp-cnpj"],["endereco","pt-v10-emp-endereco"],["telefone","pt-v10-emp-telefone"],["email","pt-v10-emp-email"],["responsavel","pt-v10-emp-responsavel"],["responsavelCargo","pt-v10-emp-responsavel-cargo"],["jornada","pt-v10-emp-jornada"],["horario","pt-v10-emp-horario"],["observacoes","pt-v10-emp-obs"]].forEach(function(par){
+    if($(par[1]))$(par[1]).value=e[par[0]]||"";
+  });
+  var img=$("pt-v10-ass-empresa-img"),ass=assinaturaEmpresa();
+  if(img){img.src=ass||"";img.style.display=ass?"block":"none"}
+}
+function saveCompany(){
+  var p={id:EMPRESA_ID,tipo:"pt_empresa_v10",atualizadoEm:nowIso(),
+    nome:$("pt-v10-emp-nome").value.trim(),razaoSocial:$("pt-v10-emp-razao").value.trim(),cnpj:$("pt-v10-emp-cnpj").value.trim(),
+    endereco:$("pt-v10-emp-endereco").value.trim(),telefone:$("pt-v10-emp-telefone").value.trim(),email:$("pt-v10-emp-email").value.trim(),
+    responsavel:$("pt-v10-emp-responsavel").value.trim(),responsavelCargo:$("pt-v10-emp-responsavel-cargo").value.trim(),
+    jornada:$("pt-v10-emp-jornada").value.trim(),horario:$("pt-v10-emp-horario").value.trim(),observacoes:$("pt-v10-emp-obs").value.trim()};
+  saveProfile(p);alert("Dados da empresa salvos e sincronizados para sair nas folhas de ponto.");
+}
+var assCanvas=null,assCtx=null,assDrawing=false,assInk=false;
+function initAdminSignature(){
+  assCanvas=$("pt-v10-ass-empresa");if(!assCanvas||assCanvas.__v10)return;assCanvas.__v10=true;
+  var dpr=window.devicePixelRatio||1,rect=assCanvas.getBoundingClientRect();
+  assCanvas.width=Math.max(1,Math.round(rect.width*dpr));assCanvas.height=Math.round(130*dpr);
+  assCtx=assCanvas.getContext("2d");assCtx.lineWidth=2.2*dpr;assCtx.lineCap="round";assCtx.strokeStyle="#173a9e";
+  function pos(e){var r=assCanvas.getBoundingClientRect(),t=(e.touches&&e.touches[0])||e;return{x:(t.clientX-r.left)*dpr,y:(t.clientY-r.top)*dpr}}
+  assCanvas.addEventListener("pointerdown",function(e){e.preventDefault();assDrawing=true;var p=pos(e);assCtx.beginPath();assCtx.moveTo(p.x,p.y)});
+  assCanvas.addEventListener("pointermove",function(e){if(!assDrawing)return;e.preventDefault();var p=pos(e);assCtx.lineTo(p.x,p.y);assCtx.stroke();assInk=true});
+  ["pointerup","pointerleave"].forEach(function(ev){assCanvas.addEventListener(ev,function(){assDrawing=false})});
+}
+function injectEmployeeFields(){
+  if($("pt-v10-func-fields"))return;
+  var ativo=document.querySelector('label:has(#pt-func-ativo)');
+  if(!ativo)return;
+  var div=document.createElement("div");div.id="pt-v10-func-fields";
+  div.innerHTML='<h3>Dados para a folha de ponto</h3><div class="pt-v4-grid">'+
+    '<div><label>CPF</label><input id="pt-v10-cpf" autocomplete="off"></div>'+
+    '<div><label>PIS/PASEP</label><input id="pt-v10-pis" autocomplete="off"></div>'+
+    '<div><label>CTPS / série</label><input id="pt-v10-ctps" autocomplete="off"></div>'+
+    '<div><label>Horário previsto</label><input id="pt-v10-horario" placeholder="Ex.: 07:00 às 17:00" autocomplete="off"></div>'+
+    '<div><label>Jornada / carga</label><input id="pt-v10-jornada" placeholder="Ex.: 44h semanais" autocomplete="off"></div></div>'+
+    '<p style="font-size:13px;color:#64748b">Estes dados são opcionais e saem na folha oficial e no cartão clássico.</p>';
+  ativo.parentNode.insertBefore(div,ativo);
+  var saveBtn=$("pt-btn-salvar-func");
+  if(saveBtn&&!saveBtn.__v10){
+    saveBtn.__v10=true;
+    saveBtn.addEventListener("click",function(){
+      var pending={id:$("pt-func-id").value,nome:($("pt-func-nome").value||"").trim(),
+        cpf:$("pt-v10-cpf").value.trim(),pis:$("pt-v10-pis").value.trim(),ctps:$("pt-v10-ctps").value.trim(),
+        horarioTrabalho:$("pt-v10-horario").value.trim(),jornadaSemanal:$("pt-v10-jornada").value.trim()};
+      setTimeout(function(){
+        var msg=$("pt-msg-func");if(!msg||msg.textContent.indexOf("Funcionário salvo")!==0)return;
+        var e=pending.id?emp(pending.id):state().employees.filter(function(x){return String(x.nome||"").trim().toLowerCase()===pending.nome.toLowerCase()})[0];
+        if(!e)return;
+        var old=profile(e.id)||{};
+        saveProfile(Object.assign({},old,{id:e.id,cpf:pending.cpf,pis:pending.pis,ctps:pending.ctps,horarioTrabalho:pending.horarioTrabalho,jornadaSemanal:pending.jornadaSemanal,atualizadoEm:nowIso()}));
+      },950);
+    },true);
+  }
+  document.addEventListener("click",function(ev){
+    var b=ev.target.closest&&ev.target.closest("[data-editar]");if(!b)return;
+    setTimeout(function(){
+      var p=profile(b.getAttribute("data-editar"))||{};
+      if($("pt-v10-cpf")){$("pt-v10-cpf").value=p.cpf||"";$("pt-v10-pis").value=p.pis||"";$("pt-v10-ctps").value=p.ctps||"";$("pt-v10-horario").value=p.horarioTrabalho||"";$("pt-v10-jornada").value=p.jornadaSemanal||""}
+    },180);
+  });
+}
+function inject(){
+  injectEmployeeFields();
+  var contatos=$("aba-contatos");
+  if(!contatos||$("pt-v10-folha-card"))return;
+  var today=new Date(),month=isoLocal(today).slice(0,7);
+  var card=document.createElement("div");card.className="cartao";card.id="pt-v10-folha-card";
+  card.innerHTML=
+    '<h2>🧾 Folha de ponto e cartão clássico</h2>'+
+    '<p>O administrador/RH escolhe <b>um ou vários funcionários liberados</b>, o período e o modelo: <b>folha oficial completa</b>, <b>cartão parecido com o da máquina antiga</b> ou os dois. Sai em PDF para baixar ou imprimir, com empresa, funcionário, sequência completa, almoço, faltas, totais e assinaturas.</p>'+
+    '<div class="pt-v6-filtros">'+
+      '<div><label>Modelo</label><select id="pt-v10-modelo"><option value="oficial">Folha de ponto oficial</option><option value="classico">Cartão clássico — máquina antiga</option><option value="ambos">Os dois modelos</option></select></div>'+
+      '<div><label>Período</label><select id="pt-v10-periodo"><option value="quinzena1">1ª quinzena</option><option value="quinzena2">2ª quinzena</option><option value="mes">Mês inteiro</option><option value="personalizado">Personalizado</option></select></div>'+
+      '<div><label>Mês</label><input id="pt-v10-mes" type="month" value="'+month+'"></div>'+
+      '<div><label>De</label><input id="pt-v10-inicio" type="date"></div>'+
+      '<div><label>Até</label><input id="pt-v10-fim" type="date"></div>'+
+      '<div><label>Buscar funcionário</label><input id="pt-v10-busca" placeholder="Nome, cargo, matrícula..." autocomplete="off"></div>'+
+    '</div>'+
+    '<label>Funcionários</label><div class="pt-v6-checks" id="pt-v10-funcionarios"></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-cinza" id="pt-v10-todos">Selecionar todos liberados</button><button type="button" class="btn btn-cinza" id="pt-v10-nenhum">Limpar seleção</button></div>'+
+    '<label>Observação desta emissão (opcional)</label><textarea id="pt-v10-obs" rows="2" placeholder="Ex.: conferido pelo RH"></textarea>'+
+    '<div id="pt-v10-resumo" style="margin:12px 0"></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-vermelho" id="pt-v10-baixar">📄 Baixar PDF</button><button type="button" class="btn btn-azul" id="pt-v10-imprimir">🖨️ Abrir para imprimir</button></div>'+
+    '<div id="pt-v10-msg"></div>'+
+    '<div class="aviso"><b>🧪 Exemplo pronto de teste:</b> funcionário fictício, claramente marcado como TESTE, com sequência completa, almoço automático, hora extra, justificativa e falta. Ele é gerado só em memória: <b>não entra no cadastro, não sincroniza e não contamina os dados reais</b>.</div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-cinza" id="pt-v10-teste-oficial">🧪 Baixar folha oficial de teste</button><button type="button" class="btn btn-cinza" id="pt-v10-teste-classico">🧪 Baixar cartão antigo de teste</button></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v10-teste-ambos">🧪 Baixar os dois exemplos</button><button type="button" class="btn btn-cinza" id="pt-v10-teste-imprimir">🖨️ Imprimir exemplos</button></div>'+
+    '<details style="margin-top:16px"><summary style="font-weight:800;cursor:pointer">🏢 Dados da empresa e assinatura</summary>'+
+      '<div class="pt-v4-grid" style="margin-top:10px">'+
+      '<div><label>Nome da empresa</label><input id="pt-v10-emp-nome"></div><div><label>Razão social</label><input id="pt-v10-emp-razao"></div>'+
+      '<div><label>CNPJ</label><input id="pt-v10-emp-cnpj"></div><div><label>Endereço</label><input id="pt-v10-emp-endereco"></div>'+
+      '<div><label>Telefone</label><input id="pt-v10-emp-telefone"></div><div><label>E-mail</label><input id="pt-v10-emp-email"></div>'+
+      '<div><label>Responsável</label><input id="pt-v10-emp-responsavel"></div><div><label>Cargo do responsável</label><input id="pt-v10-emp-responsavel-cargo"></div>'+
+      '<div><label>Jornada padrão</label><input id="pt-v10-emp-jornada"></div><div><label>Horário padrão</label><input id="pt-v10-emp-horario"></div></div>'+
+      '<label>Observações padrão da empresa</label><textarea id="pt-v10-emp-obs" rows="2"></textarea>'+
+      '<button type="button" class="btn btn-dourado btn-grande" id="pt-v10-emp-salvar">💾 Salvar dados da empresa</button>'+
+      '<h3>Assinatura da empresa / responsável</h3><p>Assine com o dedo na tela para a assinatura sair nos PDFs. Sem assinatura guardada, sai a linha para assinar à mão.</p>'+
+      '<img id="pt-v10-ass-empresa-img" alt="Assinatura guardada da empresa" style="display:none;max-width:320px;max-height:110px;border:1px solid #dbe3ef;border-radius:12px;background:#fff">'+
+      '<canvas id="pt-v10-ass-empresa" style="width:100%;height:130px;border:2px dashed #94a3b8;border-radius:12px;background:#fff;touch-action:none"></canvas>'+
+      '<div class="btn-linha"><button type="button" class="btn btn-cinza" id="pt-v10-ass-limpar">Limpar desenho</button><button type="button" class="btn btn-azul" id="pt-v10-ass-salvar">💾 Guardar assinatura da empresa</button></div>'+
+    '</details>';
+  var adminCard=$("pt-v6-admin-access-card");
+  if(adminCard)contatos.insertBefore(card,adminCard);else contatos.appendChild(card);
+  card.style.display=isIndividual()?"none":"";
+  $("pt-v10-periodo").addEventListener("change",updatePeriod);
+  $("pt-v10-mes").addEventListener("change",updatePeriod);
+  ["pt-v10-inicio","pt-v10-fim","pt-v10-modelo"].forEach(function(id){$(id).addEventListener("change",summary)});
+  $("pt-v10-busca").addEventListener("input",renderEmployees);
+  $("pt-v10-todos").onclick=function(){document.querySelectorAll("#pt-v10-funcionarios input").forEach(function(x){x.checked=true});summary()};
+  $("pt-v10-nenhum").onclick=function(){document.querySelectorAll("#pt-v10-funcionarios input").forEach(function(x){x.checked=false});summary()};
+  $("pt-v10-baixar").onclick=function(){var p=period();generate(selectedIds(),p.inicio,p.fim,$("pt-v10-modelo").value,"baixar",$("pt-v10-obs").value.trim())};
+  $("pt-v10-imprimir").onclick=function(){var p=period();generate(selectedIds(),p.inicio,p.fim,$("pt-v10-modelo").value,"imprimir",$("pt-v10-obs").value.trim())};
+  $("pt-v10-teste-oficial").onclick=function(){generateTest("oficial","baixar")};
+  $("pt-v10-teste-classico").onclick=function(){generateTest("classico","baixar")};
+  $("pt-v10-teste-ambos").onclick=function(){generateTest("ambos","baixar")};
+  $("pt-v10-teste-imprimir").onclick=function(){generateTest("ambos","imprimir")};
+  $("pt-v10-emp-salvar").onclick=saveCompany;
+  $("pt-v10-ass-limpar").onclick=function(){if(assCtx&&assCanvas)assCtx.clearRect(0,0,assCanvas.width,assCanvas.height);assInk=false};
+  $("pt-v10-ass-salvar").onclick=function(){
+    if(!assCanvas||!assInk){alert("Assine na tela primeiro.");return}
+    saveProfile({id:ASS_EMPRESA_ID,tipo:"pt_assinatura_empresa_v10",assinatura:assCanvas.toDataURL("image/png"),atualizadoEm:nowIso()});
+    fillCompany();alert("Assinatura da empresa guardada e sincronizada para os PDFs.");
+  };
+  var details=card.querySelector("details");
+  details.addEventListener("toggle",function(){if(details.open)setTimeout(initAdminSignature,60)});
+  fillCompany();updatePeriod();renderEmployees();
+  /* Botões individuais antigos passam a usar os modelos completos da v10. */
+  [["pt-btn-pdf-cartao","classico"],["pt-btn-pdf-relatorio","oficial"]].forEach(function(par){
+    var b=$(par[0]);if(!b||b.__v10)return;b.__v10=true;
+    b.textContent=par[1]==="classico"?"📄 Cartão clássico — máquina antiga":"📄 Folha de ponto oficial";
+    b.addEventListener("click",function(ev){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      var id=$("pt-rel-func")&&$("pt-rel-func").value,mes=$("pt-rel-mes")&&$("pt-rel-mes").value,q=$("pt-rel-quinzena")&&$("pt-rel-quinzena").value;
+      if(!id||!mes){alert("Escolha o funcionário e o mês do fechamento primeiro.");return}
+      var p=mes.split("-"),range=window.PT_PURE.quinzenaRange(Number(p[0]),Number(p[1]),q);
+      generate([id],range.inicio,range.fim,par[1],"baixar","");
+    },true);
+  });
+  /* Atalho na aba Relatórios e esconde o gerador antigo de selecionados. */
+  var rel=$("aba-relatorios");
+  if(rel&&!$("pt-v10-shortcut")){
+    var sc=document.createElement("div");sc.className="cartao";sc.id="pt-v10-shortcut";
+    sc.innerHTML='<h2>🧾 Gerar folha / cartão de ponto</h2><p>Escolha folha oficial, cartão clássico da máquina antiga ou os dois, para um ou vários funcionários, baixar ou imprimir.</p><button type="button" class="btn btn-dourado btn-grande" id="pt-v10-open">Abrir gerador de folha de ponto</button>';
+    rel.insertBefore(sc,rel.firstChild);
+    $("pt-v10-open").onclick=function(){
+      var nav=document.querySelector('[data-tab="contatos"]');if(nav)nav.click();
+      setTimeout(function(){var c=$("pt-v10-folha-card");if(c)c.scrollIntoView({behavior:"smooth"})},250);
+    };
+  }
+  document.querySelectorAll("#aba-relatorios .cartao h2").forEach(function(h){
+    if(h.textContent.indexOf("Cartões de ponto selecionados")!==-1)h.parentNode.style.display="none";
+  });
+}
+function start(){
+  var tries=0;
+  var timer=setInterval(function(){
+    tries++;inject();injectClear();
+    if($("pt-v10-folha-card")&&$("pt-v10-clear-card")||tries>30)clearInterval(timer);
+  },400);
+  setInterval(function(){
+    injectClear();
+    if($("pt-v10-folha-card")){
+      $("pt-v10-folha-card").style.display=isIndividual()?"none":"";
+      /* Atualiza a lista quando sincronizar funcionários novos, sem perder seleção. */
+      var box=$("pt-v10-funcionarios");
+      if(box&&box.querySelectorAll("input").length!==visibleEmployees().length&&!($("pt-v10-busca").value||""))renderEmployees();
+    }
+  },5000);
+}
+/* ===== v10: limpar banco do Ponto (só administrador) =====
+   - Limpar só teste: remove apenas itens claramente de teste.
+   - Limpar dados do ponto: funcionários, batidas, fechamentos,
+     perfis e solicitações (empresa/assinatura e acessos RH podem ser
+     mantidos). Backup JSON completo é exportado antes, com confirmação
+     forte (frase digitada + caixa do backup + confirmação final).
+   - Exclusões sincronizam por lápides exp_exclusoes
+     sistema='controle-de-ponto' e DELETE só nas tabelas pt_*.
+     Nenhum outro sistema é apagado. */
+function isMasterAdmin(){
+  if(isIndividual())return false;
+  try{if(localStorage.getItem("pt-quiosque-v1")==="1")return false}catch(e){}
+  try{
+    var s=JSON.parse(localStorage.getItem("mk-sessao-controle-de-ponto")||"null");
+    if(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"))return true;
+  }catch(e){}
+  try{
+    var rh=JSON.parse(localStorage.getItem("pt-rh-session-v6")||"null");
+    if(rh&&rh.accessId){
+      var a=state().access.filter(function(x){return String(x.id)===String(rh.accessId)})[0];
+      if(a&&a.ativo!==false&&a.papel==="admin")return true;
+    }
+  }catch(e){}
+  return false;
+}
+function isTestText(v){return /(^|[\s_\-])teste([\s_\-]|$)|fict[ií]cio|exemplo\.invalid/i.test(String(v||""))}
+function testEmployeeIds(){
+  var ids={};
+  state().employees.forEach(function(e){
+    var p=profile(e.id)||{};
+    if(String(e.id).indexOf("teste")!==-1||isTestText(e.nome)||/^TESTE-/i.test(p.matricula||"")||isTestText(p.email))ids[String(e.id)]=true;
+  });
+  state().profiles.forEach(function(p){
+    if(/^TESTE-/i.test(p.matricula||"")||isTestText(p.email))ids[String(p.id)]=true;
+  });
+  return ids;
+}
+function collectClear(scope,opts){
+  opts=opts||{};
+  var st=state(),testIds=testEmployeeIds();
+  function testItem(kind,x){
+    if(!x)return false;
+    if(kind==="employees")return !!testIds[String(x.id)];
+    if(kind==="records")return !!testIds[String(x.funcionarioId)]||x.origem==="teste-ficticio"||String(x.id).indexOf("teste-")===0;
+    if(kind==="closures")return !!testIds[String(x.funcionarioId)];
+    if(kind==="profiles")return !!testIds[String(x.id)]||/^TESTE-/i.test(x.matricula||"")||isTestText(x.email);
+    if(kind==="requests")return !!testIds[String(x.funcionarioId)]||String(x.id).indexOf("teste-")===0;
+    if(kind==="access")return isTestText(x.nome)||isTestText(x.login);
+    return false;
+  }
+  var out={employees:[],records:[],closures:[],profiles:[],requests:[],access:[]};
+  Object.keys(out).forEach(function(kind){
+    st[kind].forEach(function(x){
+      if(scope==="teste"){if(testItem(kind,x))out[kind].push(x);return}
+      if(kind==="profiles"&&opts.manterEmpresa&&(String(x.id)===EMPRESA_ID||String(x.id)===ASS_EMPRESA_ID))return;
+      if(kind==="access"&&opts.manterAcessos)return;
+      out[kind].push(x);
+    });
+  });
+  return out;
+}
+function clearCounts(scope,opts){
+  var c=collectClear(scope,opts),total=0;
+  Object.keys(c).forEach(function(k){total+=c[k].length});
+  return {detalhe:{funcionarios:c.employees.length,batidas:c.records.length,fechamentos:c.closures.length,
+    perfis:c.profiles.length,solicitacoes:c.requests.length,acessos:c.access.length},total:total,items:c};
+}
+function exportBackupBeforeClear(scope){
+  var dados={sistema:"controle-de-ponto",motivo:"backup antes de limpar "+(scope==="teste"?"somente dados de teste":"dados do ponto"),
+    exportadoEm:nowIso(),employees:state().employees,records:state().records,closures:state().closures,
+    profiles:state().profiles,requests:state().requests,access:state().access,filas:{}};
+  ["pt-sb-outbox-v1","pt-sb-exc-outbox-v1","pt-v4-outbox-v1","pt-sb-map-v1","pt-exclusoes-aplicadas-v1"].forEach(function(k){
+    try{dados.filas[k]=JSON.parse(localStorage.getItem(k)||"null")}catch(e){dados.filas[k]=null}
+  });
+  var blob=new Blob([JSON.stringify(dados,null,2)],{type:"application/json"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="controle-de-ponto-backup-antes-limpeza-"+scope+"-"+isoLocal(new Date())+".json";
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);
+  return dados;
+}
+function replaceDurableSnapshot(){
+  return new Promise(function(resolve){
+    if(!window.indexedDB){resolve(false);return}
+    var req=indexedDB.open("controle-ponto-duravel-v5",1);
+    req.onupgradeneeded=function(){try{req.result.createObjectStore("snapshots")}catch(e){}};
+    req.onerror=function(){resolve(false)};
+    req.onsuccess=function(){
+      var db=req.result;
+      function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
+      var snap={versao:5,salvoEm:nowIso(),state:JSON.parse(JSON.stringify(state())),
+        filas:{principal:ls("pt-sb-outbox-v1",[]),exclusoes:ls("pt-sb-exc-outbox-v1",[]),
+          extras:ls("pt-v4-outbox-v1",[]),mapa:ls("pt-sb-map-v1",{})},
+        quiosque:ls("pt-quiosque-v1",null)};
+      try{
+        var tx=db.transaction("snapshots","readwrite"),store=tx.objectStore("snapshots");
+        store.put(snap,"atual");store.put(snap,"anterior");
+        tx.oncomplete=function(){db.close();resolve(true)};
+        tx.onerror=function(){db.close();resolve(false)};
+      }catch(e){resolve(false)}
+    };
+  });
+}
+async function performClear(scope,opts){
+  if(!isMasterAdmin())throw new Error("Somente o administrador pode limpar o banco do Ponto.");
+  var found=clearCounts(scope,opts),items=found.items;
+  var meta={employees:["funcionario","pt_employees","Funcionário"],records:["registro","pt_records","Batida"],
+    closures:["fechamento","pt_closures","Fechamento"],profiles:["perfil","pt_employee_profiles","Perfil"],
+    requests:["solicitacao","pt_point_requests","Solicitação"],access:["acesso","pt_employee_profiles","Acesso RH"]};
+  var removedIds={};
+  Object.keys(items).forEach(function(kind){
+    items[kind].forEach(function(x){
+      removedIds[String(x.id)]=true;
+      var m=meta[kind],resumo=(scope==="teste"?"Limpeza de teste — ":"Limpeza do banco do Ponto — ")+m[2]+" apagado: "+(x.nome||x.id);
+      if(window.__ptSbRegistrarExclusao)window.__ptSbRegistrarExclusao(kind,m[1],x.id,m[0],resumo);
+      else if(window.__ptRecordTombstone)window.__ptRecordTombstone(m[0],x.id,nowIso());
+    });
+    var ids={};items[kind].forEach(function(x){ids[String(x.id)]=true});
+    state()[kind]=state()[kind].filter(function(x){return !ids[String(x.id)]});
+  });
+  /* Filas: tira envios pendentes do que foi apagado; mantém as lápides. */
+  try{
+    var principal=JSON.parse(localStorage.getItem("pt-sb-outbox-v1")||"[]")
+      .filter(function(o){return !removedIds[String(o.key)]});
+    localStorage.setItem("pt-sb-outbox-v1",JSON.stringify(principal));
+    var extras=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]")
+      .filter(function(o){return !removedIds[String(o.id)]});
+    localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(extras));
+    var map=JSON.parse(localStorage.getItem("pt-sb-map-v1")||"{}");
+    Object.keys(map).forEach(function(t){Object.keys(map[t]||{}).forEach(function(k){if(removedIds[String(k)])delete map[t][k]})});
+    localStorage.setItem("pt-sb-map-v1",JSON.stringify(map));
+    var loc=JSON.parse(localStorage.getItem("pt-loc-extras-pendentes-v8")||"[]")
+      .filter(function(id){return !removedIds[String(id)]});
+    localStorage.setItem("pt-loc-extras-pendentes-v8",JSON.stringify(loc));
+    localStorage.removeItem("pt-v4-requests-seen-v1");
+  }catch(e){}
+  window.PT.salvar();
+  try{localStorage.setItem("pt-state-v1-backup",JSON.stringify(state()))}catch(e){}
+  await replaceDurableSnapshot();
+  if(window.__ptDurableSave)window.__ptDurableSave();
+  ["__ptPreencherSelects","__ptRenderFuncionarios","__ptRenderRegistros","__ptRenderFechamentos",
+   "__ptRenderHoje","__ptAtualizarReconhecido","__ptV4Render","__ptV6Render"].forEach(function(f){
+    try{if(window[f])window[f]()}catch(e){}
+  });
+  renderEmployees();updateClearCard();
+  if(window.__ptSbCycle)window.__ptSbCycle(true);
+  if(window.__ptV4Sync)window.__ptV4Sync();
+  var pendentes=0;
+  try{pendentes=JSON.parse(localStorage.getItem("pt-sb-exc-outbox-v1")||"[]").length}catch(e){}
+  return {apagados:found.detalhe,total:found.total,exclusoesNaFila:pendentes};
+}
+var clearScope=null,clearBackupDone=false;
+function clearOpts(){
+  return {manterEmpresa:!$("pt-v10-clear-empresa")||$("pt-v10-clear-empresa").checked,
+    manterAcessos:!$("pt-v10-clear-acessos")||$("pt-v10-clear-acessos").checked};
+}
+function clearPhrase(){return clearScope==="teste"?"LIMPAR TESTE":"APAGAR PONTO"}
+function updateClearModal(){
+  if(!clearScope)return;
+  var c=clearCounts(clearScope,clearOpts()),d=c.detalhe;
+  $("pt-v10-clear-resumo").innerHTML=
+    "<b>"+(clearScope==="teste"?"Limpar somente dados de teste":"Limpar dados do Ponto")+"</b><br>"+
+    "Serão apagados: "+d.funcionarios+" funcionário(s), "+d.batidas+" batida(s), "+d.fechamentos+
+    " fechamento(s), "+d.perfis+" perfil(is), "+d.solicitacoes+" solicitação(ões) e "+d.acessos+" acesso(s).<br>"+
+    (clearScope==="teste"
+      ?"O exemplo fictício dos PDFs vive só na memória e normalmente não está no banco. Só sai o que estiver claramente marcado como teste."
+      :"As exclusões sincronizam para os outros aparelhos. Só as tabelas do Ponto (pt_*) são apagadas — nenhum outro sistema é tocado.")+
+    (c.total===0?"<br><b>Nada para apagar neste escopo.</b>":"");
+  $("pt-v10-clear-opts").style.display=clearScope==="teste"?"none":"";
+  $("pt-v10-clear-frase-label").textContent="Digite exatamente: "+clearPhrase();
+  var ok=c.total>0&&clearBackupDone&&$("pt-v10-clear-backup-ok").checked&&
+    $("pt-v10-clear-frase").value.trim().toUpperCase()===clearPhrase();
+  $("pt-v10-clear-confirmar").disabled=!ok;
+}
+function openClear(scope){
+  if(!isMasterAdmin()){alert("Somente o administrador pode limpar o banco do Ponto.");return}
+  clearScope=scope;clearBackupDone=false;
+  $("pt-v10-clear-backup-ok").checked=false;$("pt-v10-clear-backup-ok").disabled=true;
+  $("pt-v10-clear-frase").value="";
+  $("pt-v10-clear-msg").textContent="";
+  $("pt-v10-clear-modal").style.display="flex";
+  updateClearModal();
+}
+function closeClear(){$("pt-v10-clear-modal").style.display="none";clearScope=null}
+function updateClearCard(){
+  var card=$("pt-v10-clear-card");if(!card)return;
+  card.style.display=isMasterAdmin()?"":"none";
+  if(!isMasterAdmin())return;
+  var t=clearCounts("teste",{}),a=clearCounts("tudo",{manterEmpresa:true,manterAcessos:true});
+  var el=$("pt-v10-clear-counts");
+  if(el)el.textContent="Agora: "+t.total+" item(ns) de teste • "+a.detalhe.funcionarios+" funcionário(s), "+
+    a.detalhe.batidas+" batida(s), "+a.detalhe.fechamentos+" fechamento(s) nos dados do Ponto.";
+}
+function injectClear(){
+  if($("pt-v10-clear-card")){updateClearCard();return}
+  var conf=$("aba-configuracoes");if(!conf)return;
+  var card=document.createElement("div");card.className="cartao";card.id="pt-v10-clear-card";
+  card.innerHTML='<h2>🧹 Limpar banco do Ponto (administrador)</h2>'+
+    '<p>Limpeza só deste sistema. Antes de apagar, o sistema exporta um <b>backup completo em JSON</b> e pede confirmação forte. As exclusões sincronizam para os outros aparelhos e apagam só as tabelas do Ponto — <b>nenhum outro sistema é tocado</b>.</p>'+
+    '<p id="pt-v10-clear-counts" style="color:#475569"></p>'+
+    '<div class="btn-linha">'+
+    '<button type="button" class="btn btn-azul" id="pt-v10-clear-teste">Limpar só teste</button>'+
+    '<button type="button" class="btn btn-vermelho" id="pt-v10-clear-tudo">Limpar dados do Ponto</button></div>'+
+    '<div id="pt-v10-clear-result"></div>';
+  var backupCard=null;
+  conf.querySelectorAll(".cartao h2").forEach(function(h){if(h.textContent.indexOf("Backup")!==-1)backupCard=h.parentNode});
+  if(backupCard&&backupCard.nextSibling)conf.insertBefore(card,backupCard.nextSibling);else conf.appendChild(card);
+  var modal=document.createElement("div");modal.id="pt-v10-clear-modal";
+  modal.style.cssText="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:9999;align-items:center;justify-content:center;padding:16px";
+  modal.innerHTML='<div style="background:#fff;color:#0f172a;max-width:560px;width:100%;max-height:92vh;overflow:auto;border-radius:16px;padding:20px">'+
+    '<h2 style="margin-top:0">Confirmação forte de limpeza</h2>'+
+    '<p id="pt-v10-clear-resumo"></p>'+
+    '<div id="pt-v10-clear-opts">'+
+    '<label style="display:block;margin:8px 0"><input type="checkbox" id="pt-v10-clear-empresa" checked> Manter dados da empresa e assinatura dos PDFs</label>'+
+    '<label style="display:block;margin:8px 0"><input type="checkbox" id="pt-v10-clear-acessos" checked> Manter acessos do RH/administrador</label></div>'+
+    '<p><b>1.</b> Exporte o backup completo antes de apagar. Guarde o arquivo num lugar seguro: ele contém fotos e dados dos funcionários.</p>'+
+    '<button type="button" class="btn btn-dourado btn-grande" id="pt-v10-clear-backup">⬇️ Exportar backup completo (JSON)</button>'+
+    '<label style="display:block;margin:14px 0"><input type="checkbox" id="pt-v10-clear-backup-ok" disabled> <b>2.</b> Já baixei e guardei o backup.</label>'+
+    '<label id="pt-v10-clear-frase-label" style="font-weight:700"></label>'+
+    '<input id="pt-v10-clear-frase" autocomplete="off" style="width:100%;padding:12px;margin:8px 0 14px;border:2px solid #94a3b8;border-radius:10px;text-transform:uppercase">'+
+    '<div id="pt-v10-clear-msg" style="color:#b91c1c;font-weight:700"></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-cinza" id="pt-v10-clear-cancelar">Cancelar</button>'+
+    '<button type="button" class="btn btn-vermelho" id="pt-v10-clear-confirmar" disabled>Apagar agora</button></div></div>';
+  document.body.appendChild(modal);
+  $("pt-v10-clear-teste").onclick=function(){openClear("teste")};
+  $("pt-v10-clear-tudo").onclick=function(){openClear("tudo")};
+  $("pt-v10-clear-cancelar").onclick=closeClear;
+  $("pt-v10-clear-backup").onclick=function(){
+    exportBackupBeforeClear(clearScope);clearBackupDone=true;
+    $("pt-v10-clear-backup-ok").disabled=false;
+    $("pt-v10-clear-msg").style.color="#166534";
+    $("pt-v10-clear-msg").textContent="Backup exportado. Confira se o arquivo baixou e marque a caixa abaixo.";
+    updateClearModal();
+  };
+  ["pt-v10-clear-backup-ok","pt-v10-clear-empresa","pt-v10-clear-acessos"].forEach(function(id){
+    $(id).addEventListener("change",updateClearModal);
+  });
+  $("pt-v10-clear-frase").addEventListener("input",updateClearModal);
+  $("pt-v10-clear-confirmar").onclick=async function(){
+    var c=clearCounts(clearScope,clearOpts());
+    if(!confirm("Última confirmação: apagar "+c.total+" item(ns) do Ponto? As exclusões vão sincronizar para os outros aparelhos. Só continue se o backup estiver guardado."))return;
+    this.disabled=true;$("pt-v10-clear-msg").style.color="#0f172a";$("pt-v10-clear-msg").textContent="Apagando e sincronizando exclusões...";
+    try{
+      var r=await performClear(clearScope,clearOpts());
+      closeClear();
+      var el=$("pt-v10-clear-result");
+      if(el)el.innerHTML='<div class="sucesso">Limpeza concluída: '+r.total+' item(ns) apagado(s). '+
+        (r.exclusoesNaFila?r.exclusoesNaFila+' exclusão(ões) na fila para sincronizar quando houver internet.':'Exclusões enviadas para sincronização.')+'</div>';
+    }catch(e){
+      $("pt-v10-clear-msg").style.color="#b91c1c";
+      $("pt-v10-clear-msg").textContent="Não consegui limpar: "+(e&&e.message||e);
+      updateClearModal();
+    }
+  };
+  updateClearCard();
+}
+
+window.__ptV10Test={buildData:buildData,buildTestData:buildTestData,empresa:empresa,generate:generate,generateTest:generateTest,isMasterAdmin:isMasterAdmin,clearCounts:clearCounts,collectClear:collectClear,performClear:performClear,exportBackupBeforeClear:exportBackupBeforeClear};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,700)});
+else setTimeout(start,700);
 })();
 </script>
 
