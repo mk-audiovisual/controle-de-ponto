@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v31</title>
+<title>Controle de Ponto — MK v32</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -264,7 +264,7 @@ body.pt-kiosk #pt-localizacao-tempo-real,body.pt-v6-individual #pt-localizacao-t
 
 /* ===== v25 tela limpa do canteiro/quiosque =====
    Pedido do usuário: nenhuma informação na frente nesse módulo.
-   Só câmera em tela cheia, guia oval mínimo, UM botão discreto
+   Só câmera em tela cheia, mira facial que segue o rosto, UM botão discreto
    ligar/desligar câmera e confirmação breve ao bater.
    Título, relógio, data, localização, textos, reconhecido, próxima
    batida, tipo manual e botões de registrar somem SÓ no canteiro
@@ -295,10 +295,14 @@ body.pt-kiosk #pt-v4-admin-exit{display:block!important}
 /* ===== v26 câmera: um botão só + guia central =====
    Foto do usuário (RH): Ligar e Desligar apareciam juntos (um desabilitado)
    e o erro saía duplicado com a imagem aberta. Agora só o botão do estado
-   atual aparece, em qualquer modo, e o oval fica no centro do quadro. */
+   atual aparece, em qualquer modo. (v32: o oval fixo saiu; mira segue o rosto.) */
 #pt-btn-camera[hidden],#pt-btn-camera-off[hidden]{display:none!important}
-#pt-guia-oval{display:block;box-shadow:0 0 0 2px rgba(2,6,23,.35),inset 0 0 0 2px rgba(2,6,23,.25);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,46vh);aspect-ratio:4/5;max-height:66%;border:4px dashed rgba(212,175,55,.95);border-radius:50%;pointer-events:none;z-index:2}
-body.pt-kiosk #pt-guia-oval{border-width:2px;border-color:rgba(212,175,55,.45)}
+/* v32 mira facial: SEM oval/retângulo fixo (pedido do usuário: ficou feio).
+   A mira é desenhada no canvas seguindo o rosto detectado, igual
+   reconhecimento facial: busca, crava nos cantos do rosto e muda de cor
+   ao reconhecer. O elemento antigo fica escondido por segurança. */
+#pt-guia-oval{display:none!important}
+#pt-overlay{pointer-events:none;z-index:2}
 </style>
 </head>
 <body>
@@ -1693,7 +1697,7 @@ async function ligarCameraPonto(){
     var streamNovo = await cameraPromise;
     if(geracao !== cameraGeracao){ streamNovo.getTracks().forEach(function(t){try{t.stop()}catch(e){}}); ligandoCameraPonto=false; modeloPromise.catch(function(){}); return; }
     pontoStream = streamNovo;
-    pontoStream.getVideoTracks().forEach(function(t){ t.onended = function(){ if(pontoStream && !streamAtivo()){ reconhecido=null; candidatoId=null; candidatoVezes=0; atualizarReconhecido(); atualizarBotoesCamera("desligada"); avisoCamera("A câmera foi interrompida pelo aparelho. Toque em Ligar câmera.", "erro"); } }; });
+    pontoStream.getVideoTracks().forEach(function(t){ t.onended = function(){ if(pontoStream && !streamAtivo()){ reconhecido=null; candidatoId=null; candidatoVezes=0; if(window.__ptMiraParar)window.__ptMiraParar(); atualizarReconhecido(); atualizarBotoesCamera("desligada"); avisoCamera("A câmera foi interrompida pelo aparelho. Toque em Ligar câmera.", "erro"); } }; });
     v.srcObject = pontoStream;
     v.play().catch(function(){});
     faceErro = null;
@@ -1738,6 +1742,7 @@ function pararCameraPonto(){
   if(pontoStream){ pontoStream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); pontoStream = null; }
   var v = $("pt-video");
   if(v){ v.srcObject = null; }
+  if(window.__ptMiraParar) window.__ptMiraParar(); /* v32: para a mira */
   var cv = $("pt-overlay");
   if(cv){ var ctx = cv.getContext("2d"); if(ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
   atualizarBotoesCamera("desligada");
@@ -1798,56 +1803,130 @@ function caixaCentralizada(box, vw, vh){
   var c = centroCaixa(box, vw, vh);
   return c.x >= 0.27 && c.x <= 0.73 && c.y >= 0.22 && c.y <= 0.78;
 }
-function desenharCaixa(box, cor, texto){
-  var o = prepararOverlay();
-  if(!o) return;
-  if(!box) return;
-  desenharGuia(true); o = prepararOverlaySemLimpar(o);
-  var b = caixaParaTela(box, o.m);
-  o.ctx.strokeStyle = cor || "#d4af37";
-  o.ctx.lineWidth = 3;
-  o.ctx.strokeRect(b.x, b.y, b.width, b.height);
-  if(texto && !ptCanteiroLimpo()){
-    o.ctx.fillStyle = cor || "#d4af37";
-    var fs = Math.max(14, Math.round(o.m.dw * 0.045));
-    o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
-    var ty = (b.y - 8 > fs) ? b.y - 8 : b.y + b.height + fs + 4;
-    if(ty > o.m.dh - 4) ty = o.m.dh - 4;
-    var tx = Math.max(4, Math.min(b.x + 4, o.m.dw - o.ctx.measureText(texto).width - 8));
-    o.ctx.fillStyle = "rgba(2,6,23,.72)";
-    o.ctx.fillRect(tx - 4, ty - fs - 3, o.ctx.measureText(texto).width + 8, fs + 8);
-    o.ctx.fillStyle = cor || "#d4af37";
-    o.ctx.fillText(texto, tx, ty);
-  }
+/* ===== v32 mira facial (igual reconhecimento facial) =====
+   Nada de oval/retângulo fixo na tela. Sem rosto: só quatro cantinhos
+   discretos pulsando no centro ("buscando"). Achou o rosto: a mira voa
+   até ele com movimento suave (interpolação a cada quadro), crava nos
+   cantos ao redor do rosto e muda de cor: dourado = confirmando,
+   verde = reconhecido (cantos apertam), vermelho = não reconhecido.
+   No canteiro, nenhum texto na frente; no individual/RH o nome aparece
+   discreto abaixo da mira e o motivo fica na linha abaixo do vídeo. */
+var ptMira = null;        /* {x,y,w,h,alpha} posição atual desenhada */
+var ptMiraAlvo = null;    /* {x,y,w,h,cor,texto,apertar} destino */
+var ptMiraRaf = null;
+var ptMiraBuscando = false;
+function ptMiraParar(){
+  ptMira = null; ptMiraAlvo = null; ptMiraBuscando = false;
+  if(ptMiraRaf){ cancelAnimationFrame(ptMiraRaf); ptMiraRaf = null; }
 }
-/* Guia fixo: aparece sempre que a câmera está ligada e nenhum rosto foi
-   detectado, para o usuário saber onde colocar o rosto. */
-function desenharGuia(suave){
-  if(ptCanteiroLimpo()) suave = true; /* v25: oval mínimo, sem texto na frente */
+window.__ptMiraParar = ptMiraParar;
+function ptMiraCantos(ctx, x, y, w, h, cor, alpha, espessura){
+  var c = Math.max(14, Math.min(w, h) * 0.28);   /* comprimento do canto */
+  var r = Math.min(18, c * 0.55);                /* curva do canto */
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = cor;
+  ctx.lineWidth = espessura || 4;
+  ctx.lineCap = "round";
+  ctx.shadowColor = "rgba(2,6,23,.55)";
+  ctx.shadowBlur = 6;
+  var cantos = [
+    [x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]
+  ];
+  cantos.forEach(function(k){
+    var cx = k[0], cy = k[1], sx = k[2], sy = k[3];
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * c, cy);
+    ctx.lineTo(cx + sx * r, cy);
+    ctx.quadraticCurveTo(cx, cy, cx, cy + sy * r);
+    ctx.lineTo(cx, cy + sy * c);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+function ptMiraDesenhar(){
+  ptMiraRaf = null;
   var o = prepararOverlay();
-  if(!o) return false;
-  var dw = o.m.dw, dh = o.m.dh;
-  var gw = Math.min(dw * 0.62, dh * 0.5);
-  var gh = gw * 1.25;
-  if(gh > dh * 0.66){ gh = dh * 0.66; gw = gh / 1.25; }
-  var gx = (dw - gw) / 2, gy = (dh - gh) / 2;
-  o.ctx.strokeStyle = suave ? "rgba(212,175,55,.45)" : "#d4af37";
-  o.ctx.lineWidth = suave ? 2 : 3;
-  o.ctx.setLineDash([10, 8]);
-  o.ctx.beginPath();
-  if(o.ctx.ellipse) o.ctx.ellipse(dw / 2, dh / 2, gw / 2, gh / 2, 0, 0, Math.PI * 2);
-  else o.ctx.strokeRect(gx, gy, gw, gh);
-  o.ctx.stroke();
-  o.ctx.setLineDash([]);
-  if(suave) return true;
-  var fs = Math.max(13, Math.round(dw * 0.042));
-  o.ctx.fillStyle = "#d4af37";
-  o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
-  o.ctx.textAlign = "center";
-  var ty = (gy + gh + fs + 8 <= dh - 4) ? gy + gh + fs + 8 : gy - 8;
-  if(ty < fs) ty = fs;
-  o.ctx.fillText(ptGuiaMsg || "Enquadre o rosto aqui no centro", dw / 2, ty);
-  o.ctx.textAlign = "left";
+  if(!o){ ptMira = null; ptMiraAlvo = null; return; }
+  var ctx = o.ctx, dw = o.m.dw, dh = o.m.dh;
+  var continuar = false;
+  if(ptMiraAlvo){
+    if(!ptMira){
+      /* nasce um pouco maior e fecha sobre o rosto: efeito "cravar" */
+      var a0 = ptMiraAlvo, folga = 0.35;
+      ptMira = { x: a0.x - a0.w * folga / 2, y: a0.y - a0.h * folga / 2,
+                 w: a0.w * (1 + folga), h: a0.h * (1 + folga), alpha: 0 };
+    }
+    var k = 0.32; /* suavidade do perseguir (0..1 por quadro) */
+    ptMira.x += (ptMiraAlvo.x - ptMira.x) * k;
+    ptMira.y += (ptMiraAlvo.y - ptMira.y) * k;
+    ptMira.w += (ptMiraAlvo.w - ptMira.w) * k;
+    ptMira.h += (ptMiraAlvo.h - ptMira.h) * k;
+    ptMira.alpha = Math.min(1, ptMira.alpha + 0.18);
+    ptMiraCantos(ctx, ptMira.x, ptMira.y, ptMira.w, ptMira.h,
+                 ptMiraAlvo.cor, ptMira.alpha, ptMiraAlvo.apertar ? 5 : 4);
+    if(ptMiraAlvo.texto && !ptCanteiroLimpo()){
+      var fs = Math.max(13, Math.round(dw * 0.04));
+      ctx.save();
+      ctx.globalAlpha = ptMira.alpha;
+      ctx.font = "bold " + fs + "px system-ui, sans-serif";
+      var tw = ctx.measureText(ptMiraAlvo.texto).width;
+      var tx = Math.max(4, Math.min(ptMira.x + (ptMira.w - tw) / 2, dw - tw - 8));
+      var ty = ptMira.y + ptMira.h + fs + 10;
+      if(ty > dh - 6) ty = Math.max(fs + 4, ptMira.y - 10);
+      ctx.fillStyle = "rgba(2,6,23,.66)";
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(tx - 8, ty - fs - 4, tw + 16, fs + 12, 999);
+      else ctx.rect(tx - 8, ty - fs - 4, tw + 16, fs + 12);
+      ctx.fill();
+      ctx.fillStyle = ptMiraAlvo.cor;
+      ctx.fillText(ptMiraAlvo.texto, tx, ty);
+      ctx.restore();
+    }
+    continuar = true; /* segue viva enquanto houver rosto (persegue movimento) */
+  } else if(ptMira && ptMira.alpha > 0.02){
+    ptMira.alpha *= 0.78; /* rosto sumiu: mira apaga suave, sem pular */
+    ptMiraCantos(ctx, ptMira.x, ptMira.y, ptMira.w, ptMira.h, "#d4af37", ptMira.alpha, 4);
+    continuar = true;
+  } else {
+    ptMira = null;
+    if(ptMiraBuscando && pontoStream){
+      /* buscando: cantinhos pequenos pulsando no centro, bem discretos */
+      var pulso = 1 + Math.sin(Date.now() / 420) * 0.07;
+      var bw = Math.min(dw * 0.42, dh * 0.34) * pulso, bh = bw * 1.22;
+      ptMiraCantos(ctx, (dw - bw) / 2, (dh - bh) / 2, bw, bh,
+                   "#d4af37", ptCanteiroLimpo() ? 0.4 : 0.55, 3);
+      continuar = true;
+    }
+  }
+  if(continuar && pontoStream) ptMiraRaf = requestAnimationFrame(ptMiraDesenhar);
+}
+function ptMiraAgendar(){
+  if(!ptMiraRaf) ptMiraRaf = requestAnimationFrame(ptMiraDesenhar);
+}
+function desenharCaixa(box, cor, texto){
+  var m = medidasVideo();
+  if(!m || !box) return;
+  var b = caixaParaTela(box, m);
+  var reconhecidoCor = (cor === "#16a34a");
+  /* folga ao redor do rosto; ao reconhecer os cantos apertam ("cravou") */
+  var folgaX = b.width * (reconhecidoCor ? 0.10 : 0.16);
+  var folgaY = b.height * (reconhecidoCor ? 0.08 : 0.13);
+  ptMiraBuscando = false;
+  ptMiraAlvo = {
+    x: b.x - folgaX, y: b.y - folgaY,
+    w: b.width + folgaX * 2, h: b.height + folgaY * 2,
+    cor: cor || "#d4af37", texto: texto || "", apertar: reconhecidoCor
+  };
+  ptMiraAgendar();
+}
+/* Sem rosto detectado: nada fixo grande na tela — só a busca discreta.
+   O motivo (perto/longe/sem cadastro) vai na linha abaixo do vídeo,
+   fora da câmera, e no canteiro não aparece texto nenhum na frente. */
+function desenharGuia(suave){
+  ptMiraAlvo = null;
+  ptMiraBuscando = true;
+  ptMiraAgendar();
   return true;
 }
 function pararDeteccaoComErro(msg){
@@ -1930,9 +2009,9 @@ async function detectarUmaVez(){
       if(!ativos.length) ptGuiaMsg = "Nenhum rosto válido cadastrado ainda. Cadastre a foto em Funcionários antes de bater o ponto.";
       else if(dets && dets.length){
         var bb=dets[0].detection.box;
-        ptGuiaMsg = (bb.width/vw>0.78||bb.height/vh>0.82) ? "Rosto perto demais: afaste um pouco o celular até caber no oval." :
-          (bb.width/vw<0.16) ? "Rosto longe: aproxime um pouco até preencher o oval." : "Centralize o rosto no oval";
-      } else ptGuiaMsg = "Não vi o rosto: afaste um pouco, fique de frente no oval e melhore a luz.";
+        ptGuiaMsg = (bb.width/vw>0.78||bb.height/vh>0.82) ? "Rosto perto demais: afaste um pouco o celular." :
+          (bb.width/vw<0.16) ? "Rosto longe: aproxime um pouco da câmera." : "Centralize o rosto na tela";
+      } else ptGuiaMsg = "Não vi o rosto: afaste um pouco, fique de frente para a câmera e melhore a luz.";
       if(!semRostoDesde) semRostoDesde = Date.now();
       window.__ptSemRostoEm = Date.now();
       if(Date.now() - semRostoDesde >= 500){
@@ -1967,7 +2046,7 @@ async function detectarUmaVez(){
          fila rápida; faixa limítrofe pede 2ª leitura do mesmo rosto. */
       var margemOk = (match.segundaDistancia == null || !isFinite(match.segundaDistancia) || (match.segundaDistancia - match.distancia) >= 0.04);
       if(!caixaCentralizada(det.detection.box, vw, vh)){
-        reconhecido = null; ptGuiaMsg = "Centralize o rosto no oval";
+        reconhecido = null; ptGuiaMsg = "Centralize o rosto na tela";
         desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
       } else if(!margemOk && candidatoVezes < 3){
         reconhecido = null;
@@ -1996,13 +2075,13 @@ async function detectarUmaVez(){
         desenharCaixa(det.detection.box, "#16a34a", matchMedia.funcionario.nome + " ✓");
       } else {
         candidatoId = null; candidatoVezes = 0; reconhecido = null;
-        ptGuiaMsg = "Confirmando rosto... fique de frente no oval";
+        ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera";
         desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
       }
     } else if(!caixaCentralizada(det.detection.box, vw, vh)){
       /* Rosto real fora do centro: orienta em vez de "não reconhecido". */
       candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
-      ptGuiaMsg = "Centralize o rosto no oval";
+      ptGuiaMsg = "Centralize o rosto na tela";
       desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
     } else {
       candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
@@ -2013,9 +2092,9 @@ async function detectarUmaVez(){
           ptGuiaMsg = "Quase reconheceu " + cand.funcionario.nome + ". Melhore a luz e centralize; se repetir, recadastre a foto dele em Funcionários.";
       } else { pertoId = null; pertoVezes = 0; }
       if(det.detection.box.width/vw>0.78||det.detection.box.height/vh>0.82)
-        ptGuiaMsg = "Rosto perto demais: afaste um pouco até caber no oval para reconhecer.";
+        ptGuiaMsg = "Rosto perto demais: afaste um pouco para reconhecer.";
       else if(det.detection.box.width/vw<0.16)
-        ptGuiaMsg = "Rosto longe: aproxime um pouco até preencher o oval.";
+        ptGuiaMsg = "Rosto longe: aproxime um pouco da câmera.";
       else if(!ptGuiaMsg)
         ptGuiaMsg = "Vi o rosto, mas não bateu com nenhum cadastro. Fique de frente, melhore a luz; se repetir, recadastre a foto em Funcionários.";
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
@@ -2071,7 +2150,7 @@ function atualizarReconhecido(){
   }
   btn.title = "";
   if(!reconhecido){
-    box.innerHTML = '<p style="color:#64748b">' + esc(ptGuiaMsg || "Coloque o rosto no centro do oval...") + '</p>';
+    box.innerHTML = '<p style="color:#64748b;font-size:13px;margin:6px 0 0">' + esc(ptGuiaMsg || "Olhe para a câmera...") + '</p>';
     btn.disabled = true;
     proxEl.textContent = "";
     return;
@@ -4477,11 +4556,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v31"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v32"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v31</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v32</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4963,7 +5042,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v31 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v32 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5020,7 +5099,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v31";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v32";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5030,7 +5109,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v31")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v32")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
