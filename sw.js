@@ -1,5 +1,5 @@
-/* Controle de Ponto — MK Audiovisual — service worker v4 */
-const CACHE_NAME = "controle-de-ponto-v4";
+/* Controle de Ponto — MK Audiovisual — service worker v5 */
+const CACHE_NAME = "controle-de-ponto-v5";
 const APP_SHELL = [
     "./",
     "./index.html",

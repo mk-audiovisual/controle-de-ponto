@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v4</title>
+<title>Controle de Ponto — MK v5</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -759,12 +759,20 @@ function estadoVazio(){
 }
 var state = estadoVazio();
 function salvarEstado(){
-  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch(e){}
+  var ok=false;
+  try {
+    var anterior=localStorage.getItem(STATE_KEY);
+    if(anterior){ try{JSON.parse(anterior);localStorage.setItem(STATE_KEY+"-backup",anterior);}catch(e2){} }
+    localStorage.setItem(STATE_KEY, JSON.stringify(state)); ok=true;
+  } catch(e){ try{localStorage.setItem("pt-storage-erro-v5",String(e&&e.message||e));}catch(e3){} }
   try { if(window.__ptSbOnLocalChange) window.__ptSbOnLocalChange(); } catch(e){}
+  try { if(window.__ptDurableSave) window.__ptDurableSave(); } catch(e){}
+  return ok;
 }
 function carregarEstado(){
   try {
     var raw = localStorage.getItem(STATE_KEY);
+    try{ if(raw) JSON.parse(raw); }catch(eRaw){ raw = localStorage.getItem(STATE_KEY+"-backup"); }
     if(raw){
       var s = JSON.parse(raw);
       if(s && Array.isArray(s.employees) && Array.isArray(s.records)){
@@ -2300,7 +2308,13 @@ $("pt-btn-exportar").addEventListener("click", function(){
     records: window.PT.state.records,
     closures: window.PT.state.closures,
     profiles: window.PT.state.profiles || [],
-    requests: window.PT.state.requests || []
+    requests: window.PT.state.requests || [],
+    filas: {
+      principal: JSON.parse(localStorage.getItem("pt-sb-outbox-v1") || "[]"),
+      exclusoes: JSON.parse(localStorage.getItem("pt-sb-exc-outbox-v1") || "[]"),
+      extras: JSON.parse(localStorage.getItem("pt-v4-outbox-v1") || "[]"),
+      mapa: JSON.parse(localStorage.getItem("pt-sb-map-v1") || "{}")
+    }
   };
   var blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
   var a = document.createElement("a");
@@ -2323,14 +2337,31 @@ $("pt-arquivo-backup").addEventListener("change", function(){
       if(!dados || (!Array.isArray(dados.employees) && !Array.isArray(dados.records))){
         throw new Error("formato");
       }
-      if(Array.isArray(dados.employees)) window.PT.state.employees = dados.employees;
-      if(Array.isArray(dados.records)) window.PT.state.records = dados.records;
-      if(Array.isArray(dados.closures)) window.PT.state.closures = dados.closures;
-      if(Array.isArray(dados.profiles)) window.PT.state.profiles = dados.profiles;
-      if(Array.isArray(dados.requests)) window.PT.state.requests = dados.requests;
+      ["employees","records","closures","profiles","requests"].forEach(function(k){
+        if(!Array.isArray(dados[k])) return;
+        if(!Array.isArray(window.PT.state[k])) window.PT.state[k]=[];
+        dados[k].forEach(function(item){
+          if(!item||!item.id) return;
+          var idx=-1; window.PT.state[k].forEach(function(x,i){if(String(x.id)===String(item.id))idx=i;});
+          if(idx<0) window.PT.state[k].push(item);
+          else if(Date.parse(item.atualizadoEm||item.criadoEm||0)>Date.parse(window.PT.state[k][idx].atualizadoEm||window.PT.state[k][idx].criadoEm||0)){
+            var atual=window.PT.state[k][idx];
+            if(k==="employees"){ if(!item.foto&&atual.foto)item.foto=atual.foto; if(!item.descritor&&atual.descritor)item.descritor=atual.descritor; }
+            window.PT.state[k][idx]=item;
+          }
+        });
+      });
+      if(dados.filas){
+        [["pt-sb-outbox-v1",dados.filas.principal],["pt-sb-exc-outbox-v1",dados.filas.exclusoes],["pt-v4-outbox-v1",dados.filas.extras]].forEach(function(par){
+          if(!Array.isArray(par[1])) return;
+          var atual=[]; try{atual=JSON.parse(localStorage.getItem(par[0])||"[]");}catch(e){}
+          par[1].forEach(function(x){ var id=x&&(x.id||(x.table+":"+x.key)); if(!atual.some(function(y){return (y.id||(y.table+":"+y.key))===id;})) atual.push(x); });
+          try{localStorage.setItem(par[0],JSON.stringify(atual));}catch(e){}
+        });
+      }
       window.PT.salvar();
       preencherSelectsFuncionarios();
-      mostrarMsg($("pt-msg-backup"), "Backup importado. Confira os dados e sincronize.", "sucesso");
+      mostrarMsg($("pt-msg-backup"), "Backup mesclado sem apagar os dados atuais. Confira e sincronize.", "sucesso");
     } catch(e){
       mostrarMsg($("pt-msg-backup"), "Arquivo inválido. Use um backup exportado por este sistema.", "erro");
     }
@@ -2788,7 +2819,14 @@ function applyRemoteRow(t, r){
   var localTs = 0;
   if(idx >= 0){ localTs = Date.parse(list[idx].atualizadoEm || list[idx].criadoEm || "") || 0; }
   if(idx < 0){ list.push(row); return true; }
-  if(remoteTs > localTs){ list[idx] = row; return true; }
+  if(remoteTs > localTs){
+    if(t.key === "employees"){
+      if(!row.foto && list[idx].foto) row.foto = list[idx].foto;
+      if(!row.descritor && list[idx].descritor) row.descritor = list[idx].descritor;
+    }
+    if(t.key === "records" && !row.fotoVerificacao && list[idx].fotoVerificacao) row.fotoVerificacao = list[idx].fotoVerificacao;
+    list[idx] = row; return true;
+  }
   return false;
 }
 function applyExclusaoRow(r){
@@ -2797,7 +2835,12 @@ function applyExclusaoRow(r){
   if(!localKey || !window.PT || !window.PT.state) return false;
   var keyOf = EXC_KEYOF[r.tipo];
   var before = (window.PT.state[localKey] || []).length;
-  window.PT.state[localKey] = (window.PT.state[localKey] || []).filter(function(x){ return String(keyOf(x)) !== String(r.item_id); });
+  var excTs = Date.parse(r.criado_em || r.updated_at || "") || 0;
+  window.PT.state[localKey] = (window.PT.state[localKey] || []).filter(function(x){
+    if(String(keyOf(x)) !== String(r.item_id)) return true;
+    var localTs = Date.parse(x.atualizadoEm || x.criadoEm || "") || 0;
+    return localTs > excTs; /* edição posterior à exclusão nunca é apagada pela lápide antiga */
+  });
   var map = getMap();
   var t = tableOf(localKey);
   if(t && map[t.table]){ delete map[t.table][String(r.item_id)]; setMap(map); }
@@ -2813,7 +2856,8 @@ function flushOutbox(){
       return fetchTimeout(SB_URL + "/rest/v1/" + entry.table, { method: "POST", headers: headersUpsert(), body: JSON.stringify(entry.row) }, 8000)
         .then(function(r){ if(!r.ok) throw new Error("http " + r.status); })
         .then(function(){
-          var cur = getOutbox().filter(function(o){ return !(o.table === entry.table && String(o.key) === String(entry.key)); });
+          var enviado = JSON.stringify(entry.row);
+          var cur = getOutbox().filter(function(o){ return !(o.table === entry.table && String(o.key) === String(entry.key) && JSON.stringify(o.row) === enviado); });
           setOutbox(cur);
         })
         .catch(function(){ /* fica na fila para a próxima tentativa */ });
@@ -2832,13 +2876,26 @@ function flushOutbox(){
   });
   return chain;
 }
+function pullPaged(urlBase){
+  var all=[], offset=0;
+  function passo(){
+    var sep = urlBase.indexOf("?") === -1 ? "?" : "&";
+    return fetchTimeout(urlBase + sep + "limit=1000&offset=" + offset, { headers: headers() }, 15000)
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function(rows){
+        rows = rows || []; all = all.concat(rows);
+        if(rows.length === 1000){ offset += 1000; return passo(); }
+        return all;
+      });
+  }
+  return passo();
+}
 function pullAll(){
   var changed = false;
   var chain = Promise.resolve();
   TABLES.forEach(function(t){
     chain = chain.then(function(){
-      return fetchTimeout(SB_URL + "/rest/v1/" + t.table + "?select=*&limit=1000&order=atualizado_em.desc", { headers: headers() }, 10000)
-        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      return pullPaged(SB_URL + "/rest/v1/" + t.table + "?select=*&order=atualizado_em.desc")
         .then(function(rows){
           (rows || []).forEach(function(r){ if(applyRemoteRow(t, r)) changed = true; });
           var map = getMap();
@@ -2851,8 +2908,7 @@ function pullAll(){
     });
   });
   chain = chain.then(function(){
-    return fetchTimeout(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&limit=1000&order=criado_em.desc", { headers: headers() }, 10000)
-      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    return pullPaged(SB_URL + "/rest/v1/exp_exclusoes?sistema=eq." + APP + "&select=*&order=criado_em.desc")
       .then(function(rows){ (rows || []).forEach(function(r){ if(applyExclusaoRow(r)) changed = true; }); })
       .catch(function(){});
   });
@@ -3031,7 +3087,7 @@ async function syncExtra(){
     for(var i=0;i<out.length;i++){
       var e=out[i];
       var r=await fetch(SB_URL+"/rest/v1/"+e.table,{method:"POST",headers:headers(true),body:JSON.stringify(e.row)});
-      if(r.ok){out=out.filter(function(x){return !(x.table===e.table&&x.id===e.id)});setLs(OUT_KEY,out)}
+      if(r.ok){var enviado=JSON.stringify(e.row);out=ls(OUT_KEY,[]).filter(function(x){return !(x.table===e.table&&x.id===e.id&&JSON.stringify(x.row)===enviado)});setLs(OUT_KEY,out)}
     }
     var specs=[["pt_employee_profiles","profiles"],["pt_point_requests","requests"]];
     for(var j=0;j<specs.length;j++){
@@ -3272,11 +3328,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v4"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v5"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v4</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v5</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -3414,5 +3470,141 @@ else setTimeout(start,300);
 })();
 </script>
 
+
+<script>
+/* ===== v5 dados seguros: IndexedDB + persistência + recuperação =====
+   localStorage continua compatível; IndexedDB guarda snapshot completo
+   (estado + filas) e a cópia anterior. Atualização/logout/SW não apagam. */
+(function(){
+"use strict";
+var DB="controle-ponto-duravel-v5", STORE="snapshots", timer=null, saving=false, again=false;
+function idb(){
+  return new Promise(function(resolve,reject){
+    if(!window.indexedDB){reject(new Error("sem IndexedDB"));return;}
+    var req=indexedDB.open(DB,1);
+    req.onupgradeneeded=function(){req.result.createObjectStore(STORE);};
+    req.onsuccess=function(){resolve(req.result);};
+    req.onerror=function(){reject(req.error);};
+  });
+}
+function tx(mode,fn){
+  return idb().then(function(db){
+    return new Promise(function(resolve,reject){
+      var t=db.transaction(STORE,mode), st=t.objectStore(STORE), out;
+      fn(st,function(v){out=v;});
+      t.oncomplete=function(){db.close();resolve(out);};
+      t.onerror=function(){db.close();reject(t.error);};
+      t.onabort=function(){db.close();reject(t.error);};
+    });
+  });
+}
+function getKey(k){return tx("readonly",function(st,done){var r=st.get(k);r.onsuccess=function(){done(r.result||null);};});}
+function snapshot(){
+  function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch(e){return f;}}
+  return {versao:5,salvoEm:new Date().toISOString(),
+    state:JSON.parse(JSON.stringify(window.PT&&window.PT.state||{})),
+    filas:{principal:ls("pt-sb-outbox-v1",[]),exclusoes:ls("pt-sb-exc-outbox-v1",[]),extras:ls("pt-v4-outbox-v1",[]),mapa:ls("pt-sb-map-v1",{})},
+    quiosque:ls("pt-quiosque-v1",null)};
+}
+function counts(snap){
+  var st=snap&&snap.state||{};
+  return ["employees","records","closures","profiles","requests"].reduce(function(n,k){return n+(Array.isArray(st[k])?st[k].length:0);},0);
+}
+async function saveNow(){
+  if(saving){again=true;return;}
+  saving=true;
+  try{
+    var snap=snapshot();
+    if(counts(snap)===0){
+      var atual=await getKey("atual").catch(function(){return null;});
+      if(atual&&counts(atual)>0){saving=false;return;} /* nunca grava vazio por cima */
+    }
+    await tx("readwrite",function(st){
+      var r=st.get("atual");
+      r.onsuccess=function(){ if(r.result) st.put(r.result,"anterior"); st.put(snap,"atual"); };
+    });
+    try{localStorage.removeItem("pt-storage-erro-v5");}catch(e){}
+  }catch(e){
+    try{localStorage.setItem("pt-storage-erro-v5",String(e&&e.message||e));}catch(e2){}
+  }
+  saving=false;
+  if(again){again=false;schedule();}
+}
+function schedule(){clearTimeout(timer);timer=setTimeout(saveNow,250);}
+window.__ptDurableSave=schedule;
+function ts(x){return Date.parse(x&&(x.atualizadoEm||x.criadoEm||x.registradoEm)||0)||0;}
+function mergeState(snap){
+  if(!snap||!snap.state||!window.PT)return false;
+  var changed=false;
+  ["employees","records","closures","profiles","requests"].forEach(function(k){
+    if(!Array.isArray(snap.state[k]))return;
+    if(!Array.isArray(window.PT.state[k]))window.PT.state[k]=[];
+    snap.state[k].forEach(function(item){
+      if(!item||!item.id)return;
+      var idx=-1;window.PT.state[k].forEach(function(x,i){if(String(x.id)===String(item.id))idx=i;});
+      if(idx<0){window.PT.state[k].push(item);changed=true;}
+      else if(ts(item)>ts(window.PT.state[k][idx])){
+        var atual=window.PT.state[k][idx];
+        if(k==="employees"){if(!item.foto&&atual.foto)item.foto=atual.foto;if(!item.descritor&&atual.descritor)item.descritor=atual.descritor;}
+        if(k==="records"&&!item.fotoVerificacao&&atual.fotoVerificacao)item.fotoVerificacao=atual.fotoVerificacao;
+        window.PT.state[k][idx]=item;changed=true;
+      }else if(k==="employees"){
+        var a=window.PT.state[k][idx];
+        if(!a.foto&&item.foto){a.foto=item.foto;changed=true;}
+        if(!a.descritor&&item.descritor){a.descritor=item.descritor;changed=true;}
+      }
+    });
+  });
+  if(snap.filas){
+    [["pt-sb-outbox-v1",snap.filas.principal],["pt-sb-exc-outbox-v1",snap.filas.exclusoes],["pt-v4-outbox-v1",snap.filas.extras]].forEach(function(par){
+      if(!Array.isArray(par[1]))return;
+      var atual=[];try{atual=JSON.parse(localStorage.getItem(par[0])||"[]");}catch(e){}
+      par[1].forEach(function(x){
+        var id=x&&(x.id||(x.table+":"+x.key));
+        var i=-1;atual.forEach(function(y,j){if((y.id||(y.table+":"+y.key))===id)i=j;});
+        if(i<0){atual.push(x);changed=true;}
+        else if(JSON.stringify(atual[i])!==JSON.stringify(x)&&ts(x.row||x)>ts(atual[i].row||atual[i])){atual[i]=x;changed=true;}
+      });
+      try{localStorage.setItem(par[0],JSON.stringify(atual));}catch(e){}
+    });
+  }
+  return changed;
+}
+async function restore(){
+  try{
+    if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();
+  }catch(e){}
+  try{
+    var atual=await getKey("atual");
+    var changed=mergeState(atual);
+    if(!atual||counts(atual)===0){
+      var anterior=await getKey("anterior");
+      changed=mergeState(anterior)||changed;
+    }
+    if(changed){
+      try{localStorage.setItem("pt-state-v1",JSON.stringify(window.PT.state));}catch(e){}
+      /* reenfileira tudo recuperado: upsert é idempotente e garante envio */
+      try{localStorage.removeItem("pt-sb-map-v1");}catch(e){}
+      try{
+        var extras=[];try{extras=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]");}catch(e){}
+        (window.PT.state.profiles||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_employee_profiles"&&y.id===x.id);});extras.push({table:"pt_employee_profiles",id:x.id,row:{id:x.id,dados:x,atualizado_em:x.atualizadoEm}});});
+        (window.PT.state.requests||[]).forEach(function(x){extras=extras.filter(function(y){return !(y.table==="pt_point_requests"&&y.id===x.id);});extras.push({table:"pt_point_requests",id:x.id,row:{id:x.id,funcionario_id:x.funcionarioId,data:x.data,status:x.status,dados:x,atualizado_em:x.atualizadoEm}});});
+        localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(extras));
+      }catch(e){}
+      if(window.__ptSbOnLocalChange)window.__ptSbOnLocalChange();
+      ["__ptPreencherSelects","__ptRenderFuncionarios","__ptRenderRegistros","__ptRenderFechamentos","__ptRenderHoje","__ptAtualizarReconhecido","__ptV4Render"].forEach(function(f){try{if(window[f])window[f]();}catch(e){}});
+      if(window.__ptSbCycle)window.__ptSbCycle(false);
+      if(window.__ptV4Sync)window.__ptV4Sync();
+    }
+  }catch(e){}
+  schedule();
+}
+window.addEventListener("online",function(){schedule();});
+document.addEventListener("visibilitychange",function(){if(document.hidden)saveNow();});
+window.addEventListener("pagehide",function(){saveNow();});
+setInterval(schedule,15000);
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",restore);else restore();
+})();
+</script>
 </body>
 </html>
