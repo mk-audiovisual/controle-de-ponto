@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v23</title>
+<title>Controle de Ponto — MK v24</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -261,6 +261,36 @@ body.pt-v6-individual #pt-v6-sair-individual{display:block}
 body.pt-kiosk #pt-localizacao-tempo-real,body.pt-v6-individual #pt-localizacao-tempo-real{background:rgba(2,6,23,.58);color:#fff}
 #pt-localizacao-permitir{margin-top:7px;border:0;border-radius:999px;padding:8px 14px;background:#d4af37;color:#111;font-weight:800;cursor:pointer}
 .pt-loc-rh{font-size:12px;color:#475569;line-height:1.45}
+
+/* ===== v24 tela limpa do canteiro/quiosque =====
+   Pedido do usuário: nenhuma informação na frente nesse módulo.
+   Só câmera em tela cheia, guia oval mínimo, UM botão discreto
+   ligar/desligar câmera e confirmação breve ao bater.
+   Título, relógio, data, localização, textos, reconhecido, próxima
+   batida, tipo manual e botões de registrar somem SÓ no canteiro
+   (body.pt-kiosk). Individual/RH mantêm tudo. Localização e sync
+   continuam funcionando por trás, só não aparecem. */
+#pt-kiosk-confirm{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 64px);z-index:30;max-width:92vw;background:rgba(2,6,23,.82);color:#fff;border:1px solid rgba(123,228,149,.8);border-radius:999px;padding:12px 20px;font-size:18px;font-weight:800;text-align:center;pointer-events:none;backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pt-kiosk-confirm.mostrar{display:block}
+body.pt-kiosk header,body.pt-kiosk nav,body.pt-kiosk footer,
+body.pt-kiosk #aba-ponto>.cartao:nth-of-type(2),
+body.pt-kiosk #aba-ponto .cartao:first-child>h2,
+body.pt-kiosk #aba-ponto .cartao:first-child>p,
+body.pt-kiosk .pt-v4-hero,body.pt-kiosk .pt-v4-clock,body.pt-kiosk .pt-v4-date,body.pt-kiosk #pt-v6-sair-individual,
+body.pt-kiosk #pt-localizacao-tempo-real,
+body.pt-kiosk #pt-aviso-camera,
+body.pt-kiosk #pt-reconhecido,body.pt-kiosk #pt-proximo,
+body.pt-kiosk label[for="pt-tipo-manual"],body.pt-kiosk #pt-tipo-manual,
+body.pt-kiosk #pt-btn-bater,body.pt-kiosk #pt-btn-extra,
+body.pt-kiosk #pt-msg-ponto,body.pt-kiosk #pt-btn-sair-modo,
+body.pt-kiosk #pt-v4-admin-exit,body.pt-kiosk #mk-sync-pill,
+body.pt-kiosk #mkFaceToast,body.pt-kiosk #mkFaceLoginBox{display:none!important}
+body.pt-kiosk main{max-width:none;padding:0;margin:0}
+body.pt-kiosk #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:#000;padding:0;box-shadow:none}
+body.pt-kiosk #pt-video-wrap{position:fixed;inset:0;width:100dvw;height:100dvh;max-width:none;max-height:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;box-shadow:none;background:#000;z-index:1}
+body.pt-kiosk #aba-ponto .btn-linha{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:20;margin:0;flex-wrap:nowrap}
+body.pt-kiosk #pt-btn-camera,body.pt-kiosk #pt-btn-camera-off{border:1px solid rgba(255,255,255,.45);background:rgba(2,6,23,.62);color:#fff;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:800;backdrop-filter:blur(8px);flex:none;min-width:0}
+body.pt-kiosk #pt-btn-camera:disabled,body.pt-kiosk #pt-btn-camera-off:disabled{display:none}
 </style>
 </head>
 <body>
@@ -518,6 +548,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     <button type="button" class="btn btn-verde btn-grande" id="pt-btn-bater" disabled>✓ Registrar batida</button>
     <button type="button" class="btn btn-dourado btn-grande" id="pt-btn-extra" style="display:none">🌙 Registrar saída hora extra</button>
     <div id="pt-msg-ponto"></div>
+    <div id="pt-kiosk-confirm" role="status" aria-live="polite"></div>
   </div>
   <div class="cartao">
     <h2>Batidas de hoje</h2>
@@ -978,6 +1009,23 @@ function dataBr(iso){
   return (p.length === 3) ? p[2] + "/" + p[1] + "/" + p[0] : iso;
 }
 function horaCurta(h){ return String(h || "").slice(0, 5); }
+function ptCanteiroLimpo(){
+  try{ return document.body.classList.contains("pt-kiosk") || localStorage.getItem("pt-quiosque-v1") === "1"; }
+  catch(e){ return false; }
+}
+var ptKioskConfirmTimer = null;
+function mostrarConfirmacaoCanteiro(texto){
+  if(!ptCanteiroLimpo()) return;
+  var el = $("pt-kiosk-confirm");
+  if(!el) return;
+  el.textContent = texto;
+  el.classList.add("mostrar");
+  if(ptKioskConfirmTimer) clearTimeout(ptKioskConfirmTimer);
+  ptKioskConfirmTimer = setTimeout(function(){
+    el.classList.remove("mostrar"); el.textContent = "";
+  }, 2600);
+}
+window.__ptConfirmacaoCanteiro = mostrarConfirmacaoCanteiro;
 function mostrarMsg(el, texto, tipo){
   if(!el) return;
   el.className = tipo || "";
@@ -1574,7 +1622,7 @@ function desenharCaixa(box, cor, texto){
   o.ctx.strokeStyle = cor || "#d4af37";
   o.ctx.lineWidth = 3;
   o.ctx.strokeRect(b.x, b.y, b.width, b.height);
-  if(texto){
+  if(texto && !ptCanteiroLimpo()){
     o.ctx.fillStyle = cor || "#d4af37";
     var fs = Math.max(14, Math.round(o.m.dw * 0.045));
     o.ctx.font = "bold " + fs + "px system-ui, sans-serif";
@@ -1590,6 +1638,7 @@ function desenharCaixa(box, cor, texto){
 /* Guia fixo: aparece sempre que a câmera está ligada e nenhum rosto foi
    detectado, para o usuário saber onde colocar o rosto. */
 function desenharGuia(suave){
+  if(ptCanteiroLimpo()) suave = true; /* v24: oval mínimo, sem texto na frente */
   var o = prepararOverlay();
   if(!o) return false;
   var dw = o.m.dw, dh = o.m.dh;
@@ -1999,7 +2048,7 @@ async function registrarBatidaInterna(tipoForcado){
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
   var jaTem = window.PT.state.records.some(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; });
-  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); atualizarReconhecido(); return; }
+  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); mostrarConfirmacaoCanteiro("✓ " + f.nome + " — já registrado " + horaAgoraCurta()); atualizarReconhecido(); return; }
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
   btn.disabled = true; btnExtra.disabled = true;
@@ -2049,6 +2098,7 @@ async function registrarBatidaInterna(tipoForcado){
   else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
+  mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + horaCurta(rec.hora));
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
@@ -4123,11 +4173,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v23"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v24"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v23</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v24</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -4136,7 +4186,7 @@ function inject(){
   }
   var ponto=document.querySelector("#aba-ponto .cartao");
   if(ponto&&!$("pt-v4-clock")){
-    var hero=document.createElement("div");hero.style.cssText="text-align:center;margin:8px 0 14px";
+    var hero=document.createElement("div");hero.className="pt-v4-hero";hero.style.cssText="text-align:center;margin:8px 0 14px";
     hero.innerHTML='<div class="pt-v4-clock" id="pt-v4-clock">--:--:--</div><div class="pt-v4-date" id="pt-v4-date"></div><p style="margin-top:8px">Olhe para a câmera: reconheceu, o ponto é registrado na hora.</p>';
     ponto.insertBefore(hero,ponto.children[2]||null);
   }
@@ -4187,6 +4237,17 @@ function bind(){
   $("pt-v4-mode-admin").onclick=function(){if(!isAdminSession()){alert("Área restrita ao Admin RH.");return}document.body.classList.remove("pt-employee");showTab("relatorios")};
   $("pt-v4-mode-kiosk").onclick=function(){if(!isAdminSession()){alert("Somente o Admin RH pode ativar o quiosque.");return}if(confirm("Ativar o quiosque permanente neste aparelho? Para sair será necessária a senha do administrador."))enterKiosk()};
   $("pt-v4-admin-exit").onclick=function(){$("pt-v4-exit").classList.add("aberto");setTimeout(function(){$("pt-v4-exit-login").focus()},100)};
+  /* v24 tela limpa: sem botão Admin na frente do canteiro. O administrador
+     sai tocando 5 vezes no canto superior esquerdo (abre o mesmo login). */
+  var tapsAdmin=0,tapsAdminEm=0;
+  document.addEventListener("click",function(e){
+    if(!kioskOn())return;
+    if(e.clientX>72||e.clientY>72)return;
+    var agora=Date.now();
+    if(agora-tapsAdminEm>3000)tapsAdmin=0;
+    tapsAdminEm=agora;tapsAdmin++;
+    if(tapsAdmin>=5){tapsAdmin=0;$("pt-v4-exit").classList.add("aberto");setTimeout(function(){$("pt-v4-exit-login").focus()},100)}
+  },true);
   $("pt-v4-exit-cancel").onclick=function(){$("pt-v4-exit").classList.remove("aberto")};
   $("pt-v4-exit-confirm").onclick=exitKiosk;
   var conf=$("pt-conf-quiosque");
@@ -4594,7 +4655,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v23 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v24 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -4651,7 +4712,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v23";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v24";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -4661,7 +4722,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v23")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v24")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
