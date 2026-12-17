@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK</title>
+<title>Controle de Ponto — MK v4</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -195,9 +195,64 @@ footer{color:#64748b}
 #pt-modal-sair{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:20px}
 #pt-modal-sair .caixa{background:#fff;border-radius:16px;padding:20px;max-width:360px;width:100%}
 #pt-modal-sair h3{margin:0 0 8px}
+
+/* ===== v4 profissional ===== */
+body{background:radial-gradient(900px 500px at 15% -10%,#26365f 0,transparent 60%),radial-gradient(800px 450px at 100% 0,#5b4512 0,transparent 55%),#eef2f7}
+header{position:relative;overflow:hidden}header:after{content:"";position:absolute;inset:auto -20% -55px;height:70px;background:radial-gradient(closest-side,rgba(245,215,110,.35),transparent);pointer-events:none}
+.pt-v4-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;position:relative;z-index:2}
+.pt-v4-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid rgba(245,215,110,.7);background:rgba(10,15,30,.72);color:#f5d76e;font-size:12px;font-weight:800}
+.pt-v4-btn{border:1px solid rgba(245,215,110,.75);background:rgba(212,175,55,.16);color:#fff;border-radius:999px;padding:8px 12px;font-weight:800;cursor:pointer}
+.pt-v4-btn:hover{background:rgba(212,175,55,.3)}
+.pt-v4-clock{font-size:34px;font-weight:900;letter-spacing:1px;color:#0b1220;line-height:1}.pt-v4-date{color:#64748b;font-size:13px;margin-top:4px}
+.cartao{border-radius:20px;border-color:#dbe3ef;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+nav{box-shadow:0 8px 24px rgba(15,23,42,.08)}nav button{border-radius:999px}nav button.ativo{background:linear-gradient(135deg,#f5d76e,#d4af37)}
+#pt-video-wrap{border:3px solid rgba(212,175,55,.85);box-shadow:0 18px 45px rgba(15,23,42,.25);border-radius:24px;background:radial-gradient(circle at 50% 35%,#24365f,#020617 72%)}
+.pt-v4-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.pt-v4-mini{background:#f8fafc;border:1px solid #dbe3ef;border-radius:16px;padding:13px}.pt-v4-mini b{font-size:22px;display:block}.pt-v4-mini span{font-size:12px;color:#64748b}
+.pt-v4-checks{max-height:230px;overflow:auto;border:1px solid #dbe3ef;border-radius:14px;padding:10px;background:#fff}.pt-v4-checks label{display:flex;gap:9px;align-items:center;margin:7px 0;font-weight:600}
+.tag.falta{background:#fee2e2;color:#991b1b}.tag.pendente{background:#fef3c7;color:#92400e}.tag.aprovada{background:#dcfce7;color:#14532d}.tag.recusada{background:#e2e8f0;color:#475569}
+#pt-v4-admin-exit{display:none;position:fixed;right:14px;bottom:14px;z-index:9999;border:1px solid rgba(255,255,255,.35);background:rgba(2,6,23,.72);color:#fff;border-radius:999px;padding:10px 14px;font-weight:800;backdrop-filter:blur(8px)}
+body.pt-kiosk{overflow:hidden;background:#020617}body.pt-kiosk header,body.pt-kiosk nav,body.pt-kiosk footer,body.pt-kiosk #aba-ponto>.cartao:nth-of-type(2),body.pt-kiosk #pt-btn-sair-modo{display:none!important}
+body.pt-kiosk main{max-width:none;padding:0}body.pt-kiosk #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;background:radial-gradient(900px 600px at 50% -10%,#2b3d6b,transparent 65%),linear-gradient(180deg,#0b1220,#020617);color:#fff;padding:18px}
+body.pt-kiosk .pt-v4-clock{color:#fff}body.pt-kiosk .pt-v4-date{color:#cbd5e1}body.pt-kiosk #aba-ponto h2{color:#f5d76e;font-size:28px}body.pt-kiosk #aba-ponto p{color:#cbd5e1}body.pt-kiosk #pt-video-wrap{max-width:min(94vw,620px);max-height:58dvh}body.pt-kiosk #pt-reconhecido .nome{color:#fff;font-size:32px}body.pt-kiosk #pt-proximo{color:#e2e8f0}body.pt-kiosk #pt-v4-admin-exit{display:block}
+body.pt-employee nav,body.pt-employee #aba-funcionarios,body.pt-employee #aba-registros,body.pt-employee #aba-relatorios,body.pt-employee #aba-configuracoes{display:none!important}
+.pt-v4-modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,.78);align-items:center;justify-content:center;padding:16px}.pt-v4-modal.aberto{display:flex}.pt-v4-box{width:min(94vw,440px);max-height:94dvh;overflow:auto;background:linear-gradient(180deg,#16213a,#0b1220);color:#fff;border:1px solid rgba(245,215,110,.7);border-radius:22px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.6)}.pt-v4-box h2{color:#f5d76e;margin:0 0 8px}.pt-v4-box video{width:100%;border-radius:16px;background:#000}.pt-v4-box ol{line-height:1.55;color:#e2e8f0}
+@media(max-width:640px){.pt-v4-clock{font-size:28px}header h1{font-size:18px}}
 </style>
 </head>
 <body>
+<script>
+/* Guia por voz formal — voz avocado_v2:vdc_5723_pt_br */
+(function(){
+"use strict";
+var files={bemVindo:"gravacoes/bem-vindo.mp3",enquadre:"gravacoes/enquadre-rosto.mp3",aguardando:"gravacoes/aguardando-rosto.mp3",confirmando:"gravacoes/confirmando-rosto.mp3",reconhecido:"gravacoes/reconhecido.mp3",registrado:"gravacoes/ponto-registrado.mp3",desconhecido:"gravacoes/desconhecido.mp3",offline:"gravacoes/offline-salvo.mp3",sincronizado:"gravacoes/sincronizado.mp3",diaCompleto:"gravacoes/dia-completo.mp3",jaRegistrado:"gravacoes/ja-registrado.mp3",erroCamera:"gravacoes/erro-camera.mp3"};
+var audios={},last={},queue=[],playing=false,unlocked=false;
+Object.keys(files).forEach(function(k){var a=new Audio(files[k]);a.preload="auto";audios[k]=a});
+function enabled(){try{return localStorage.getItem("pt-voz-v1")!=="0"}catch(e){return true}}
+function unlock(){if(unlocked)return;unlocked=true;Object.keys(audios).forEach(function(k){try{audios[k].load()}catch(e){}});next()}
+document.addEventListener("pointerdown",unlock,{once:false});document.addEventListener("keydown",unlock);
+function next(){
+ if(playing||!queue.length||!enabled())return;
+ var item=queue.shift(),a=audios[item.name];if(!a)return;
+ playing=true;a.currentTime=0;
+ var done=function(){playing=false;a.onended=null;a.onerror=null;next()};
+ a.onended=done;a.onerror=done;
+ var pr=a.play();if(pr&&pr.catch)pr.catch(function(){playing=false;setTimeout(next,300)});
+}
+window.__ptVoz=function(name,cooldownSec,key){
+ if(!enabled()||!audios[name])return;
+ var k=key||name,now=Date.now(),cd=(cooldownSec||10)*1000;
+ if(last[k]&&now-last[k]<cd)return;last[k]=now;
+ queue=queue.filter(function(x){return x.key!==k});queue.push({name:name,key:k});if(queue.length>3)queue=queue.slice(-3);next();
+};
+window.__ptVozLigada=enabled;
+window.__ptVozAlternar=function(){var on=!enabled();try{localStorage.setItem("pt-voz-v1",on?"1":"0")}catch(e){}if(!on){queue=[];Object.keys(audios).forEach(function(k){try{audios[k].pause()}catch(e){}});playing=false}else{unlock();window.__ptVoz("bemVindo",5,"voz-ligada")}return on};
+var pendingBefore=0;
+function pending(){var n=0;["pt-sb-outbox-v1","pt-sb-exc-outbox-v1","pt-v4-outbox-v1"].forEach(function(k){try{n+=(JSON.parse(localStorage.getItem(k)||"[]")).length}catch(e){}});return n}
+setInterval(function(){var n=pending();if(pendingBefore>0&&n===0&&navigator.onLine)window.__ptVoz("sincronizado",60);pendingBefore=n},3000);
+window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offline",60)});
+})();
+</script>
+
 
 <div id="mk-gate" role="dialog" aria-label="Acesso restrito">
   <div class="mk-box" id="mk-gate-check">
@@ -700,7 +755,7 @@ async function sha256hex(str){
 
 /* ---------------- estado local ---------------- */
 function estadoVazio(){
-  return { employees: [], records: [], closures: [], criadoEm: agoraISO() };
+  return { employees: [], records: [], closures: [], profiles: [], requests: [], criadoEm: agoraISO() };
 }
 var state = estadoVazio();
 function salvarEstado(){
@@ -715,6 +770,8 @@ function carregarEstado(){
       if(s && Array.isArray(s.employees) && Array.isArray(s.records)){
         state = s;
         if(!Array.isArray(state.closures)) state.closures = [];
+        if(!Array.isArray(state.profiles)) state.profiles = [];
+        if(!Array.isArray(state.requests)) state.requests = [];
       }
     }
   } catch(e){}
@@ -1042,6 +1099,7 @@ var pontoTimer = null;
 var reconhecido = null; /* { funcionario, distancia, confianca } */
 var reconhecidoFoto = null;
 var detectando = false;
+var candidatoId = null, candidatoVezes = 0;
 
 function avisoCamera(html, tipo){
   var el = $("pt-aviso-camera");
@@ -1089,10 +1147,12 @@ async function ligarCameraPonto(){
     $("pt-btn-camera").disabled = true;
     $("pt-btn-camera-off").disabled = false;
     avisoCamera("");
+    if(window.__ptVoz)window.__ptVoz("bemVindo",60);
     desenharGuia();
     iniciarDeteccao();
   } catch(e){
     faceErro = "Não consegui abrir a câmera. Verifique a permissão do navegador e tente de novo.";
+    if(window.__ptVoz)window.__ptVoz("erroCamera",30);
     avisoCamera(faceErro, "erro");
     $("pt-btn-camera").disabled = false;
     atualizarReconhecido();
@@ -1213,6 +1273,8 @@ async function detectarUmaVez(){
     if(!det || !det.descriptor){
       reconhecido = null;
       reconhecidoFoto = null;
+      candidatoId = null; candidatoVezes = 0;
+      if(window.__ptVoz)window.__ptVoz("enquadre",25);
       desenharGuia();
       atualizarReconhecido();
       return;
@@ -1221,11 +1283,20 @@ async function detectarUmaVez(){
     var ativos = window.PT.state.employees.filter(function(e){ return e.ativo !== false && e.descritor && e.descritor.length; });
     var match = P.melhorCorrespondencia(desc, ativos);
     if(match){
-      reconhecido = match;
-      desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome);
+      if(candidatoId === match.funcionario.id) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
+      if(candidatoVezes >= 2){
+        reconhecido = match;
+        desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome + " ✓");
+      } else {
+        reconhecido = null;
+        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
+        if(window.__ptVoz)window.__ptVoz("confirmando",12,"confirmando:"+match.funcionario.id);
+      }
     } else {
+      candidatoId = null; candidatoVezes = 0;
       reconhecido = null;
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
+      if(window.__ptVoz)window.__ptVoz("desconhecido",20);
     }
     atualizarReconhecido();
   } catch(e){
@@ -1257,6 +1328,7 @@ function registrosHojeDe(funcionarioId){
   return window.PT.state.records.filter(function(r){ return r.funcionarioId === funcionarioId && r.data === hoje; });
 }
 function atualizarReconhecido(){
+  window.__ptReconhecidoAtual = reconhecido;
   var box = $("pt-reconhecido");
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
@@ -1278,11 +1350,13 @@ function atualizarReconhecido(){
   }
   var f = reconhecido.funcionario;
   var conf = Math.round((reconhecido.confianca || 0) * 100);
+  if(window.__ptVoz)window.__ptVoz("reconhecido",45,"reconhecido:"+f.id);
   box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
   var hoje = registrosHojeDe(f.id);
   var prox = P.proximoTipo(hoje);
   if(prox === null){
     proxEl.innerHTML = "Dia completo: todas as batidas de hoje já foram registradas.";
+    if(window.__ptVoz)window.__ptVoz("diaCompleto",90,"dia-completo:"+f.id);
     btn.disabled = true;
     return;
   }
@@ -1335,6 +1409,8 @@ async function registrarBatida(tipoForcado){
   if(!reconhecido){ return; }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
+  var jaTem = window.PT.state.records.some(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; });
+  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); atualizarReconhecido(); return; }
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
   btn.disabled = true; btnExtra.disabled = true;
@@ -1358,6 +1434,7 @@ async function registrarBatida(tipoForcado){
   var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + ".";
   if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
+  if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
   atualizarReconhecido();
@@ -1576,9 +1653,9 @@ function iniciarAssinatura(){
   assCanvas.height = Math.round(150 * dpr);
   assCtx = assCanvas.getContext("2d");
   if(!assCtx) return;
-  assCtx.lineWidth = 2 * dpr;
+  assCtx.lineWidth = 2.2 * dpr;
   assCtx.lineCap = "round";
-  assCtx.strokeStyle = "#111827";
+  assCtx.strokeStyle = "#173a9e";
   function pos(e){
     var r = assCanvas.getBoundingClientRect();
     var t = (e.touches && e.touches[0]) || e;
@@ -2221,7 +2298,9 @@ $("pt-btn-exportar").addEventListener("click", function(){
     exportadoEm: new Date().toISOString(),
     employees: window.PT.state.employees,
     records: window.PT.state.records,
-    closures: window.PT.state.closures
+    closures: window.PT.state.closures,
+    profiles: window.PT.state.profiles || [],
+    requests: window.PT.state.requests || []
   };
   var blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
   var a = document.createElement("a");
@@ -2247,6 +2326,8 @@ $("pt-arquivo-backup").addEventListener("change", function(){
       if(Array.isArray(dados.employees)) window.PT.state.employees = dados.employees;
       if(Array.isArray(dados.records)) window.PT.state.records = dados.records;
       if(Array.isArray(dados.closures)) window.PT.state.closures = dados.closures;
+      if(Array.isArray(dados.profiles)) window.PT.state.profiles = dados.profiles;
+      if(Array.isArray(dados.requests)) window.PT.state.requests = dados.requests;
       window.PT.salvar();
       preencherSelectsFuncionarios();
       mostrarMsg($("pt-msg-backup"), "Backup importado. Confira os dados e sincronize.", "sucesso");
@@ -2786,6 +2867,7 @@ function maybeRender(){
     if(window.__ptRenderHoje) window.__ptRenderHoje();
     if(window.__ptAtualizarReconhecido) window.__ptAtualizarReconhecido();
     if(window.__ptAtualizarConfSync) window.__ptAtualizarConfSync();
+    if(window.__ptV4Render) window.__ptV4Render();
   } catch(e){}
 }
 function cycle(force){
@@ -2881,6 +2963,454 @@ window.addEventListener("focus", function(){ if(loaded && navigator.onLine){ cyc
     new MutationObserver(function(){ ensureCredit(); }).observe(document.body, {childList:true, subtree:true, characterData:true});
   }
   setInterval(ensureCredit, 5000);
+})();
+</script>
+
+<div id="pt-v4-tutorial" class="pt-v4-modal" role="dialog" aria-modal="true" aria-label="Tutorial do Controle de Ponto">
+  <div class="pt-v4-box">
+    <h2>Aprenda comigo — Controle de Ponto</h2>
+    <video id="pt-v4-video" controls playsinline preload="metadata" src="tutorial-ponto.mp4"></video>
+    <ol>
+      <li>Funcionário: olhe para a câmera e aguarde o reconhecimento.</li>
+      <li>Quiosque: tela cheia permanente; somente o administrador sai com senha.</li>
+      <li>RH: cadastre os dados e a facial de cada funcionário.</li>
+      <li>Admin RH: corrija pontos, trate faltas e aprove solicitações.</li>
+      <li>Gere o cartão individual ou de vários funcionários selecionados.</li>
+      <li>Sem internet, as batidas ficam na fila e sobem quando a conexão voltar.</li>
+    </ol>
+    <button type="button" class="btn btn-dourado btn-grande" id="pt-v4-tutorial-fechar">Fechar tutorial</button>
+  </div>
+</div>
+<div id="pt-v4-exit" class="pt-v4-modal" role="dialog" aria-modal="true" aria-label="Sair do quiosque">
+  <div class="pt-v4-box">
+    <h2>🔒 Área do administrador</h2>
+    <p>Para sair do quiosque, entre com um login de administrador ou RH autorizado.</p>
+    <label for="pt-v4-exit-login" style="color:#e2e8f0">Login</label>
+    <input id="pt-v4-exit-login" autocomplete="username" autocapitalize="off">
+    <label for="pt-v4-exit-pass" style="color:#e2e8f0">Senha</label>
+    <input id="pt-v4-exit-pass" type="password" autocomplete="current-password">
+    <div id="pt-v4-exit-erro" class="erro" style="display:none"></div>
+    <div class="btn-linha">
+      <button type="button" class="btn btn-dourado" id="pt-v4-exit-confirm">Sair do quiosque</button>
+      <button type="button" class="btn btn-cinza" id="pt-v4-exit-cancel">Voltar</button>
+    </div>
+  </div>
+</div>
+<button type="button" id="pt-v4-admin-exit">🔒 Admin</button>
+<script>
+/* ===== Controle de Ponto v4 profissional — camada aditiva =====
+   Mantém pt-state-v1 e as tabelas pt_employees/pt_records/pt_closures.
+   Perfis e solicitações usam tabelas próprias (SQL v4); se ainda não
+   existirem, ficam na fila local sem travar batidas/cadastros atuais. */
+(function(){
+"use strict";
+var APP="controle-de-ponto", SB_URL="https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var OUT_KEY="pt-v4-outbox-v1", SEEN_KEY="pt-v4-requests-seen-v1";
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
+function now(){return new Date().toISOString()}
+function state(){var s=window.PT.state;if(!Array.isArray(s.profiles))s.profiles=[];if(!Array.isArray(s.requests))s.requests=[];return s}
+function save(){window.PT.salvar();renderStatus()}
+function emp(id){return state().employees.filter(function(e){return e.id===id})[0]||null}
+function profile(id){return state().profiles.filter(function(p){return p.id===id})[0]||null}
+function session(){try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");return s&&s.exp>Date.now()?s:null}catch(e){return null}}
+function isAdminSession(){var s=session();return !!(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"||!s.abas||!s.abas.length||s.abas.indexOf("relatorios")!==-1||s.abas.indexOf("funcionarios")!==-1||s.abas.indexOf("configuracoes")!==-1))}
+function headers(up){var h={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};if(up)h.Prefer="return=minimal,resolution=merge-duplicates";return h}
+function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
+function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function queue(table,row){var o=ls(OUT_KEY,[]);o=o.filter(function(x){return !(x.table===table&&x.id===row.id)});o.push({table:table,id:row.id,row:row});setLs(OUT_KEY,o);renderStatus()}
+function queueProfile(p){queue("pt_employee_profiles",{id:p.id,dados:p,atualizado_em:p.atualizadoEm})}
+function queueRequest(r){queue("pt_point_requests",{id:r.id,funcionario_id:r.funcionarioId,data:r.data,status:r.status,dados:r,atualizado_em:r.atualizadoEm})}
+var syncing=false;
+async function syncExtra(){
+  if(syncing||!navigator.onLine)return;syncing=true;
+  try{
+    var out=ls(OUT_KEY,[]);
+    for(var i=0;i<out.length;i++){
+      var e=out[i];
+      var r=await fetch(SB_URL+"/rest/v1/"+e.table,{method:"POST",headers:headers(true),body:JSON.stringify(e.row)});
+      if(r.ok){out=out.filter(function(x){return !(x.table===e.table&&x.id===e.id)});setLs(OUT_KEY,out)}
+    }
+    var specs=[["pt_employee_profiles","profiles"],["pt_point_requests","requests"]];
+    for(var j=0;j<specs.length;j++){
+      var rr=await fetch(SB_URL+"/rest/v1/"+specs[j][0]+"?select=*&limit=1000&order=atualizado_em.desc",{headers:headers(false)});
+      if(!rr.ok)continue;
+      var rows=await rr.json(), list=state()[specs[j][1]], changed=false;
+      (rows||[]).forEach(function(row){
+        var item=row.dados||row, idx=-1;
+        list.forEach(function(x,k){if(x.id===item.id)idx=k});
+        if(idx<0){list.push(item);changed=true}
+        else if(Date.parse(item.atualizadoEm||0)>Date.parse(list[idx].atualizadoEm||0)){list[idx]=item;changed=true}
+      });
+      if(changed){window.PT.salvar();renderAll();notifyNew()}
+    }
+  }catch(e){}
+  syncing=false;renderStatus();
+}
+function pendingCount(){
+  var n=ls(OUT_KEY,[]).length;
+  try{n+=(JSON.parse(localStorage.getItem("pt-sb-outbox-v1")||"[]")).length}catch(e){}
+  try{n+=(JSON.parse(localStorage.getItem("pt-sb-exc-outbox-v1")||"[]")).length}catch(e){}
+  return n;
+}
+function renderStatus(){
+  var el=$("pt-v4-status");if(!el)return;
+  var n=pendingCount();
+  el.textContent=(navigator.onLine?"🟢 Online":"🔴 Offline")+(n?" • "+n+" na fila para enviar":" • tudo enviado");
+  var st=$("pt-sync-status");if(st&&!navigator.onLine)st.textContent="Sem internet — batidas guardadas neste aparelho e enviadas ao reconectar.";
+}
+function clock(){
+  var d=new Date(),c=$("pt-v4-clock"),dt=$("pt-v4-date");
+  if(c)c.textContent=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  if(dt)dt.textContent=d.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"});
+}
+function showTab(tab){
+  document.querySelectorAll("#pt-nav .nav-btn").forEach(function(b){b.classList.toggle("ativo",b.getAttribute("data-tab")===tab)});
+  document.querySelectorAll("section.aba").forEach(function(s){s.classList.toggle("ativa",s.id==="aba-"+tab)});
+  if(tab!=="ponto"&&window.__ptPararCameraPonto)window.__ptPararCameraPonto();
+  if(tab==="relatorios")renderAll();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+var wakeLock=null;
+async function keepAwake(){try{if(navigator.wakeLock&&!wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",function(){wakeLock=null})}}catch(e){}}
+function kioskOn(){try{return localStorage.getItem("pt-quiosque-v1")==="1"}catch(e){return false}}
+function applyKiosk(){
+  var on=kioskOn();document.body.classList.toggle("pt-kiosk",on);
+  if(on){document.body.classList.remove("pt-employee");showTab("ponto");keepAwake();
+    try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");if(s){s.exp=Date.now()+12*3600*1000;localStorage.setItem("mk-sessao-"+APP,JSON.stringify(s))}}catch(e){}
+    setTimeout(autoCamera,700);
+  }
+}
+async function enterKiosk(){
+  try{localStorage.setItem("pt-quiosque-v1","1")}catch(e){}
+  var chk=$("pt-conf-quiosque");if(chk)chk.checked=true;
+  applyKiosk();
+  try{await document.documentElement.requestFullscreen()}catch(e){}
+  keepAwake();autoCamera();
+}
+function autoCamera(){
+  var gate=$("mk-gate"),btn=$("pt-btn-camera");
+  if(!kioskOn()&&!document.body.classList.contains("pt-employee"))return;
+  if(gate&&gate.style.display!=="none")return;
+  if(btn&&!btn.disabled)btn.click();
+}
+document.addEventListener("visibilitychange",function(){if(kioskOn()&&!document.hidden){keepAwake();autoCamera();syncExtra()}});
+window.addEventListener("online",function(){renderStatus();syncExtra();if(window.__ptSbCycle)window.__ptSbCycle(false)});
+window.addEventListener("offline",renderStatus);
+document.addEventListener("contextmenu",function(e){if(kioskOn())e.preventDefault()});
+window.addEventListener("popstate",function(){if(kioskOn()){history.pushState(null,"",location.href);showTab("ponto")}});
+async function sha(str){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));return Array.from(new Uint8Array(b)).map(function(x){return("0"+x.toString(16)).slice(-2)}).join("")}
+function adminRecord(r){
+  if(!r||r.ativo===false)return false;
+  if(r.admin===true||String(r.login||"").toLowerCase()==="claudinho")return true;
+  var abas=null;try{abas=typeof r.abas==="string"?JSON.parse(r.abas):r.abas}catch(e){}
+  var sistemas=String(r.sistemas||"").split(",").map(function(x){return x.trim()});
+  if(sistemas.indexOf(APP)===-1)return false;
+  var list=abas&&abas[APP];
+  return !list||!list.length||list.indexOf("relatorios")!==-1||list.indexOf("funcionarios")!==-1||list.indexOf("configuracoes")!==-1;
+}
+async function exitKiosk(){
+  var login=($("pt-v4-exit-login").value||"").trim().toLowerCase(),pass=$("pt-v4-exit-pass").value||"",err=$("pt-v4-exit-erro");
+  err.style.display="none";
+  if(!login||!pass){err.textContent="Informe login e senha do administrador.";err.style.display="";return}
+  var hash=await sha(login+"|"+pass),reg=null;
+  try{
+    var r=await fetch(SB_URL+"/rest/v1/logins?login=eq."+encodeURIComponent(login)+"&select=login,senha_hash,sistemas,ativo,nome,abas,admin",{headers:headers(false)});
+    if(r.ok){var rows=await r.json();reg=rows&&rows[0]}
+  }catch(e){}
+  if(!reg){var cache=ls("mk-logins-"+APP,[]);reg=cache.filter(function(x){return x.login===login})[0]||null}
+  if(!reg||String(reg.senha_hash||"")!==hash||!adminRecord(reg)){
+    err.textContent="Login sem permissão de administrador/RH ou senha incorreta.";err.style.display="";return;
+  }
+  try{localStorage.setItem("pt-quiosque-v1","0")}catch(e){}
+  var chk=$("pt-conf-quiosque");if(chk)chk.checked=false;
+  $("pt-v4-exit").classList.remove("aberto");
+  if(wakeLock){try{await wakeLock.release()}catch(e){}wakeLock=null}
+  try{if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}
+  applyKiosk();if(window.aplicarPermissoesAbas)window.aplicarPermissoesAbas();showTab("relatorios");
+}
+/* datas/faltas */
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function parseIso(s){var p=String(s).split("-");return new Date(Number(p[0]),Number(p[1])-1,Number(p[2]))}
+function workday(e,dateIso){
+  var p=profile(e.id),dias=(p&&p.dias&&p.dias.length)?p.dias:[1,2,3,4,5];
+  if(p&&p.admissao&&dateIso<p.admissao)return false;
+  return dias.indexOf(parseIso(dateIso).getDay())!==-1;
+}
+function hasPunch(id,date){return state().records.some(function(r){return r.funcionarioId===id&&r.data===date})}
+function approvedAbsence(id,date){return state().requests.some(function(r){return r.funcionarioId===id&&r.data===date&&r.status==="aprovada"&&(r.tipo==="falta_justificada"||r.tipo==="adicionar_falta")})}
+function isAbsence(e,date){
+  var today=iso(new Date());
+  return e.ativo!==false&&date<today&&workday(e,date)&&!hasPunch(e.id,date)&&!approvedAbsence(e.id,date);
+}
+function absencesBetween(start,end){
+  var out=[],d=parseIso(start),fim=parseIso(end);
+  while(d<=fim){var di=iso(d);state().employees.forEach(function(e){if(isAbsence(e,di))out.push({funcionario:e,data:di})});d.setDate(d.getDate()+1)}
+  return out;
+}
+function pendingRequests(){return state().requests.filter(function(r){return r.status==="pendente"})}
+function notifyNew(){
+  var seen=ls(SEEN_KEY,[]),fresh=pendingRequests().filter(function(r){return seen.indexOf(r.id)===-1});
+  if(fresh.length&&"Notification"in window&&Notification.permission==="granted"){
+    try{new Notification("Controle de Ponto — solicitação pendente",{body:fresh.length+" solicitação(ões) aguardando o RH."})}catch(e){}
+  }
+  setLs(SEEN_KEY,pendingRequests().map(function(r){return r.id}));
+}
+function fillEmployeeSelects(){
+  var list=state().employees.slice().sort(function(a,b){return String(a.nome).localeCompare(String(b.nome),"pt-BR")});
+  ["pt-v4-manual-func","pt-v4-req-func"].forEach(function(id){
+    var sel=$(id);if(!sel)return;var v=sel.value;
+    sel.innerHTML=list.map(function(e){return'<option value="'+esc(e.id)+'">'+esc(e.nome)+"</option>"}).join("");
+    if(v)sel.value=v;
+  });
+  var box=$("pt-v4-selected");
+  if(box){
+    var marked={};box.querySelectorAll("input:checked").forEach(function(x){marked[x.value]=true});
+    box.innerHTML=list.length?list.map(function(e){return'<label><input type="checkbox" value="'+esc(e.id)+'" '+(marked[e.id]?"checked":"")+"> "+esc(e.nome)+' <span style="color:#64748b">'+esc(e.cargo||"")+"</span></label>"}).join(""):"<p>Nenhum funcionário cadastrado.</p>";
+  }
+}
+function renderDashboard(){
+  var box=$("pt-v4-dashboard");if(!box)return;
+  var end=new Date();end.setDate(end.getDate()-1);var start=new Date(end);start.setDate(start.getDate()-13);
+  var faltas=absencesBetween(iso(start),iso(end)),pend=pendingRequests();
+  var ativos=state().employees.filter(function(e){return e.ativo!==false}).length;
+  var hoje=iso(new Date()),batidas=state().records.filter(function(r){return r.data===hoje}).length;
+  box.innerHTML='<div class="pt-v4-grid">'+
+    '<div class="pt-v4-mini"><b>'+ativos+'</b><span>funcionários ativos</span></div>'+
+    '<div class="pt-v4-mini"><b>'+batidas+'</b><span>batidas hoje</span></div>'+
+    '<div class="pt-v4-mini"><b>'+faltas.length+'</b><span>faltas automáticas (14 dias)</span></div>'+
+    '<div class="pt-v4-mini"><b>'+pend.length+'</b><span>solicitações aguardando RH</span></div></div>'+
+    (faltas.length?'<h3>Faltas automáticas recentes</h3><ul class="lista">'+faltas.slice(-12).reverse().map(function(f){return'<li><b>'+esc(f.funcionario.nome)+'</b> — '+esc(f.data.split("-").reverse().join("/"))+' <span class="tag falta">FALTA</span><div class="acoes"><button type="button" data-v4-justify="'+esc(f.funcionario.id)+'|'+f.data+'">Justificar falta</button><button type="button" data-v4-manual="'+esc(f.funcionario.id)+'|'+f.data+'">Adicionar ponto manual</button></div></li>'}).join("")+"</ul>":"<p>Nenhuma falta automática nos últimos 14 dias.</p>");
+  box.querySelectorAll("[data-v4-justify]").forEach(function(b){b.onclick=function(){var p=b.getAttribute("data-v4-justify").split("|");createRequest(p[0],p[1],"falta_justificada","","","Justificada pelo Admin RH","aprovada")}});
+  box.querySelectorAll("[data-v4-manual]").forEach(function(b){b.onclick=function(){var p=b.getAttribute("data-v4-manual").split("|");$("pt-v4-manual-func").value=p[0];$("pt-v4-manual-data").value=p[1];$("pt-v4-manual-hora").focus();$("pt-v4-manual-card").scrollIntoView({behavior:"smooth"})}});
+  var nav=document.querySelector('[data-tab="relatorios"]');
+  if(nav)nav.textContent="👑 Admin RH"+(pend.length?" ("+pend.length+")":"");
+}
+function renderRequests(){
+  var box=$("pt-v4-requests");if(!box)return;
+  var list=state().requests.slice().sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
+  box.innerHTML=list.length?'<ul class="lista">'+list.slice(0,40).map(function(r){
+    var e=emp(r.funcionarioId),label=r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada");
+    return'<li><b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(String(r.data).split("-").reverse().join("/"))+
+      (r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(r.status.toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
+      (r.status==="pendente"?'<div class="acoes"><button type="button" data-v4-approve="'+r.id+'">✅ Aprovar</button><button type="button" class="perigo" data-v4-reject="'+r.id+'">Recusar</button></div>':"")+"</li>";
+  }).join("")+"</ul>":"<p>Nenhuma solicitação registrada.</p>";
+  box.querySelectorAll("[data-v4-approve]").forEach(function(b){b.onclick=function(){decide(b.getAttribute("data-v4-approve"),"aprovada")}});
+  box.querySelectorAll("[data-v4-reject]").forEach(function(b){b.onclick=function(){decide(b.getAttribute("data-v4-reject"),"recusada")}});
+}
+function createRequest(funcId,data,tipo,hora,tipoBatida,motivo,status){
+  if(!isAdminSession()&&status==="aprovada"){alert("Somente o Admin RH pode aprovar.");return null}
+  var s=session(),r={id:uid("req"),funcionarioId:funcId,data:data,tipo:tipo,hora:hora||"",tipoBatida:tipoBatida||"",motivo:motivo||"",status:status||"pendente",criadoPor:s?s.nome:"Funcionário",criadoEm:now(),atualizadoEm:now()};
+  state().requests.push(r);save();queueRequest(r);syncExtra();renderAll();notifyNew();return r;
+}
+function decide(id,status){
+  if(!isAdminSession()){alert("Somente o Admin RH pode decidir solicitações.");return}
+  var r=state().requests.filter(function(x){return x.id===id})[0];if(!r)return;
+  r.status=status;r.decididoPor=session()?session().nome:"Admin RH";r.atualizadoEm=now();
+  if(status==="aprovada"&&r.tipo==="corrigir_ponto"&&r.hora&&r.tipoBatida)addManualRecord(r.funcionarioId,r.data,r.hora,r.tipoBatida,r.motivo,false);
+  save();queueRequest(r);syncExtra();renderAll();
+}
+function addManualRecord(funcId,data,hora,tipo,motivo,audit){
+  if(!isAdminSession()){alert("Somente o Admin RH pode corrigir/adicionar ponto manual.");return false}
+  var exists=state().records.some(function(r){return r.funcionarioId===funcId&&r.data===data&&r.tipo===tipo});
+  if(exists){alert("Já existe esta batida neste dia. Edite o registro existente na aba Registros.");return false}
+  state().records.push({id:uid("reg"),funcionarioId:funcId,data:data,hora:hora+":00",tipo:tipo,latitude:null,longitude:null,fotoVerificacao:null,confianca:null,origem:"manual-admin",observacao:motivo||"",registradoEm:now(),atualizadoEm:now()});
+  save();
+  if(audit!==false)createRequest(funcId,data,"corrigir_ponto",hora,tipo,motivo||"Correção manual do Admin RH","aprovada");
+  if(window.__ptRenderRegistros)window.__ptRenderRegistros();
+  if(window.__ptRenderHoje)window.__ptRenderHoje();
+  renderAll();return true;
+}
+function renderAll(){fillEmployeeSelects();renderDashboard();renderRequests();renderStatus();markReportAbsences()}
+function markReportAbsences(){
+  var sel=$("pt-rel-func"),mes=$("pt-rel-mes"),q=$("pt-rel-quinzena"),tbody=document.querySelector("#pt-rel-tabela tbody");
+  if(!sel||!mes||!q||!tbody||!sel.value||!mes.value)return;
+  var e=emp(sel.value);if(!e)return;
+  var p=mes.value.split("-"),range=window.PT_PURE.quinzenaRange(Number(p[0]),Number(p[1]),q.value);
+  var count=0;
+  tbody.querySelectorAll("tr").forEach(function(tr){
+    var day=tr.children[0]&&tr.children[0].textContent.trim().padStart(2,"0");
+    var date=range.inicio.slice(0,8)+day;
+    if(isAbsence(e,date)){count++;tr.style.background="#fee2e2";if(tr.children[1])tr.children[1].innerHTML='<span class="tag falta">FALTA</span>'}
+    else if(approvedAbsence(e.id,date)&&!hasPunch(e.id,date)){tr.style.background="#fef3c7";if(tr.children[1])tr.children[1].innerHTML='<span class="tag pendente">JUSTIFICADA</span>'}
+  });
+  var box=$("pt-v4-report-absences");
+  if(box)box.innerHTML=count?'<div class="erro"><b>'+count+' falta(s) automática(s)</b> neste período. Somente o Admin RH pode justificar ou corrigir.</div>':'<div class="sucesso">Nenhuma falta automática neste período.</div>';
+}
+async function selectedPdf(){
+  var ids=Array.from(document.querySelectorAll("#pt-v4-selected input:checked")).map(function(x){return x.value});
+  if(!ids.length){alert("Selecione pelo menos um funcionário.");return}
+  if(!window.jspdf){
+    await new Promise(function(res,rej){var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  }
+  var mes=$("pt-v4-card-mes").value,q=$("pt-v4-card-quinzena").value;
+  if(!mes){alert("Escolha o mês.");return}
+  var p=mes.split("-"),dias=window.PT_PURE.diasDaQuinzena(Number(p[0]),Number(p[1]),q),range=window.PT_PURE.quinzenaRange(Number(p[0]),Number(p[1]),q);
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  ids.forEach(function(id,idx){
+    if(idx)doc.addPage();
+    var e=emp(id),prof=profile(id)||{},total=0,extras=0,faltas=0;
+    doc.setFillColor(11,18,32);doc.rect(0,0,210,28,"F");doc.setTextColor(245,215,110);doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("MK AUDIOVISUAL — CARTÃO DE PONTO",14,12);
+    doc.setFontSize(11);doc.setTextColor(255,255,255);doc.text((e?e.nome:"")+" • "+(e?e.cargo:"")+(prof.matricula?" • Matrícula "+prof.matricula:""),14,21);
+    doc.setTextColor(30,41,59);doc.setFontSize(10);doc.text("Período: "+range.inicio.split("-").reverse().join("/")+" a "+range.fim.split("-").reverse().join("/"),14,36);
+    var y=46,cols=[14,28,55,82,109,136,163,190],heads=["Dia","Entrada","Saída almoço","Retorno","Saída","Horas","Extras/Falta"];
+    doc.setFontSize(8);heads.forEach(function(h,i){doc.text(h,cols[i],y)});y+=4;doc.line(14,y,196,y);y+=6;
+    dias.forEach(function(date){
+      var regs=state().records.filter(function(r){return r.funcionarioId===id&&r.data===date}),by={};regs.forEach(function(r){by[r.tipo]=String(r.hora||"").slice(0,5)});
+      var calc=window.PT_PURE.calcularHorasDia(regs);total+=calc.trabalhadasMin;extras+=calc.extrasMin;
+      var falta=e&&isAbsence(e,date);if(falta)faltas++;
+      var vals=[date.slice(8,10),by.entrada||"--:--",by.saida_almoco||"--:--",by.retorno_almoco||"--:--",by.saida||by.saida_hora_extra||"--:--",window.PT_PURE.formatarDuracao(calc.trabalhadasMin),falta?"FALTA":window.PT_PURE.formatarDuracao(calc.extrasMin)];
+      if(falta)doc.setTextColor(185,28,28);else doc.setTextColor(30,41,59);
+      vals.forEach(function(v,i){doc.text(String(v),cols[i],y)});y+=6;
+    });
+    doc.setTextColor(30,41,59);doc.setFontSize(11);doc.text("Total: "+window.PT_PURE.formatarDuracao(total)+" • Extras: "+window.PT_PURE.formatarDuracao(extras)+" • Faltas: "+faltas,14,y+8);
+    doc.line(55,y+30,155,y+30);doc.setFontSize(9);doc.text("Assinatura do funcionário",105,y+36,{align:"center"});
+    doc.setFontSize(8);doc.setTextColor(100,116,139);doc.text("Desenvolvido por Claudinho Maceió",14,287);
+  });
+  doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
+}
+function inject(){
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v4"});
+  var header=document.querySelector("header");
+  if(header&&!$("pt-v4-bar")){
+    var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
+    bar.innerHTML='<span class="pt-v4-pill">v4</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+      '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
+      '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
+      '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
+      '<button type="button" class="pt-v4-btn" id="pt-v4-voice">🔊 Voz</button><span class="pt-v4-pill" id="pt-v4-status">Verificando conexão...</span>';
+    header.appendChild(bar);
+  }
+  var ponto=document.querySelector("#aba-ponto .cartao");
+  if(ponto&&!$("pt-v4-clock")){
+    var hero=document.createElement("div");hero.style.cssText="text-align:center;margin:8px 0 14px";
+    hero.innerHTML='<div class="pt-v4-clock" id="pt-v4-clock">--:--:--</div><div class="pt-v4-date" id="pt-v4-date"></div><p style="margin-top:8px">Aproxime o rosto, aguarde a confirmação e registre o ponto.</p>';
+    ponto.insertBefore(hero,ponto.children[2]||null);
+  }
+  var ativo=document.querySelector('label:has(#pt-func-ativo)');
+  if(ativo&&!$("pt-v4-profile-fields")){
+    var f=document.createElement("div");f.id="pt-v4-profile-fields";
+    f.innerHTML='<h3>Dados profissionais</h3><div class="pt-v4-grid">'+
+      '<div><label>Matrícula</label><input id="pt-v4-matricula" autocomplete="off"></div>'+
+      '<div><label>Departamento / setor</label><input id="pt-v4-departamento" autocomplete="off"></div>'+
+      '<div><label>Telefone</label><input id="pt-v4-telefone" autocomplete="off"></div>'+
+      '<div><label>E-mail</label><input id="pt-v4-email" type="email" autocomplete="off"></div>'+
+      '<div><label>Data de admissão</label><input id="pt-v4-admissao" type="date"></div>'+
+      '<div><label>Dias de trabalho</label><select id="pt-v4-dias"><option value="1,2,3,4,5">Segunda a sexta</option><option value="1,2,3,4,5,6">Segunda a sábado</option><option value="0,1,2,3,4,5,6">Todos os dias</option></select></div></div>'+
+      '<div class="aviso">Cadastro facial profissional: foto de frente, boa luz, rosto centralizado e sem outra pessoa. O sistema confirma o rosto em duas leituras antes de liberar a batida.</div>';
+    ativo.parentNode.insertBefore(f,ativo);
+  }
+  var rel=$("aba-relatorios");
+  if(rel&&!$("pt-v4-admin-cards")){
+    var wrap=document.createElement("div");wrap.id="pt-v4-admin-cards";
+    var today=iso(new Date()),month=today.slice(0,7);
+    wrap.innerHTML=
+    '<div class="cartao"><h2>👑 Painel Admin RH</h2><p>Faltas automáticas, solicitações e pendências de sincronização em um só lugar.</p><div id="pt-v4-dashboard"></div>'+
+    '<div class="btn-linha"><button type="button" class="btn btn-azul" id="pt-v4-notify">🔔 Ativar notificações neste aparelho</button><button type="button" class="btn btn-cinza" id="pt-v4-sync">🔄 Sincronizar agora</button></div></div>'+
+    '<div class="cartao" id="pt-v4-manual-card"><h2>✍️ Corrigir / adicionar ponto manual</h2><p>Somente Admin RH. Toda correção fica registrada para auditoria.</p>'+
+    '<label>Funcionário</label><select id="pt-v4-manual-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-manual-data" type="date" value="'+today+'"></div><div><label>Hora</label><input id="pt-v4-manual-hora" type="time"></div><div><label>Tipo</label><select id="pt-v4-manual-tipo"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option><option value="saida_hora_extra">Saída hora extra</option></select></div></div>'+
+    '<label>Motivo da correção</label><input id="pt-v4-manual-motivo" placeholder="Ex.: esqueceu de bater / ajuste autorizado"><button type="button" class="btn btn-dourado btn-grande" id="pt-v4-manual-save">Salvar correção manual</button></div>'+
+    '<div class="cartao"><h2>📨 Solicitação de falta / correção</h2><p>O RH recebe a solicitação neste painel e aprova ou recusa. Falta sem batida entra automaticamente como falta; só o Admin RH altera.</p>'+
+    '<label>Funcionário</label><select id="pt-v4-req-func"></select><div class="pt-v4-grid"><div><label>Data</label><input id="pt-v4-req-data" type="date" value="'+today+'"></div><div><label>Tipo de solicitação</label><select id="pt-v4-req-tipo"><option value="falta_justificada">Justificar falta</option><option value="adicionar_falta">Adicionar falta justificada</option><option value="corrigir_ponto">Corrigir ponto</option></select></div><div><label>Hora (correção)</label><input id="pt-v4-req-hora" type="time"></div><div><label>Batida (correção)</label><select id="pt-v4-req-batida"><option value="entrada">Entrada</option><option value="saida_almoco">Saída almoço</option><option value="retorno_almoco">Retorno almoço</option><option value="saida">Saída</option></select></div></div>'+
+    '<label>Motivo</label><input id="pt-v4-req-motivo" placeholder="Descreva o motivo"><button type="button" class="btn btn-azul btn-grande" id="pt-v4-req-save">Enviar solicitação ao RH</button><h3>Solicitações</h3><div id="pt-v4-requests"></div></div>'+
+    '<div class="cartao"><h2>🗂️ Cartões de ponto selecionados</h2><p>Selecione um ou vários funcionários e gere um único PDF, com uma página para cada cartão.</p>'+
+    '<div class="pt-v4-grid"><div><label>Mês</label><input id="pt-v4-card-mes" type="month" value="'+month+'"></div><div><label>Quinzena</label><select id="pt-v4-card-quinzena"><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select></div></div>'+
+    '<label>Funcionários</label><div class="pt-v4-checks" id="pt-v4-selected"></div><div class="btn-linha"><button type="button" class="btn btn-cinza" id="pt-v4-select-all">Selecionar todos</button><button type="button" class="btn btn-vermelho" id="pt-v4-card-pdf">📄 Gerar cartões em PDF</button></div></div>';
+    rel.insertBefore(wrap,rel.firstChild);
+    var result=$("pt-rel-resultado");
+    if(result&&!$("pt-v4-report-absences")){var d=document.createElement("div");d.id="pt-v4-report-absences";result.appendChild(d)}
+  }
+  bind();
+}
+var bound=false;
+function bind(){
+  if(bound)return;bound=true;
+  $("pt-v4-voice").textContent=window.__ptVozLigada&&window.__ptVozLigada()?"🔊 Voz ligada":"🔇 Voz desligada";
+  $("pt-v4-voice").onclick=function(){var on=window.__ptVozAlternar();this.textContent=on?"🔊 Voz ligada":"🔇 Voz desligada"};
+  $("pt-v4-tutorial-btn").onclick=function(){$("pt-v4-tutorial").classList.add("aberto");var v=$("pt-v4-video");if(v)v.play().catch(function(){})};
+  $("pt-v4-tutorial-fechar").onclick=function(){$("pt-v4-tutorial").classList.remove("aberto");var v=$("pt-v4-video");if(v)v.pause()};
+  $("pt-v4-tutorial").addEventListener("click",function(e){if(e.target===this)$("pt-v4-tutorial-fechar").click()});
+  $("pt-v4-mode-employee").onclick=function(){document.body.classList.add("pt-employee");showTab("ponto");setTimeout(autoCamera,400)};
+  $("pt-v4-mode-admin").onclick=function(){if(!isAdminSession()){alert("Área restrita ao Admin RH.");return}document.body.classList.remove("pt-employee");showTab("relatorios")};
+  $("pt-v4-mode-kiosk").onclick=function(){if(!isAdminSession()){alert("Somente o Admin RH pode ativar o quiosque.");return}if(confirm("Ativar o quiosque permanente neste aparelho? Para sair será necessária a senha do administrador."))enterKiosk()};
+  $("pt-v4-admin-exit").onclick=function(){$("pt-v4-exit").classList.add("aberto");setTimeout(function(){$("pt-v4-exit-login").focus()},100)};
+  $("pt-v4-exit-cancel").onclick=function(){$("pt-v4-exit").classList.remove("aberto")};
+  $("pt-v4-exit-confirm").onclick=exitKiosk;
+  var conf=$("pt-conf-quiosque");
+  if(conf)conf.addEventListener("change",function(){if(conf.checked)enterKiosk();else applyKiosk()});
+  var saveBtn=$("pt-btn-salvar-func");
+  if(saveBtn){
+    saveBtn.addEventListener("click",function(e){
+      var nome=($("pt-func-nome").value||"").trim().toLowerCase(),id=$("pt-func-id").value;
+      var dup=state().employees.some(function(x){return x.id!==id&&String(x.nome||"").trim().toLowerCase()===nome});
+      if(dup){e.preventDefault();e.stopImmediatePropagation();alert("Já existe um funcionário com este nome. Cadastro duplicado não foi salvo.")}
+    },true);
+    var pendingProfile=null;
+    saveBtn.addEventListener("click",function(){
+      pendingProfile={id:$("pt-func-id").value,nome:($("pt-func-nome").value||"").trim(),matricula:($("pt-v4-matricula")?$("pt-v4-matricula").value.trim():""),departamento:($("pt-v4-departamento")?$("pt-v4-departamento").value.trim():""),telefone:($("pt-v4-telefone")?$("pt-v4-telefone").value.trim():""),email:($("pt-v4-email")?$("pt-v4-email").value.trim():""),admissao:($("pt-v4-admissao")?$("pt-v4-admissao").value:""),dias:($("pt-v4-dias")?$("pt-v4-dias").value.split(",").map(Number):[1,2,3,4,5])};
+    },true);
+    saveBtn.addEventListener("click",function(){
+      setTimeout(function(){
+        if(!pendingProfile)return;
+        var msgFunc=$("pt-msg-func");if(!msgFunc||msgFunc.textContent.indexOf("Funcionário salvo")!==0)return;
+        var e=pendingProfile.id?emp(pendingProfile.id):state().employees.filter(function(x){return String(x.nome||"").trim().toLowerCase()===pendingProfile.nome.toLowerCase()})[0];
+        if(!e)return;
+        var p={id:e.id,matricula:pendingProfile.matricula,departamento:pendingProfile.departamento,telefone:pendingProfile.telefone,email:pendingProfile.email,admissao:pendingProfile.admissao,dias:pendingProfile.dias,atualizadoEm:now()};
+        var idx=-1;state().profiles.forEach(function(x,i){if(x.id===p.id)idx=i});
+        if(idx>=0)state().profiles[idx]=p;else state().profiles.push(p);
+        save();queueProfile(p);syncExtra();renderAll();
+      },350);
+    });
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-editar]");if(!b)return;
+    setTimeout(function(){var p=profile(b.getAttribute("data-editar"))||{};
+      if($("pt-v4-matricula")){$("pt-v4-matricula").value=p.matricula||"";$("pt-v4-departamento").value=p.departamento||"";$("pt-v4-telefone").value=p.telefone||"";$("pt-v4-email").value=p.email||"";$("pt-v4-admissao").value=p.admissao||"";$("pt-v4-dias").value=(p.dias||[1,2,3,4,5]).join(",")}
+    },100);
+  });
+  $("pt-v4-manual-save").onclick=function(){
+    if(addManualRecord($("pt-v4-manual-func").value,$("pt-v4-manual-data").value,$("pt-v4-manual-hora").value,$("pt-v4-manual-tipo").value,$("pt-v4-manual-motivo").value.trim(),true))alert("Ponto manual salvo e registrado para auditoria.");
+  };
+  $("pt-v4-req-save").onclick=function(){
+    var r=createRequest($("pt-v4-req-func").value,$("pt-v4-req-data").value,$("pt-v4-req-tipo").value,$("pt-v4-req-hora").value,$("pt-v4-req-batida").value,$("pt-v4-req-motivo").value.trim(),"pendente");
+    if(r)alert("Solicitação enviada ao RH.");
+  };
+  $("pt-v4-select-all").onclick=function(){document.querySelectorAll("#pt-v4-selected input").forEach(function(x){x.checked=true})};
+  $("pt-v4-card-pdf").onclick=function(){selectedPdf().catch(function(){alert("Não consegui gerar o PDF. Verifique a internet na primeira vez e tente de novo.")})};
+  $("pt-v4-sync").onclick=function(){syncExtra();if(window.__ptSbCycle)window.__ptSbCycle(true);setTimeout(renderAll,800)};
+  $("pt-v4-notify").onclick=async function(){
+    if(!("Notification"in window)){alert("Este aparelho não suporta notificações do navegador. As solicitações continuam aparecendo no painel Admin RH.");return}
+    var p=await Notification.requestPermission();
+    alert(p==="granted"?"Notificações ativadas neste aparelho.":"Notificações não foram autorizadas. O painel Admin RH continua mostrando as solicitações.");
+  };
+  var montar=$("pt-btn-montar-rel");
+  if(montar)montar.addEventListener("click",function(){setTimeout(markReportAbsences,100)});
+}
+/* batida automática no quiosque/funcionário após reconhecimento estável */
+var autoKey="",autoTimer=null;
+setInterval(function(){
+  clock();renderStatus();
+  var rec=window.__ptReconhecidoAtual,btn=$("pt-btn-bater");
+  var active=kioskOn()||document.body.classList.contains("pt-employee");
+  if(!active||!rec||!btn||btn.disabled){if(autoTimer){clearTimeout(autoTimer);autoTimer=null}return}
+  var tipo=$("pt-tipo-manual").value,key=rec.funcionario.id+"|"+iso(new Date())+"|"+tipo;
+  if(key===autoKey||autoTimer)return;
+  var msg=$("pt-msg-ponto");if(msg){msg.className="aviso";msg.textContent="Reconhecido: "+rec.funcionario.nome+". Registrando "+tipo.replace(/_/g," ")+" em 2 segundos..."}
+  autoTimer=setTimeout(function(){
+    autoTimer=null;
+    if(window.__ptReconhecidoAtual&&window.__ptReconhecidoAtual.funcionario.id===rec.funcionario.id&&!btn.disabled){autoKey=key;btn.click()}
+  },2000);
+},700);
+window.__ptV4Render=renderAll;
+window.__ptV4Sync=syncExtra;
+function start(){inject();clock();renderAll();applyKiosk();syncExtra();notifyNew();
+  if(kioskOn())history.pushState(null,"",location.href);
+  setInterval(function(){syncExtra();if(kioskOn()){keepAwake();autoCamera()}},30000);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,300)});
+else setTimeout(start,300);
 })();
 </script>
 

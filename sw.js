@@ -1,5 +1,5 @@
-/* Controle de Ponto — MK Audiovisual — service worker v3 */
-const CACHE_NAME = "controle-de-ponto-v3";
+/* Controle de Ponto — MK Audiovisual — service worker v4 */
+const CACHE_NAME = "controle-de-ponto-v4";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -8,7 +8,20 @@ const APP_SHELL = [
     "./icon-512.png",
     "./icon-180.png",
     "./icon-144.png",
-    "./icon-512-maskable.png"
+    "./icon-512-maskable.png",
+    "./tutorial-ponto.mp4",
+    "./gravacoes/bem-vindo.mp3",
+    "./gravacoes/enquadre-rosto.mp3",
+    "./gravacoes/aguardando-rosto.mp3",
+    "./gravacoes/confirmando-rosto.mp3",
+    "./gravacoes/reconhecido.mp3",
+    "./gravacoes/ponto-registrado.mp3",
+    "./gravacoes/desconhecido.mp3",
+    "./gravacoes/offline-salvo.mp3",
+    "./gravacoes/sincronizado.mp3",
+    "./gravacoes/dia-completo.mp3",
+    "./gravacoes/ja-registrado.mp3",
+    "./gravacoes/erro-camera.mp3"
 ];
 self.addEventListener("install", (event) => {
     event.waitUntil(
