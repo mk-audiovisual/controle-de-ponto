@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v32</title>
+<title>Controle de Ponto — MK v33</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -538,7 +538,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
 <section class="aba ativa" id="aba-ponto">
   <div class="cartao">
     <h2>Bater o ponto</h2>
-    <p>Olhe para a câmera. Reconheceu, o ponto é registrado na hora, sem espera.</p>
+    <p>Olhe para a câmera, de frente e sozinho no enquadramento. O sistema confirma o rosto em leituras seguidas antes de registrar.</p>
     <div id="pt-localizacao-tempo-real" role="status" aria-live="off"><b>📍 Localização em tempo real</b><span>Buscando o sinal do aparelho…</span></div>
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
@@ -752,7 +752,19 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
    O mesmo bloco é extraído pelo teste em test/teste-puro.js e rodado no Node. */
 (function(){
 "use strict";
-var LIMIAR_RECONHECIMENTO = 0.6;
+/* v33 anti-troca de pessoa: em 18/12/2026 duas pessoas diferentes foram
+   reconhecidas como o mesmo funcionário (confianças 66% e 53%, ou seja,
+   distâncias 0,34 e 0,47 com o limiar antigo de 0,6 e batida forte até
+   0,5 na 1ª leitura). Agora: nenhuma leitura acima de 0,50 conta, a
+   MÉDIA de leituras seguidas precisa ficar <= 0,45, a margem para o 2º
+   colocado é >= 0,08 e rosto sem qualidade (longe/perto/de lado/escuro)
+   nunca bate. Quem é legítimo e fica na faixa 0,42–0,50 confirma com
+   4 leituras boas seguidas; quem fica acima disso é orientado a
+   aproximar/recadastrar e a tentativa recusada vai para o RH. */
+var LIMIAR_RECONHECIMENTO = 0.5;   /* teto de UMA leitura */
+var LIMIAR_FORTE = 0.42;           /* faixa forte: 2 leituras */
+var LIMIAR_MEDIA = 0.45;           /* teto da distância da média */
+var MARGEM_MINIMA = 0.08;          /* distância mínima p/ o 2º colocado */
 var JORNADA_MIN = 480; /* 8 horas por dia */
 var ORDEM_TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida", "entrada_hora_extra", "saida_hora_extra"];
 var ROTULO_TIPO = {
@@ -979,23 +991,80 @@ function mediaDescritores(lista){
 function melhorCandidato(descritor, funcionarios){
   var desc = normalizarDescritor(descritor);
   if(!desc) return null;
-  var melhor = null, melhorDist = Infinity, segundaDist = Infinity;
+  var melhor = null, melhorDist = Infinity, segundaDist = Infinity, segundo = null;
   (funcionarios || []).forEach(function(f){
     if(!f || f.ativo === false) return;
     var templates = descritoresFuncionario(f);
     if(!templates.length) return;
     var d = Math.min.apply(null, templates.map(function(t){ return distanciaEuclidiana(desc, t); }));
-    if(d < melhorDist){ segundaDist = melhorDist; melhorDist = d; melhor = f; }
-    else if(d < segundaDist){ segundaDist = d; }
+    if(d < melhorDist){ segundaDist = melhorDist; segundo = melhor; melhorDist = d; melhor = f; }
+    else if(d < segundaDist){ segundaDist = d; segundo = f; }
   });
   if(!melhor) return null;
   return { funcionario: melhor, distancia: melhorDist, segundaDistancia: segundaDist,
+           segundoFuncionario: segundo,
+           margem: isFinite(segundaDist) ? (segundaDist - melhorDist) : Infinity,
            confianca: Math.max(0, Math.min(1, 1 - melhorDist)) };
 }
-/* Melhor correspondência: devolve null fora do limiar (0,6, NÃO afrouxado). */
+/* Melhor correspondência: devolve null fora do limiar (0,50 na v33). */
 function melhorCorrespondencia(descritor, funcionarios){
   var c = melhorCandidato(descritor, funcionarios);
   return (c && c.distancia <= LIMIAR_RECONHECIMENTO) ? c : null;
+}
+/* Qualidade do rosto na leitura. Sem qualidade não há batida: é o que
+   separa "pessoa parecida de longe/de lado" de leitura confiável.
+   Entrada: score do detector, tamanho relativo da caixa, centro,
+   aspecto e pose pelos olhos/nariz (landmarks). */
+function qualidadeRosto(q){
+  q = q || {};
+  var motivos = [];
+  var score = Number(q.score), lw = Number(q.larguraRel), lh = Number(q.alturaRel);
+  var cx = Number(q.centroX), cy = Number(q.centroY), asp = Number(q.aspecto);
+  if(!isFinite(score) || score < 0.5) motivos.push("luz");
+  if(!isFinite(lw) || lw < 0.18) motivos.push("longe");
+  if(isFinite(lw) && lw > 0.72) motivos.push("perto");
+  if(!isFinite(lh) || lh < 0.20) motivos.push("longe");
+  if(isFinite(lh) && lh > 0.84) motivos.push("perto");
+  if(!isFinite(cx) || cx < 0.30 || cx > 0.70 || !isFinite(cy) || cy < 0.24 || cy > 0.76) motivos.push("centro");
+  if(!isFinite(asp) || asp < 0.52 || asp > 1.30) motivos.push("enquadramento");
+  if(q.desvioNariz != null && (!isFinite(Number(q.desvioNariz)) || Math.abs(Number(q.desvioNariz)) > 0.38)) motivos.push("lado");
+  if(q.inclinacaoOlhos != null && (!isFinite(Number(q.inclinacaoOlhos)) || Math.abs(Number(q.inclinacaoOlhos)) > 0.28)) motivos.push("lado");
+  /* motivos sem repetir, na ordem de orientação */
+  var vistos = {}, lista = [];
+  motivos.forEach(function(m){ if(!vistos[m]){ vistos[m] = true; lista.push(m); } });
+  return { ok: lista.length === 0, motivos: lista };
+}
+/* Decisão anti-troca a partir das leituras seguidas do MESMO candidato.
+   entrada: { distancia, segundaDistancia, distanciaMedia,
+              segundaDistanciaMedia, leituras:[distâncias], qualidadeOk }
+   saída: { acao: reconhecer|confirmar|recusar, motivo, necessarias } */
+function avaliarReconhecimento(e){
+  e = e || {};
+  var dist = Number(e.distancia);
+  var leituras = (e.leituras || []).filter(function(d){ return isFinite(Number(d)); }).map(Number);
+  var n = leituras.length;
+  var margem = isFinite(Number(e.segundaDistancia)) ? Number(e.segundaDistancia) - dist : Infinity;
+  var distMedia = (e.distanciaMedia == null) ? null : Number(e.distanciaMedia);
+  var margemMedia = (distMedia != null && isFinite(Number(e.segundaDistanciaMedia)))
+    ? Number(e.segundaDistanciaMedia) - distMedia : Infinity;
+  if(!e.qualidadeOk) return { acao: "confirmar", motivo: "qualidade", necessarias: 0 };
+  if(!isFinite(dist) || dist > LIMIAR_RECONHECIMENTO)
+    return { acao: "recusar", motivo: "confianca-baixa", necessarias: 0 };
+  var forte = dist <= LIMIAR_FORTE;
+  var necessarias = forte ? 2 : 4;
+  if(margem < MARGEM_MINIMA && !(forte && margem >= 0.04))
+    return { acao: n >= 5 ? "recusar" : "confirmar", motivo: "ambiguo", necessarias: necessarias };
+  if(n < necessarias) return { acao: "confirmar", motivo: "leituras", necessarias: necessarias };
+  var pior = Math.max.apply(null, leituras.slice(-necessarias));
+  if(pior > LIMIAR_RECONHECIMENTO)
+    return { acao: "confirmar", motivo: "instavel", necessarias: necessarias };
+  if(distMedia == null || !isFinite(distMedia))
+    return { acao: "confirmar", motivo: "leituras", necessarias: necessarias };
+  if(distMedia > LIMIAR_MEDIA)
+    return { acao: "recusar", motivo: "confianca-baixa", necessarias: necessarias };
+  if(margemMedia < MARGEM_MINIMA && !(distMedia <= LIMIAR_FORTE && margemMedia >= 0.04))
+    return { acao: "recusar", motivo: "ambiguo", necessarias: necessarias };
+  return { acao: "reconhecer", motivo: "ok", necessarias: necessarias };
 }
 function rotuloTipo(tipo){ return ROTULO_TIPO[tipo] || tipo || ""; }
 function hojeISO(){
@@ -1009,6 +1078,11 @@ function horaAgora(){
 }
 var PURE = {
   LIMIAR_RECONHECIMENTO: LIMIAR_RECONHECIMENTO,
+  LIMIAR_FORTE: LIMIAR_FORTE,
+  LIMIAR_MEDIA: LIMIAR_MEDIA,
+  MARGEM_MINIMA: MARGEM_MINIMA,
+  qualidadeRosto: qualidadeRosto,
+  avaliarReconhecimento: avaliarReconhecimento,
   JORNADA_MIN: JORNADA_MIN,
   ORDEM_TIPOS: ORDEM_TIPOS,
   hhmmParaMin: hhmmParaMin,
@@ -1369,8 +1443,17 @@ async function processarFotoCadastro(imgEl){
      vivo casa com o mais próximo dos dois, sem afrouxar o limiar. */
   var templates = [r.descritor];
   if(rOriginal && P.distanciaEuclidiana(rOriginal.descritor, r.descritor) >= 0.01) templates.push(rOriginal.descritor);
-  var dupFoto = window.PT.state.employees.filter(function(e){ return e.id !== idFoto && P.descritoresFuncionario(e).some(function(d){ return P.distanciaEuclidiana(d, r.descritor) <= 0.6; }); })[0];
+  var dupFoto = window.PT.state.employees.filter(function(e){ return e.id !== idFoto && P.descritoresFuncionario(e).some(function(d){ return P.distanciaEuclidiana(d, r.descritor) <= 0.55; }); })[0];
   fotoAtual = { base64: base64, descritor: r.descritor, descritores: templates };
+  /* v33: recadastro com rosto muito diferente do já cadastrado avisa o RH
+     (pode ser outra pessoa na foto). Não bloqueia: quem decide é o RH. */
+  var empAtual = null;
+  window.PT.state.employees.forEach(function(e){ if(e.id === idFoto) empAtual = e; });
+  if(empAtual && P.descritoresFuncionario(empAtual).length){
+    var distAntigo = Math.min.apply(null, P.descritoresFuncionario(empAtual).map(function(d){ return P.distanciaEuclidiana(d, r.descritor); }));
+    if(distAntigo > 0.55)
+      mostrarMsg($("pt-msg-func"), "Atenção: esta foto parece de OUTRA pessoa, diferente do rosto já cadastrado para " + empAtual.nome + ". Confira antes de salvar.", "erro");
+  }
   if(dupFoto) mostrarMsg($("pt-msg-func"), "Atenção: este rosto já parece cadastrado para " + dupFoto.nome + ". Confira antes de salvar para não duplicar.", "aviso");
   var prev = $("pt-foto-previa");
   prev.src = base64;
@@ -1612,6 +1695,7 @@ var candidatoId = null, candidatoVezes = 0, candidatoEm = 0;
 var leiturasRecentes = []; /* v28: {id, desc, dist, em} p/ média limítrofe */
 var ultimaSegundaPassada = 0, pertoId = null, pertoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
+var recusadoId = null, recusadoAte = 0, ultimaRecusaLogEm = {}; /* v33 */
 var semRostoDesde = 0, guiaMostrado = false;
 var ptGuiaMsg = "";
 
@@ -1944,6 +2028,63 @@ window.__ptMedidasVideo = medidasVideo;
 window.__ptCaixaParaTela = caixaParaTela;
 window.__ptCaixaPlausivel = caixaPlausivel;
 window.__ptCaixaCentralizada = caixaCentralizada;
+/* v33: tentativa recusada perto de um cadastro vai para o RH (aba
+   Confirmações/Admin RH), com foto, distância, margem e motivo, pela
+   mesma fila de solicitações que já sincroniza (pt_point_requests).
+   Status "recusada": não é solicitação pendente nem gera batida.
+   Cooldown de 5 min por funcionário p/ não encher a lista. */
+function registrarTentativaRecusada(cand, motivo, qualidade, leituras){
+  try {
+    if(!cand || !cand.funcionario) return false;
+    var agora = Date.now(), fid = cand.funcionario.id;
+    if(ultimaRecusaLogEm[fid] && agora - ultimaRecusaLogEm[fid] < 5 * 60 * 1000) return false;
+    var jaRecente = (window.PT.state.requests || []).some(function(r){
+      return r && r.tipo === "tentativa_recusada" && r.funcionarioId === fid &&
+        (agora - Date.parse(r.criadoEm || 0)) < 5 * 60 * 1000;
+    });
+    if(jaRecente){ ultimaRecusaLogEm[fid] = agora; return false; }
+    var conf = Math.round((cand.confianca || 0) * 100);
+    var margemTxt = isFinite(cand.margem) ? cand.margem.toFixed(2) : "sem 2º cadastro";
+    var motivoTxt = motivo === "ambiguo"
+      ? "Rosto parecido com mais de um cadastro (margem " + margemTxt + "). Não bateu."
+      : motivo === "qualidade"
+      ? "Rosto sem qualidade para confirmar (longe/perto/de lado/luz). Não bateu."
+      : "Confiança baixa (" + conf + "%). Não bateu — pode ser outra pessoa ou foto de cadastro ruim. Confira a foto e, se for o funcionário, recadastre o rosto dele.";
+    var req = {
+      id: "req-" + agora.toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      funcionarioId: fid, data: P.hojeISO(), tipo: "tentativa_recusada",
+      hora: P.horaAgora().slice(0, 5), tipoBatida: "", status: "recusada",
+      motivo: motivoTxt + " Candidato mais próximo: " + cand.funcionario.nome +
+        " (distância " + cand.distancia.toFixed(2) + ", margem " + margemTxt +
+        (cand.segundoFuncionario ? ", 2º: " + cand.segundoFuncionario.nome : "") +
+        ", leituras: " + (leituras || 0) + ").",
+      fotoVerificacao: fotoVerificacao(),
+      confianca: Math.round((cand.confianca || 0) * 100) / 100,
+      distancia: Math.round(cand.distancia * 1000) / 1000,
+      margem: isFinite(cand.margem) ? Math.round(cand.margem * 1000) / 1000 : null,
+      qualidade: qualidade && qualidade.motivos ? qualidade.motivos.join(",") : "",
+      origem: "reconhecimento-facial", criadoPor: "Reconhecimento facial",
+      criadoEm: new Date(agora).toISOString(), atualizadoEm: new Date(agora).toISOString()
+    };
+    if(!Array.isArray(window.PT.state.requests)) window.PT.state.requests = [];
+    window.PT.state.requests.push(req);
+    ultimaRecusaLogEm[fid] = agora;
+    window.PT.salvar();
+    try {
+      var fila = JSON.parse(localStorage.getItem("pt-v4-outbox-v1") || "[]");
+      fila = fila.filter(function(x){ return !(x.table === "pt_point_requests" && x.id === req.id); });
+      fila.push({ table: "pt_point_requests", id: req.id,
+        row: { id: req.id, funcionario_id: req.funcionarioId, data: req.data,
+               status: req.status, dados: req, atualizado_em: req.atualizadoEm } });
+      localStorage.setItem("pt-v4-outbox-v1", JSON.stringify(fila));
+    } catch(eFila){}
+    try { if(window.__ptV4Sync) window.__ptV4Sync(); } catch(eSync){}
+    try { if(window.__ptV4Render) window.__ptV4Render(); } catch(eRender){}
+    try { if(window.__ptV6Render) window.__ptV6Render(); } catch(eRender6){}
+    return true;
+  } catch(e){ return false; }
+}
+window.__ptRegistrarTentativaRecusada = registrarTentativaRecusada;
 async function detectarUmaVez(){
   if(detectando || !pontoStream) return;
   if(!faceCarregado || !window.faceapi){
@@ -1978,9 +2119,33 @@ async function detectarUmaVez(){
     function avaliar(lista){
       return (lista || []).filter(function(d){ return d && d.descriptor && d.detection; }).map(function(d){
         var desc = Array.from(d.descriptor);
-        var c = centroCaixa(d.detection.box, vw, vh);
+        var b = d.detection.box;
+        var c = centroCaixa(b, vw, vh);
+        /* pose pelos landmarks: nariz fora do meio dos olhos = de lado */
+        var desvioNariz = null, inclinacaoOlhos = null;
+        try {
+          var lm = d.landmarks;
+          if(lm && lm.getLeftEye && lm.getRightEye && lm.getNose){
+            function centroPts(pts){ var x = 0, y = 0; pts.forEach(function(pt){ x += pt.x; y += pt.y; }); return { x: x / pts.length, y: y / pts.length }; }
+            var olhoE = centroPts(lm.getLeftEye()), olhoD = centroPts(lm.getRightEye()), nariz = centroPts(lm.getNose());
+            var distOlhos = Math.hypot(olhoD.x - olhoE.x, olhoD.y - olhoE.y);
+            if(distOlhos > 4){
+              desvioNariz = (nariz.x - (olhoE.x + olhoD.x) / 2) / distOlhos;
+              inclinacaoOlhos = (olhoD.y - olhoE.y) / distOlhos;
+            }
+          }
+        } catch(eLm){}
+        var qualidade = P.qualidadeRosto({
+          score: (d.detection && d.detection.score) || 0,
+          larguraRel: b.width / Math.max(1, vw), alturaRel: b.height / Math.max(1, vh),
+          centroX: c.x, centroY: c.y, aspecto: b.width / Math.max(1, b.height),
+          desvioNariz: desvioNariz, inclinacaoOlhos: inclinacaoOlhos
+        });
         return { det: d, desc: desc, candidato: P.melhorCandidato(desc, ativos),
-                 plausivel: caixaPlausivel(d.detection.box, vw, vh),
+                 plausivel: caixaPlausivel(b, vw, vh),
+                 central: caixaCentralizada(b, vw, vh),
+                 qualidade: qualidade,
+                 area: b.width * b.height,
                  distCentro: Math.hypot(c.x - 0.5, c.y - 0.5),
                  score: (d.detection && d.detection.score) || 0 };
       });
@@ -1993,7 +2158,7 @@ async function detectarUmaVez(){
     };
     /* 2ª passada em 416 quando ninguém casou (rosto pequeno/longe ou foto
        de cadastro em outra escala), no máximo 1x a cada 700ms. */
-    if((!avaliados.length || melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO) &&
+    if((!avaliados.length || melhorDistancia(avaliados) > 0.68) &&
        Date.now() - ultimaSegundaPassada >= 700){
       ultimaSegundaPassada = Date.now();
       try {
@@ -2002,8 +2167,20 @@ async function detectarUmaVez(){
         avaliados = avaliados.concat(avaliar(dets2));
       } catch(e2){}
     }
+    /* v33: 1ª+2ª passada podem detectar o MESMO rosto duas vezes;
+       sem dedupe ele viraria "outra pessoa" no enquadramento. */
+    avaliados = avaliados.filter(function(a, i){
+      return !avaliados.some(function(b, j){
+        if(j >= i) return false;
+        var A = a.det.detection.box, B = b.det.detection.box;
+        var ix = Math.max(0, Math.min(A.x + A.width, B.x + B.width) - Math.max(A.x, B.x));
+        var iy = Math.max(0, Math.min(A.y + A.height, B.y + B.height) - Math.max(A.y, B.y));
+        var inter = ix * iy, uniao = A.width * A.height + B.width * B.height - inter;
+        return uniao > 0 && (inter / uniao) > 0.5;
+      });
+    });
     var plausiveis = avaliados.filter(function(a){ return a.plausivel; });
-    if(!avaliados.length || (!plausiveis.length && melhorDistancia(avaliados) > P.LIMIAR_RECONHECIMENTO)){
+    if(!avaliados.length || (!plausiveis.length && melhorDistancia(avaliados) > 0.68)){
       reconhecido = null; reconhecidoFoto = null;
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = [];
       if(!ativos.length) ptGuiaMsg = "Nenhum rosto válido cadastrado ainda. Cadastre a foto em Funcionários antes de bater o ponto.";
@@ -2022,83 +2199,106 @@ async function detectarUmaVez(){
       return;
     }
     semRostoDesde = 0; guiaMostrado = false; ptGuiaMsg = "";
-    /* Melhor candidato entre TODOS os rostos (caixa implausível só entra se
-       o descritor provar: distância dentro do limiar). */
-    var ordenados = avaliados.slice().sort(function(a,b){
-      var da = a.candidato ? a.candidato.distancia : Infinity;
-      var db = b.candidato ? b.candidato.distancia : Infinity;
-      return (da - db) || (a.distCentro - b.distCentro) || (b.score - a.score);
-    });
-    var escolhido = ordenados[0];
-    if(!escolhido.plausivel && (!escolhido.candidato || escolhido.candidato.distancia > P.LIMIAR_RECONHECIMENTO))
-      escolhido = plausiveis.slice().sort(function(a,b){ return (a.distCentro - b.distCentro) || (b.score - a.score); })[0] || escolhido;
+    /* v33 anti-troca: o rosto que vale é o PRINCIPAL (maior, central e
+       com qualidade), sozinho no enquadramento — não o "mais parecido"
+       entre todos os rostos da cena. Rosto ao fundo não rouba a batida
+       e duas pessoas juntas não batem: uma por vez. */
+    var centrais = plausiveis.filter(function(a){ return a.central; })
+      .sort(function(a,b){ return (b.area - a.area) || (a.distCentro - b.distCentro); });
+    var escolhido = centrais[0] || plausiveis.slice()
+      .sort(function(a,b){ return (a.distCentro - b.distCentro) || (b.area - a.area); })[0] || avaliados[0];
     var det = escolhido.det, cand = escolhido.candidato;
-    var match = (cand && cand.distancia <= P.LIMIAR_RECONHECIMENTO) ? cand : null;
+    var outraPessoa = centrais.length > 1 && centrais[1].area > escolhido.area * 0.55;
+    function guiaQualidade(q){
+      var m = (q && q.motivos) || [];
+      if(m.indexOf("longe") !== -1) return "Aproxime um pouco da câmera, de frente e com boa luz.";
+      if(m.indexOf("perto") !== -1) return "Rosto perto demais: afaste um pouco o celular.";
+      if(m.indexOf("lado") !== -1) return "Fique de frente para a câmera, sem virar o rosto.";
+      if(m.indexOf("centro") !== -1) return "Centralize o rosto na tela";
+      return "Melhore a luz e fique de frente para a câmera.";
+    }
     if(!ativos.length){
-      candidatoId = null; candidatoVezes = 0; reconhecido = null;
+      candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       ptGuiaMsg = "Nenhum rosto válido cadastrado. Recadastre a foto em Funcionários.";
       desenharCaixa(det.detection.box, "#dc2626", "Sem rosto cadastrado");
-    } else if(match){
-      pertoId = null; pertoVezes = 0;
-      if(candidatoId === match.funcionario.id && Date.now() - candidatoEm <= 2500) candidatoVezes++; else { candidatoId = match.funcionario.id; candidatoVezes = 1; }
-      candidatoEm = Date.now();
-      /* Limiar NÃO afrouxado (0,6). Forte (<=0,5) bate na 1ª leitura p/
-         fila rápida; faixa limítrofe pede 2ª leitura do mesmo rosto. */
-      var margemOk = (match.segundaDistancia == null || !isFinite(match.segundaDistancia) || (match.segundaDistancia - match.distancia) >= 0.04);
-      if(!caixaCentralizada(det.detection.box, vw, vh)){
-        reconhecido = null; ptGuiaMsg = "Centralize o rosto na tela";
-        desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
-      } else if(!margemOk && candidatoVezes < 3){
-        reconhecido = null;
-        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
-      } else if(match.distancia <= 0.5 || candidatoVezes >= 2){
-        reconhecido = match;
-        desenharCaixa(det.detection.box, "#16a34a", match.funcionario.nome + " ✓");
-      } else {
-        reconhecido = null;
-        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
-      }
-    } else if(cand && cand.distancia <= 0.68 && caixaCentralizada(det.detection.box, vw, vh)){
-      /* Limítrofe: 3 leituras seguidas do MESMO funcionário; só reconhece
-         se a MÉDIA dos descritores ficar dentro do limiar 0,6 (sem afrouxar)
-         e longe do 2º colocado. */
-      var agora = Date.now();
-      leiturasRecentes = leiturasRecentes.filter(function(l){ return agora - l.em <= 2500 && l.id === cand.funcionario.id; });
-      leiturasRecentes.push({ id: cand.funcionario.id, desc: escolhido.desc, dist: cand.distancia, em: agora });
-      if(leiturasRecentes.length > 3) leiturasRecentes = leiturasRecentes.slice(-3);
-      var media = P.mediaDescritores(leiturasRecentes.map(function(l){ return l.desc; }));
-      var matchMedia = (leiturasRecentes.length >= 3 && media) ? P.melhorCandidato(media, ativos) : null;
-      if(matchMedia && matchMedia.funcionario.id === cand.funcionario.id &&
-         matchMedia.distancia <= P.LIMIAR_RECONHECIMENTO &&
-         (matchMedia.segundaDistancia - matchMedia.distancia) >= 0.05){
-        reconhecido = matchMedia;
-        desenharCaixa(det.detection.box, "#16a34a", matchMedia.funcionario.nome + " ✓");
-      } else {
-        candidatoId = null; candidatoVezes = 0; reconhecido = null;
-        ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera";
-        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
-      }
-    } else if(!caixaCentralizada(det.detection.box, vw, vh)){
-      /* Rosto real fora do centro: orienta em vez de "não reconhecido". */
-      candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
+    } else if(outraPessoa){
+      candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
+      ptGuiaMsg = "Uma pessoa por vez: fique sozinho no enquadramento.";
+      desenharCaixa(det.detection.box, "#d4af37", "Uma pessoa por vez");
+    } else if(!escolhido.central){
+      candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       ptGuiaMsg = "Centralize o rosto na tela";
       desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
-    } else {
-      candidatoId = null; candidatoVezes = 0; reconhecido = null; leiturasRecentes = [];
-      /* Perto sempre do mesmo funcionário: orienta recadastro da foto. */
-      if(cand && cand.distancia <= 0.75){
-        if(pertoId === cand.funcionario.id) pertoVezes++; else { pertoId = cand.funcionario.id; pertoVezes = 1; }
-        if(pertoVezes >= 5)
-          ptGuiaMsg = "Quase reconheceu " + cand.funcionario.nome + ". Melhore a luz e centralize; se repetir, recadastre a foto dele em Funcionários.";
-      } else { pertoId = null; pertoVezes = 0; }
-      if(det.detection.box.width/vw>0.78||det.detection.box.height/vh>0.82)
-        ptGuiaMsg = "Rosto perto demais: afaste um pouco para reconhecer.";
-      else if(det.detection.box.width/vw<0.16)
-        ptGuiaMsg = "Rosto longe: aproxime um pouco da câmera.";
-      else if(!ptGuiaMsg)
-        ptGuiaMsg = "Vi o rosto, mas não bateu com nenhum cadastro. Fique de frente, melhore a luz; se repetir, recadastre a foto em Funcionários.";
+    } else if(!cand || cand.distancia > 0.68){
+      /* longe de qualquer cadastro: desconhecido, sem log (não é troca) */
+      candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
+      pertoId = null; pertoVezes = 0;
+      ptGuiaMsg = escolhido.qualidade.ok
+        ? "Vi o rosto, mas não bateu com nenhum cadastro. Se você já é cadastrado, procure o RH para recadastrar a foto."
+        : guiaQualidade(escolhido.qualidade);
       desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
       if(window.__ptVoz)window.__ptVoz("desconhecido",20);
+    } else {
+      /* perto de um cadastro: só leituras com qualidade contam, sempre
+         do mesmo candidato, em janela curta. */
+      var agora = Date.now();
+      if(!escolhido.qualidade.ok){
+        reconhecido = null;
+        ptGuiaMsg = guiaQualidade(escolhido.qualidade);
+        desenharCaixa(det.detection.box, "#d4af37", "Ajuste o rosto");
+        if(pertoId === cand.funcionario.id) pertoVezes++; else { pertoId = cand.funcionario.id; pertoVezes = 1; }
+        if(pertoVezes >= 10) registrarTentativaRecusada(cand, "qualidade", escolhido.qualidade, pertoVezes);
+      } else {
+        pertoId = null; pertoVezes = 0;
+        leiturasRecentes = leiturasRecentes.filter(function(l){
+          return agora - l.em <= 4000 && l.id === cand.funcionario.id;
+        });
+        /* leituras espaçadas: não vale 4x o mesmo quadro */
+        var ultimaLeitura = leiturasRecentes[leiturasRecentes.length - 1];
+        if(!ultimaLeitura || agora - ultimaLeitura.em >= 140)
+          leiturasRecentes.push({ id: cand.funcionario.id, desc: escolhido.desc, dist: cand.distancia, em: agora });
+        if(leiturasRecentes.length > 6) leiturasRecentes = leiturasRecentes.slice(-6);
+        candidatoId = cand.funcionario.id;
+        candidatoVezes = leiturasRecentes.length;
+        candidatoEm = agora;
+        var media = P.mediaDescritores(leiturasRecentes.map(function(l){ return l.desc; }));
+        var candMedia = media ? P.melhorCandidato(media, ativos) : null;
+        var mesmaPessoaMedia = !!(candMedia && candMedia.funcionario.id === cand.funcionario.id);
+        var decisao = P.avaliarReconhecimento({
+          distancia: cand.distancia, segundaDistancia: cand.segundaDistancia,
+          distanciaMedia: mesmaPessoaMedia ? candMedia.distancia : null,
+          segundaDistanciaMedia: mesmaPessoaMedia ? candMedia.segundaDistancia : null,
+          leituras: leiturasRecentes.map(function(l){ return l.dist; }),
+          qualidadeOk: true
+        });
+        if(recusadoId === cand.funcionario.id && agora < recusadoAte && decisao.acao !== "reconhecer"){
+          reconhecido = null;
+          ptGuiaMsg = "Rosto não confirmado com segurança. Procure o RH para recadastrar a foto.";
+          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado");
+        } else if(decisao.acao === "reconhecer" && mesmaPessoaMedia){
+          recusadoId = null; recusadoAte = 0;
+          reconhecido = candMedia;
+          reconhecido.leituras = leiturasRecentes.length;
+          desenharCaixa(det.detection.box, "#16a34a", candMedia.funcionario.nome + " ✓");
+        } else if(decisao.acao === "recusar"){
+          reconhecido = null;
+          registrarTentativaRecusada(candMedia && mesmaPessoaMedia ? candMedia : cand,
+            decisao.motivo, escolhido.qualidade, leiturasRecentes.length);
+          recusadoId = cand.funcionario.id; recusadoAte = agora + 6000;
+          leiturasRecentes = []; candidatoId = null; candidatoVezes = 0;
+          ptGuiaMsg = decisao.motivo === "ambiguo"
+            ? "Rosto parecido com mais de um cadastro. Procure o RH para conferir o cadastro."
+            : "Rosto não confirmado com segurança. Aproxime-se de frente, com boa luz; se repetir, procure o RH para recadastrar a foto.";
+          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado");
+          if(window.__ptVoz)window.__ptVoz("desconhecido",20);
+        } else {
+          reconhecido = null;
+          ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera (" +
+            Math.min(leiturasRecentes.length, decisao.necessarias || leiturasRecentes.length) +
+            "/" + (decisao.necessarias || leiturasRecentes.length) + ")";
+          desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
+        }
+      }
     }
     atualizarReconhecido();
   } catch(e){
@@ -2405,6 +2605,11 @@ async function registrarBatida(tipoForcado){
 }
 async function registrarBatidaInterna(tipoForcado){
   if(!reconhecido){ return; }
+  /* v33: mesmo que algo reconheça fora do fluxo, confiança baixa não bate */
+  if(reconhecido.distancia > P.LIMIAR_MEDIA){
+    mostrarMsg($("pt-msg-ponto"), "Rosto não confirmado com segurança. Procure o RH para recadastrar a foto.", "erro");
+    reconhecido = null; atualizarReconhecido(); return;
+  }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
   var jaTem = window.PT.state.records.filter(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; })[0];
@@ -4460,12 +4665,14 @@ function renderDashboard(){
   var end=new Date();end.setDate(end.getDate()-1);var start=new Date(end);start.setDate(start.getDate()-13);
   var faltas=absencesBetween(iso(start),iso(end)),pend=pendingRequests();
   var ativos=state().employees.filter(function(e){return e.ativo!==false}).length;
+  var recusadasHoje=state().requests.filter(function(r){return r.tipo==="tentativa_recusada"&&r.data===iso(new Date())}).length;
   var hoje=iso(new Date()),batidas=state().records.filter(function(r){return r.data===hoje}).length;
   box.innerHTML='<div class="pt-v4-grid">'+
     '<div class="pt-v4-mini"><b>'+ativos+'</b><span>funcionários ativos</span></div>'+
     '<div class="pt-v4-mini"><b>'+batidas+'</b><span>batidas hoje</span></div>'+
     '<div class="pt-v4-mini"><b>'+faltas.length+'</b><span>faltas automáticas (14 dias)</span></div>'+
-    '<div class="pt-v4-mini"><b>'+pend.length+'</b><span>solicitações aguardando RH</span></div></div>'+
+    '<div class="pt-v4-mini"><b>'+pend.length+'</b><span>solicitações aguardando RH</span></div>'+
+    '<div class="pt-v4-mini"><b>'+recusadasHoje+'</b><span>tentativas faciais recusadas hoje</span></div></div>'+
     (faltas.length?'<h3>Faltas automáticas recentes</h3><ul class="lista">'+faltas.slice(-12).reverse().map(function(f){return'<li><b>'+esc(f.funcionario.nome)+'</b> — '+esc(f.data.split("-").reverse().join("/"))+' <span class="tag falta">FALTA</span><div class="acoes"><button type="button" data-v4-justify="'+esc(f.funcionario.id)+'|'+f.data+'">Justificar falta</button><button type="button" data-v4-manual="'+esc(f.funcionario.id)+'|'+f.data+'">Adicionar ponto manual</button></div></li>'}).join("")+"</ul>":"<p>Nenhuma falta automática nos últimos 14 dias.</p>");
   box.querySelectorAll("[data-v4-justify]").forEach(function(b){b.onclick=function(){var p=b.getAttribute("data-v4-justify").split("|");createRequest(p[0],p[1],"falta_justificada","","","Justificada pelo Admin RH","aprovada")}});
   box.querySelectorAll("[data-v4-manual]").forEach(function(b){b.onclick=function(){var p=b.getAttribute("data-v4-manual").split("|");$("pt-v4-manual-func").value=p[0];$("pt-v4-manual-data").value=p[1];$("pt-v4-manual-hora").focus();$("pt-v4-manual-card").scrollIntoView({behavior:"smooth"})}});
@@ -4476,8 +4683,8 @@ function renderRequests(){
   var box=$("pt-v4-requests");if(!box)return;
   var list=state().requests.slice().sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
   box.innerHTML=list.length?'<ul class="lista">'+list.slice(0,40).map(function(r){
-    var e=emp(r.funcionarioId),label=r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada");
-    return'<li><b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(String(r.data).split("-").reverse().join("/"))+
+    var e=emp(r.funcionarioId),label=r.tipo==="tentativa_recusada"?"⚠️ Tentativa facial recusada":(r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada"));
+    return'<li>'+(r.fotoVerificacao?'<img class="foto-verif" src="'+esc(r.fotoVerificacao)+'" alt="Foto da tentativa recusada"> ':"")+'<b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(String(r.data).split("-").reverse().join("/"))+
       (r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(r.status.toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
       (r.status==="pendente"?'<div class="acoes"><button type="button" data-v4-approve="'+r.id+'">✅ Aprovar</button><button type="button" class="perigo" data-v4-reject="'+r.id+'">Recusar</button></div>':"")+"</li>";
   }).join("")+"</ul>":"<p>Nenhuma solicitação registrada.</p>";
@@ -4556,11 +4763,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v32"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v33"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v32</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v33</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5042,7 +5249,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v32 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v33 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5099,7 +5306,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v32";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v33";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5109,7 +5316,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v32")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v33")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -5118,8 +5325,8 @@ function renderConfirmations(){
   var nav=document.querySelector('[data-tab="confirmacoes"]');if(nav)nav.textContent="✅ Confirmações"+(pend.length?" ("+pend.length+")":"");
   box.innerHTML=(pend.length?'<div class="aviso"><b>'+pend.length+' solicitação(ões) aguardando confirmação.</b></div>':'<div class="sucesso">Nenhuma solicitação aguardando confirmação.</div>')+
   (list.length?'<ul class="lista">'+list.slice(0,60).map(function(r){
-    var e=emp(r.funcionarioId),label=r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada");
-    return'<li><b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(dataBr(r.data))+(r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(String(r.status).toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
+    var e=emp(r.funcionarioId),label=r.tipo==="tentativa_recusada"?"⚠️ Tentativa facial recusada":(r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada"));
+    return'<li>'+(r.fotoVerificacao?'<img class="foto-verif" src="'+esc(r.fotoVerificacao)+'" alt="Foto da tentativa recusada"> ':"")+'<b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(dataBr(r.data))+(r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(String(r.status).toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
     (r.status==="pendente"?'<div class="acoes"><button type="button" data-v6-approve="'+esc(r.id)+'">✅ Confirmar / aprovar</button><button type="button" class="perigo" data-v6-reject="'+esc(r.id)+'">Recusar</button></div>':"")+"</li>";
   }).join("")+"</ul>":"<p>Nenhuma solicitação registrada para os contatos liberados.</p>");
   box.querySelectorAll("[data-v6-approve]").forEach(function(b){b.onclick=function(){decideRequest(b.getAttribute("data-v6-approve"),"aprovada")}});
