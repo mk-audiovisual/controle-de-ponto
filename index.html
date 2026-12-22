@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v37</title>
+<title>Controle de Ponto — MK v38</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -550,7 +550,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
 <section class="aba ativa" id="aba-ponto">
   <div class="cartao">
     <h2>Bater o ponto</h2>
-    <p>Olhe para a câmera, de frente e sozinho no enquadramento. O sistema confirma o rosto em leituras seguidas antes de registrar.<br><b>Entrada:</b> segunda a sexta, das 06:58 às 07:00. <b>Saída:</b> segunda a quinta a partir das 16:00; sexta a partir das 14:00. Fora desse período aparece o aviso e o botão <b>Bater fora de hora</b>.</p>
+    <p>Olhe para a câmera, de frente e sozinho no enquadramento. O sistema confirma o rosto em leituras seguidas antes de registrar.<br><b>Entrada:</b> segunda a sexta, das 06:58 às 07:00. <b>Saída:</b> segunda a quinta a partir das 16:00; sexta a partir das 14:00. Fora desse período aparece o aviso e o botão <b>Bater fora de hora</b>. Quem esqueceu a entrada consegue bater a saída no horário da saída.</p>
     <div id="pt-localizacao-tempo-real" role="status" aria-live="off"><b>📍 Localização em tempo real</b><span>Buscando o sinal do aparelho…</span></div>
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
@@ -736,7 +736,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div class="cartao">
     <h2>Sobre este sistema</h2>
     <p><b>Controle de Ponto — MK</b> • Código na Central: <b>controle-de-ponto</b></p>
-    <p>Horário facial: entrada de segunda a sexta, das 06:58 às 07:00; saída de segunda a quinta a partir das 16:00 e sexta a partir das 14:00. Fora do período, a batida só sai pelo botão “Bater fora de hora” e fica marcada na origem/observação. Depois de registrar, a câmera desliga; o botão flutuante 📷 liga de novo. Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. O administrador escolhe, por funcionário, se ele bate o almoço ou se o almoço é automático pelo horário/duração cadastrados.</p>
+    <p>Horário facial: entrada de segunda a sexta, das 06:58 às 07:00; saída de segunda a quinta a partir das 16:00 e sexta a partir das 14:00. Fora do período, a batida só sai pelo botão “Bater fora de hora” e fica marcada na origem/observação. Quem esqueceu a entrada consegue bater a saída no horário da saída. Depois de registrar, a câmera desliga; só o botão flutuante 📷 liga e desliga a câmera. Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. O administrador escolhe, por funcionário, se ele bate o almoço ou se o almoço é automático pelo horário/duração cadastrados.</p>
     <div class="aviso"><b>Limite honesto:</b> o reconhecimento facial neste aparelho usa a biblioteca face-api.js e <b>não é antifraude de nível bancário</b> — uma foto da pessoa pode enganar o sistema. A localização em tempo real e a foto de verificação gravada em cada batida ajudam a conferir depois. Os modelos do face-api.js precisam de internet na primeira vez; depois ficam no cache do aplicativo.</div>
     <div class="btn-linha">
       <button type="button" class="btn btn-vermelho" id="pt-btn-sair">Sair (encerrar sessão)</button>
@@ -926,11 +926,21 @@ function calcularHorasDia(registros, fonteConfig){
    No almoço automático pula as batidas do almoço. Depois da Saída, a
    próxima é Entrada extra; o funcionário pode encerrar o dia sem
    extra — a tela mostra o dia como encerrado e a extra como opção. */
-function proximoTipo(registros, fonteConfig){
+function proximoTipo(registros, fonteConfig, agora){
   var feitos = {};
   (registros || []).forEach(function(r){ if(r && r.tipo) feitos[r.tipo] = true; });
   if(feitos.saida_hora_extra) return null;
-  if(!feitos.entrada) return "entrada";
+  if(!feitos.entrada && !feitos.saida){
+    /* v38: esqueceu a entrada, mas trabalhou: no horário da saída,
+       a próxima batida é a Saída, mesmo sem entrada. */
+    var d = (agora instanceof Date) ? agora : new Date(agora == null ? Date.now() : agora);
+    if(!isNaN(d.getTime())){
+      var limite = (d.getDay() === 5 ? 14 : 16) * 60;
+      if(d.getHours() * 60 + d.getMinutes() >= limite) return "saida";
+    }
+    return "entrada";
+  }
+  if(!feitos.entrada && feitos.saida) return "entrada_hora_extra";
   var cfg = configAlmoco(fonteConfig);
   if(!cfg.automatico){
     if(!feitos.saida_almoco) return "saida_almoco";
@@ -978,13 +988,12 @@ function regraBatidaFacial(tipo, registros, agora, fonteConfig, opcoes){
   if(tipo === "saida"){
     if(feitos.saida) return bloqueado("saida-ja-batida",
       "A saída já foi batida hoje às " + horaDe(feitos.saida) + ". Não precisa bater de novo.", false);
-    if(!feitos.entrada) return bloqueado("sem-entrada",
-      "A entrada de hoje ainda não foi batida. A saída não pode ser registrada antes da entrada.", false);
+    /* v38: saída sem entrada é permitida (esqueceu a entrada). */
     if(dia === 0 || dia === 6) return foraDoRelogio("fora-horario",
       "Fora do horário: a saída facial é de segunda a quinta a partir das 16:00 e sexta a partir das 14:00.");
     if(seg < limiteSaida() * 60) return foraDoRelogio("fora-horario",
-      "A entrada já foi batida hoje às " + horaDe(feitos.entrada) +
-      ". Fora do horário: a saída só libera a partir das " + textoLimiteSaida() + ".");
+      (feitos.entrada ? "A entrada já foi batida hoje às " + horaDe(feitos.entrada) + ". " : "A entrada de hoje não foi batida. ") +
+      "Fora do horário: a saída só libera a partir das " + textoLimiteSaida() + ".");
     return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
   }
   if(tipo === "saida_almoco" || tipo === "retorno_almoco"){
@@ -4849,7 +4858,7 @@ function renderRequests(){
   var box=$("pt-v4-requests");if(!box)return;
   var list=state().requests.slice().sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
   box.innerHTML=list.length?'<ul class="lista">'+list.slice(0,40).map(function(r){
-    var e=emp(r.funcionarioId),label=r.tipo==="tentativa_recusada"?"⚠️ Tentativa facial recusada":(r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada"));
+    var e=emp(r.funcionarioId),label=r.tipo==="problema_ponto"?"🚨 Problema comunicado pelo funcionário":(r.tipo==="tentativa_recusada"?"⚠️ Tentativa facial recusada":(r.tipo==="corrigir_ponto"?"Correção de ponto":(r.tipo==="adicionar_falta"?"Adicionar falta":"Falta justificada")));
     return'<li>'+(r.fotoVerificacao?'<img class="foto-verif" src="'+esc(r.fotoVerificacao)+'" alt="Foto da tentativa recusada"> ':"")+'<b>'+esc(e?e.nome:"Funcionário")+'</b> — '+label+' em '+esc(String(r.data).split("-").reverse().join("/"))+
       (r.hora?' às '+esc(r.hora):"")+' <span class="tag '+esc(r.status)+'">'+esc(r.status.toUpperCase())+'</span><br><span>'+esc(r.motivo||"Sem motivo informado")+'</span>'+
       (r.status==="pendente"?'<div class="acoes"><button type="button" data-v4-approve="'+r.id+'">✅ Aprovar</button><button type="button" class="perigo" data-v4-reject="'+r.id+'">Recusar</button></div>':"")+"</li>";
@@ -4929,11 +4938,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v37"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v38"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v37</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v38</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5448,7 +5457,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v37 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v38 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5505,7 +5514,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v37";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v38";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5515,7 +5524,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v37")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v38")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -6831,16 +6840,11 @@ else setTimeout(start,700);
 </script>
 
 <script>
-/* ===== v35: FDT + AFD + AFDT (exportação em Relatórios) =====
-   FDT  = Arquivo de Dados do Trabalhador (CSV legível, dados do
-          trabalhador + marcações + hash SHA-256 encadeado).
-   AFD  = Arquivo Fonte de Dados, leiaute 004 da Portaria 671
-          (cabeçalho tipo 1, marcações tipo 3 REP-A com CRC-16/Kermit,
-          trailer tipo 9 e linha de assinatura).
+/* ===== v38: só AFDT (exportação em Relatórios) =====
    AFDT = Arquivo Fonte de Dados Tratados, leiaute da Portaria
-          1.510/2009 (cabeçalho, detalhe tipo 2 E/S com origem
-          O/I/P e motivo, trailer).
-   Nada aqui altera batidas, login, facial ou sincronização da v34:
+   1.510/2009 (cabeçalho, detalhe tipo 2 E/S com origem O/I/P e
+   motivo, trailer). É o único arquivo fiscal desta tela.
+   Nada aqui altera batidas, login, facial ou sincronização:
    é só leitura do estado já carregado e download de arquivo. */
 (function(){
 "use strict";
@@ -6854,18 +6858,6 @@ function padTxt(v, n){
   if(s.length > n) s = s.slice(0, n);
   while(s.length < n) s += " ";
   return s;
-}
-function crc16Kermit(str){
-  var crc = 0x0000;
-  for(var i = 0; i < str.length; i++){
-    crc ^= (str.charCodeAt(i) & 0xff);
-    for(var b = 0; b < 8; b++){
-      crc = (crc & 1) ? ((crc >> 1) ^ 0x8408) : (crc >> 1);
-    }
-  }
-  /* CRC-16/KERMIT (CCITT-TRUE): init 0, refletido, sem xor final.
-     Exemplo oficial do leiaute: "123456789" -> "2189". */
-  return ("0000" + (crc & 0xffff).toString(16)).slice(-4);
 }
 function cpfValido(v){
   var c = digitos(v);
@@ -6895,17 +6887,6 @@ function idValido(tipo, valor){
 function isoLocal(d){
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
-function fusoDe(dataIso, hora){
-  var d = new Date(dataIso + "T" + String(hora || "00:00").slice(0, 5) + ":00");
-  if(isNaN(d.getTime())) return "-0300";
-  var off = -d.getTimezoneOffset(); /* minutos a leste de UTC */
-  var sinal = off < 0 ? "-" : "+";
-  var abs = Math.abs(off);
-  return sinal + String(Math.floor(abs / 60)).padStart(2, "0") + String(abs % 60).padStart(2, "0");
-}
-function dhAfd(dataIso, hora){
-  return dataIso + "T" + String(hora || "00:00").slice(0, 5) + ":00" + fusoDe(dataIso, hora);
-}
 function dataDdmmaaaa(iso){ var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + p[1] + p[0] : "00000000"; }
 function horaHhmm(hora){ return digitos(String(hora || "").slice(0, 5)).padEnd(4, "0").slice(0, 4); }
 function latin1Bytes(texto){
@@ -6933,32 +6914,6 @@ function ordenarMarcacoes(recs){
     var kb = String(b.data || "") + "T" + String(b.hora || "") + "|" + String(b.registradoEm || "") + "|" + String(b.id || "");
     return ka < kb ? -1 : (ka > kb ? 1 : 0);
   });
-}
-
-/* ---------- AFD (leiaute 004, REP-A) ---------- */
-function montarAFD(cfg, marcacoes, nsrPorId, geradoEm){
-  var linhas = [];
-  var cab = "000000000" + "1" + cfg.empregadorTipo +
-    padTxt(digitos(cfg.empregadorId), 14) +
-    padTxt(digitos(cfg.cnoCaepf), 14) +
-    padTxt(cfg.empregadorNome, 150) +
-    padNum(cfg.processoAcordo || "99999999999999999", 17) +
-    cfg.inicio + cfg.fim +
-    dhAfd(isoLocal(geradoEm), String(geradoEm.getHours()).padStart(2, "0") + ":" + String(geradoEm.getMinutes()).padStart(2, "0")) +
-    "004" + cfg.desenvolvedorTipo +
-    padTxt(digitos(cfg.desenvolvedorId), 14) +
-    padTxt(cfg.modelo || "", 30);
-  linhas.push(cab + crc16Kermit(cab));
-  var qtd3 = 0;
-  marcacoes.forEach(function(m){
-    var nsr = nsrPorId[String(m.rec.id)];
-    var corpo = padNum(nsr, 9) + "3" + dhAfd(m.rec.data, m.rec.hora) + padNum(m.cpf, 12);
-    linhas.push(corpo + crc16Kermit(corpo));
-    qtd3++;
-  });
-  linhas.push("999999999" + padNum(0, 9) + padNum(qtd3, 9) + padNum(0, 9) + padNum(0, 9) + padNum(0, 9) + padNum(0, 9) + "9");
-  linhas.push(padTxt("ASSINATURA_DIGITAL_EM_ARQUIVO_P7S", 100));
-  return linhas.join("\r\n") + "\r\n";
 }
 
 /* ---------- AFDT (Portaria 1.510/2009) ---------- */
@@ -7016,55 +6971,9 @@ function prepararDetalhesAFDT(marcacoes){
   return { detalhes: detalhes, semPar: semPar };
 }
 
-/* ---------- FDT (dados do trabalhador + marcações) ---------- */
-function csvCampo(v){
-  var s = String(v == null ? "" : v);
-  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-async function sha256Hex(texto){
-  if(root.crypto && root.crypto.subtle && typeof TextEncoder !== "undefined"){
-    var buf = await root.crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
-    return Array.from(new Uint8Array(buf)).map(function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
-  }
-  return "indisponivel-neste-aparelho";
-}
-async function montarFDT(cfg, trabalhadores, marcacoes, geradoEm){
-  var linhas = [];
-  linhas.push("FDT - ARQUIVO DE DADOS DO TRABALHADOR");
-  linhas.push(["Empregador", cfg.empregadorNome].map(csvCampo).join(";"));
-  linhas.push(["CNPJ/CPF do empregador", digitos(cfg.empregadorId)].map(csvCampo).join(";"));
-  linhas.push(["Periodo", cfg.inicio + " a " + cfg.fim].map(csvCampo).join(";"));
-  linhas.push(["Gerado em", geradoEm.toISOString()].map(csvCampo).join(";"));
-  linhas.push("");
-  linhas.push(["Nome", "CPF", "PIS/PASEP", "CTPS", "Cargo", "Departamento", "Matricula", "Cracha",
-    "Admissao", "Escala", "Jornada", "Horario previsto", "Ativo"].join(";"));
-  trabalhadores.forEach(function(t){
-    linhas.push([t.nome, digitos(t.cpf), digitos(t.pis), t.ctps, t.cargo, t.departamento,
-      t.matricula, t.cracha, t.admissao, t.escala, t.jornada, t.horario,
-      t.ativo === false ? "Nao" : "Sim"].map(csvCampo).join(";"));
-  });
-  linhas.push("");
-  linhas.push(["NSR", "Data", "Hora", "Tipo", "Trabalhador", "CPF", "Origem", "Registrado em",
-    "Latitude", "Longitude", "Endereco", "Observacao", "Hash SHA-256 encadeado"].join(";"));
-  var anterior = "FDT-MK-V35";
-  for(var i = 0; i < marcacoes.length; i++){
-    var m = marcacoes[i], r = m.rec;
-    var base = [m.nsr, r.data, String(r.hora || "").slice(0, 8), r.tipo, m.nome, digitos(m.cpf),
-      r.origem || "facial", r.registradoEm || "", r.latitude == null ? "" : r.latitude,
-      r.longitude == null ? "" : r.longitude, r.enderecoLocalizacao || "", r.observacao || ""];
-    var hash = await sha256Hex(anterior + "|" + base.join("|"));
-    anterior = hash;
-    linhas.push(base.concat([hash]).map(csvCampo).join(";"));
-  }
-  linhas.push("");
-  linhas.push(["Total de marcacoes", marcacoes.length].map(csvCampo).join(";"));
-  linhas.push(["Hash final da cadeia", anterior].map(csvCampo).join(";"));
-  return "\ufeff" + linhas.join("\r\n") + "\r\n";
-}
-
-root.__ptV35Test = { crc16Kermit: crc16Kermit, cpfValido: cpfValido, cnpjValido: cnpjValido,
-  montarAFD: montarAFD, montarAFDT: montarAFDT, prepararDetalhesAFDT: prepararDetalhesAFDT,
-  montarFDT: montarFDT, latin1Bytes: latin1Bytes, ordenarMarcacoes: ordenarMarcacoes };
+root.__ptV35Test = { cpfValido: cpfValido, cnpjValido: cnpjValido,
+  montarAFDT: montarAFDT, prepararDetalhesAFDT: prepararDetalhesAFDT,
+  latin1Bytes: latin1Bytes, ordenarMarcacoes: ordenarMarcacoes };
 
 /* ---------- tela (só no navegador) ---------- */
 if(typeof document === "undefined" || !document.getElementById) return;
@@ -7112,12 +7021,7 @@ function lerCfg(){
     empregadorNome: $("pt-v35-emp-nome").value.trim(),
     empregadorTipo: $("pt-v35-emp-tipo").value,
     empregadorId: $("pt-v35-emp-id").value.trim(),
-    cnoCaepf: $("pt-v35-cno").value.trim(),
     cei: $("pt-v35-cei").value.trim(),
-    processoAcordo: $("pt-v35-acordo").value.trim(),
-    desenvolvedorTipo: $("pt-v35-dev-tipo").value,
-    desenvolvedorId: $("pt-v35-dev-id").value.trim(),
-    modelo: $("pt-v35-modelo").value.trim(),
     numeroRep: $("pt-v35-rep").value.trim()
   };
   try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch(e){}
@@ -7157,42 +7061,6 @@ function validarBase(cfg, dados){
   if(!dados.funcs.length) return "Nenhum funcionário liberado para exportar.";
   if(!dados.marcacoes.length) return "Nenhuma marcação encontrada nesse período para a seleção feita.";
   return "";
-}
-async function exportarFDT(){
-  var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
-  if(erro){ msg(erro, true); return; }
-  var texto = await montarFDT(cfg, dados.trabalhadores, dados.marcacoes, new Date());
-  baixar("FDT_" + digitos(cfg.empregadorId) + "_" + cfg.inicio + "_a_" + cfg.fim + ".csv",
-    texto, "text/csv;charset=utf-8");
-  msg("FDT gerado: " + dados.trabalhadores.length + " trabalhador(es) e " +
-    dados.marcacoes.length + " marcação(ões), com hash de conferência.", false);
-}
-function exportarAFD(){
-  var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
-  if(erro){ msg(erro, true); return; }
-  if(!cfg.empregadorNome){ msg("Informe o nome/razão social do empregador para o cabeçalho do AFD.", true); return; }
-  if(!idValido(cfg.empregadorTipo, cfg.empregadorId)){
-    msg("O CNPJ/CPF do empregador está incompleto ou inválido. Confira antes de gerar o AFD.", true); return;
-  }
-  if(!idValido(cfg.desenvolvedorTipo, cfg.desenvolvedorId)){
-    msg("Informe um CNPJ/CPF válido do desenvolvedor do sistema para o cabeçalho do AFD.", true); return;
-  }
-  var semCpf = [];
-  dados.marcacoes.forEach(function(m){
-    if(!cpfValido(m.cpf) && semCpf.indexOf(m.nome) === -1) semCpf.push(m.nome);
-  });
-  if(semCpf.length){
-    msg("AFD não gerado: falta CPF válido no cadastro de " + semCpf.join(", ") +
-      ". Cadastre o CPF em Funcionários (dados para a folha) e tente de novo.", true);
-    return;
-  }
-  var texto = montarAFD(cfg, dados.marcacoes, dados.nsrPorId, new Date());
-  baixar("AFD" + digitos(cfg.empregadorId) + "REP_A.txt",
-    new Blob([latin1Bytes(texto)], { type: "text/plain;charset=iso-8859-1" }));
-  msg("AFD gerado no leiaute 004 (REP-A): " + dados.marcacoes.length +
-    " marcação(ões) originais do período, com NSR e CRC." +
-    (cfg.funcionarioId ? " Atenção: saiu só do funcionário escolhido; para fiscalização, gere com Todos os liberados." : "") +
-    " A assinatura digital (.p7s) é arquivo separado, do certificado da empresa.", false);
 }
 function exportarAFDT(){
   var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
@@ -7267,45 +7135,32 @@ function injetar(){
   card.className = "cartao";
   card.id = "pt-v35-card";
   card.innerHTML =
-    "<h2>🗂️ Arquivos FDT, AFD e AFDT</h2>" +
-    "<p><b>FDT</b> — Arquivo de Dados do Trabalhador: dados cadastrais e marcações em planilha legível, com hash de conferência.<br>" +
-    "<b>AFD</b> — Arquivo Fonte de Dados (leiaute 004, Portaria 671): marcações originais com NSR e CRC, para comprovação/fiscalização.<br>" +
-    "<b>AFDT</b> — Arquivo Fonte de Dados Tratados (Portaria 1.510/2009): marcações tratadas em pares Entrada/Saída, com origem (original, incluída ou pré-assinalada) e motivo.</p>" +
+    "<h2>🗂️ Arquivo AFDT</h2>" +
+    "<p><b>AFDT</b> — Arquivo Fonte de Dados Tratados: marcações tratadas em pares Entrada/Saída, com origem (original, incluída ou pré-assinalada) e motivo.</p>" +
     '<div class="pt-v6-filtros">' +
       '<div><label>De</label><input id="pt-v35-inicio" type="date" value="' + esc(salva.inicio || inicioPadrao) + '"></div>' +
       '<div><label>Até</label><input id="pt-v35-fim" type="date" value="' + esc(salva.fim || isoLocal(hoje)) + '"></div>' +
       '<div><label>Funcionário</label><select id="pt-v35-func"></select></div>' +
     "</div>" +
-    "<details><summary style=\"font-weight:800;cursor:pointer\">Dados do empregador e do sistema (cabeçalhos AFD/AFDT)</summary>" +
+    "<details><summary style=\"font-weight:800;cursor:pointer\">Dados do empregador e do sistema (cabeçalho AFDT)</summary>" +
     '<div class="pt-v6-filtros" style="margin-top:10px">' +
       '<div><label>Nome / razão social do empregador</label><input id="pt-v35-emp-nome" value="' + esc(salva.empregadorNome || emp.nome) + '" autocomplete="off"></div>' +
       '<div><label>Identificador do empregador</label><select id="pt-v35-emp-tipo">' +
         '<option value="1"' + (salva.empregadorTipo !== "2" ? " selected" : "") + ">CNPJ</option>" +
         '<option value="2"' + (salva.empregadorTipo === "2" ? " selected" : "") + ">CPF</option></select></div>" +
       '<div><label>CNPJ/CPF do empregador</label><input id="pt-v35-emp-id" value="' + esc(salva.empregadorId || emp.id) + '" autocomplete="off"></div>' +
-      '<div><label>CNO/CAEPF (se houver)</label><input id="pt-v35-cno" value="' + esc(salva.cnoCaepf || "") + '" autocomplete="off"></div>' +
-      '<div><label>CEI (AFDT, se houver)</label><input id="pt-v35-cei" value="' + esc(salva.cei || "") + '" autocomplete="off"></div>' +
-      '<div><label>Nº do processo do acordo coletivo (REP-A)</label><input id="pt-v35-acordo" value="' + esc(salva.processoAcordo || "") + '" placeholder="Vazio = 99999999999999999" autocomplete="off"></div>' +
-      '<div><label>Identificador do desenvolvedor</label><select id="pt-v35-dev-tipo">' +
-        '<option value="1"' + (salva.desenvolvedorTipo !== "2" ? " selected" : "") + ">CNPJ</option>" +
+      '<div><label>CEI (se houver)</label><input id="pt-v35-cei" value="' + esc(salva.cei || "") + '" autocomplete="off"></div>' +
         '<option value="2"' + (salva.desenvolvedorTipo === "2" ? " selected" : "") + ">CPF</option></select></div>" +
-      '<div><label>CNPJ/CPF do desenvolvedor</label><input id="pt-v35-dev-id" value="' + esc(salva.desenvolvedorId || emp.id) + '" autocomplete="off"></div>' +
-      '<div><label>Modelo (opcional)</label><input id="pt-v35-modelo" value="' + esc(salva.modelo || "") + '" autocomplete="off"></div>' +
-      '<div><label>Nº de fabricação/identificação do REP (AFDT, 17 dígitos)</label><input id="pt-v35-rep" value="' + esc(salva.numeroRep || "") + '" autocomplete="off"></div>' +
+      '<div><label>Nº de fabricação/identificação do REP (17 dígitos)</label><input id="pt-v35-rep" value="' + esc(salva.numeroRep || "") + '" autocomplete="off"></div>' +
     "</div></details>" +
     '<div class="btn-linha">' +
-      '<button type="button" class="btn btn-azul" id="pt-v35-btn-fdt">⬇️ Baixar FDT</button>' +
-      '<button type="button" class="btn btn-dourado" id="pt-v35-btn-afd">⬇️ Baixar AFD</button>' +
       '<button type="button" class="btn btn-verde" id="pt-v35-btn-afdt">⬇️ Baixar AFDT</button>' +
     "</div>" +
     '<div id="pt-v35-msg"></div>' +
-    '<p style="font-size:13px;color:#64748b">Para o AFD é preciso CPF válido de cada trabalhador; para o AFDT, PIS/PASEP e o número do REP. ' +
-    "Os arquivos saem das marcações que estão hoje no sistema: correção ou exclusão feita antes pelo RH não é reconstruída. " +
-    "Validade fiscal completa depende do enquadramento da empresa (acordo coletivo no REP-A ou registro/certificado no REP-P) e da assinatura digital separada.</p>";
+    '<p style="font-size:13px;color:#64748b">Para gerar o AFDT é preciso PIS/PASEP de cada trabalhador e o número do REP. ' +
+    "O arquivo sai das marcações que estão hoje no sistema: correção ou exclusão feita antes pelo RH não é reconstruída.</p>";
   aba.insertBefore(card, aba.firstChild);
   preencherFuncionarios();
-  $("pt-v35-btn-fdt").addEventListener("click", function(){ exportarFDT(); });
-  $("pt-v35-btn-afd").addEventListener("click", exportarAFD);
   $("pt-v35-btn-afdt").addEventListener("click", exportarAFDT);
 }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", function(){ setTimeout(injetar, 800); });
@@ -7488,6 +7343,239 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 else aplicarEntrada();
 setInterval(aplicarEntrada,1000);
 window.__ptV37Normalizar=normalizarEstado;
+})();
+</script>
+
+<style>
+/* ===== v38: usuário só câmera + problema no topo + RH enxuto ===== */
+#pt-btn-camera,#pt-btn-camera-off{display:none!important}
+#pt-btn-problema{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:10002;border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:10px 14px;background:#b91c1c;color:#fff;font-weight:900;font-size:14px;box-shadow:0 8px 24px rgba(2,6,23,.38);cursor:pointer;display:none}
+#pt-btn-problema.mostrar{display:block}
+#pt-problema-modal{position:fixed;inset:0;z-index:10003;background:rgba(2,6,23,.72);display:none;align-items:center;justify-content:center;padding:16px}
+#pt-problema-modal.aberto{display:flex}
+#pt-problema-modal .caixa{background:#fff;color:#0f172a;border-radius:18px;padding:18px;width:min(440px,100%);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+#pt-problema-modal h3{margin:0 0 6px;font-size:20px}
+#pt-problema-modal p{margin:0 0 12px;color:#475569;font-size:14px}
+#pt-problema-modal label{font-size:13px;font-weight:800;color:#334155}
+#pt-problema-modal select,#pt-problema-modal input{width:100%;margin:4px 0 10px;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;background:#fff;color:#0f172a}
+.pt-problema-opcao{display:block;width:100%;text-align:left;border:1px solid #fecaca;background:#fff7ed;color:#7f1d1d;border-radius:12px;padding:13px 14px;margin:8px 0;font-weight:850;font-size:15px;cursor:pointer}
+.pt-problema-opcao:active{transform:scale(.99)}
+#pt-problema-cancelar{width:100%;border:0;background:#e2e8f0;color:#0f172a;border-radius:12px;padding:12px;font-weight:850;cursor:pointer;margin-top:6px}
+#pt-problema-msg{font-size:14px;font-weight:800;margin-top:10px}
+#pt-saida-anterior{display:none;margin:10px 0;padding:12px;border-radius:14px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-weight:850;text-align:center}
+#pt-saida-anterior.mostrar{display:block}
+#pt-saida-anterior button{display:block;width:100%;margin-top:9px;border:0;border-radius:999px;padding:12px;background:#b45309;color:#fff;font-weight:950;font-size:15px;cursor:pointer}
+/* Usuário: só câmera, reconhecimento, aviso e batida. */
+body.pt-v37-usuario #aba-ponto .cartao:first-child>h2,
+body.pt-v37-usuario #aba-ponto .cartao:first-child>p,
+body.pt-v37-usuario #pt-localizacao-tempo-real,
+body.pt-v37-usuario label[for="pt-tipo-manual"],
+body.pt-v37-usuario #pt-tipo-manual,
+body.pt-v37-usuario #pt-btn-bater,
+body.pt-v37-usuario #pt-btn-extra{display:none!important}
+body.pt-v37-usuario #aba-ponto .cartao:first-child{min-height:100dvh;margin:0;border:0;border-radius:0;padding:54px 14px 92px}
+body.pt-v37-usuario .pt-v4-hero p{display:none!important}
+body.pt-v37-usuario #pt-video-wrap{width:min(94vw,620px,calc(62dvh * .75));max-height:62dvh;margin-inline:auto}
+/* RH/Admin enxuto: mesmas funções, menos texto e menos espaço. */
+body:not(.pt-v37-usuario) main{max-width:1180px;padding:10px}
+body:not(.pt-v37-usuario) header{padding:8px 12px}
+body:not(.pt-v37-usuario) nav{padding:6px 8px;gap:6px}
+body:not(.pt-v37-usuario) .nav-btn{padding:8px 11px;font-size:13px}
+body:not(.pt-v37-usuario) .cartao{padding:12px 14px;margin:0 0 10px;border-radius:14px}
+body:not(.pt-v37-usuario) .cartao>h2{font-size:17px;margin:0 0 8px}
+body:not(.pt-v37-usuario) .cartao>h3{font-size:15px;margin:12px 0 6px}
+body:not(.pt-v37-usuario) #aba-funcionarios .cartao>p,
+body:not(.pt-v37-usuario) #aba-registros .cartao>p,
+body:not(.pt-v37-usuario) #aba-relatorios .cartao>p,
+body:not(.pt-v37-usuario) #aba-configuracoes .cartao>p{display:none!important}
+body:not(.pt-v37-usuario) label{font-size:12px;margin:7px 0 3px}
+body:not(.pt-v37-usuario) input,body:not(.pt-v37-usuario) select,body:not(.pt-v37-usuario) textarea{padding:9px 10px;font-size:14px}
+body:not(.pt-v37-usuario) .btn{padding:9px 12px;font-size:14px}
+body:not(.pt-v37-usuario) .btn-grande{padding:11px 14px}
+body:not(.pt-v37-usuario) .lista li{padding:8px 10px;margin:6px 0}
+body:not(.pt-v37-usuario) .pt-v4-mini{padding:8px}
+body:not(.pt-v37-usuario) .pt-v4-mini b{font-size:20px}
+#pt-v38-alerta-rh{display:none;border:2px solid #dc2626;background:#fef2f2;color:#7f1d1d;border-radius:14px;padding:12px 14px;margin:0 0 10px}
+#pt-v38-alerta-rh.mostrar{display:block}
+#pt-v38-alerta-rh h2{font-size:17px;margin:0 0 8px;color:#991b1b}
+#pt-v38-alerta-rh li{margin:7px 0}
+#pt-v38-alerta-rh button{border:0;border-radius:999px;padding:7px 11px;font-weight:850;cursor:pointer;margin-left:6px}
+#pt-v38-alerta-rh .ok{background:#16a34a;color:#fff}
+#pt-v38-alerta-rh .nao{background:#e2e8f0;color:#0f172a}
+</style>
+<script>
+/* ===== v38: problema do ponto -> RH =====
+   Botão no topo, 3 opções pré-definidas, aviso de saída anterior
+   não batida e alerta no RH. A comunicação entra na mesma fila de
+   solicitações que já sincroniza (pt_point_requests): funciona
+   offline e sobe quando a internet voltar. */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function estado(){var s=(window.PT&&window.PT.state)||{};["employees","records","requests"].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[]});return s}
+function isoLocal(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dataBr(iso){return String(iso||"").split("-").reverse().join("/")}
+function funcionario(id){return estado().employees.filter(function(e){return String(e.id)===String(id)})[0]||null}
+function idAtual(){
+  var rec=window.__ptReconhecidoAtual;
+  if(rec&&rec.funcionario&&rec.funcionario.id)return rec.funcionario.id;
+  try{
+    var ind=JSON.parse(localStorage.getItem("pt-individual-session-v6")||"null");
+    if(ind&&ind.employeeId)return ind.employeeId;
+  }catch(e){}
+  return "";
+}
+function saidaAnteriorPendente(funcId){
+  if(!funcId)return null;
+  var hoje=isoLocal(new Date()),porDia={};
+  estado().records.forEach(function(r){
+    if(String(r.funcionarioId)!==String(funcId)||!r.data||r.data>=hoje)return;
+    (porDia[r.data]=porDia[r.data]||{})[r.tipo]=r;
+  });
+  var datas=Object.keys(porDia).sort().reverse();
+  for(var i=0;i<datas.length;i++){
+    var dia=porDia[datas[i]];
+    if(dia.entrada&&!dia.saida){
+      var ja=estado().requests.some(function(r){
+        return String(r.funcionarioId)===String(funcId)&&r.data===datas[i]&&
+          r.tipo==="problema_ponto"&&(r.status==="pendente"||r.status==="aprovada");
+      });
+      return {data:datas[i],entrada:dia.entrada,jaComunicado:ja};
+    }
+  }
+  return null;
+}
+function enfileirar(req){
+  try{
+    var fila=JSON.parse(localStorage.getItem("pt-v4-outbox-v1")||"[]");
+    if(!Array.isArray(fila))fila=[];
+    fila=fila.filter(function(x){return !(x.table==="pt_point_requests"&&x.id===req.id)});
+    fila.push({table:"pt_point_requests",id:req.id,row:{id:req.id,funcionario_id:req.funcionarioId,data:req.data,status:req.status,dados:req,atualizado_em:req.atualizadoEm}});
+    localStorage.setItem("pt-v4-outbox-v1",JSON.stringify(fila));
+  }catch(e){}
+}
+function comunicar(funcId,data,motivo){
+  var f=funcionario(funcId);
+  if(!f)return {ok:false,msg:"Escolha o funcionário."};
+  var duplicada=estado().requests.filter(function(r){
+    return String(r.funcionarioId)===String(funcId)&&r.data===data&&r.tipo==="problema_ponto"&&r.motivo===motivo&&r.status==="pendente";
+  })[0];
+  if(duplicada)return {ok:true,ja:true,msg:"Isso já foi comunicado ao RH. Não precisa enviar de novo."};
+  var pend=saidaAnteriorPendente(funcId);
+  var contexto=(pend&&pend.data===data)?" Saída anterior não batida (entrada às "+String(pend.entrada.hora||"").slice(0,5)+").":"";
+  var agora=new Date().toISOString();
+  var req={id:"req-problema-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
+    funcionarioId:funcId,data:data,tipo:"problema_ponto",hora:"",
+    tipoBatida:(pend&&pend.data===data)?"saida":"",motivo:motivo+contexto,
+    status:"pendente",criadoPor:f.nome||"Funcionário",criadoEm:agora,atualizadoEm:agora,
+    origem:"botao-problema"};
+  estado().requests.push(req);
+  try{window.PT.salvar()}catch(e){}
+  enfileirar(req);
+  try{if(window.__ptV4Sync)window.__ptV4Sync()}catch(e){}
+  try{if(window.__ptSbCycle)window.__ptSbCycle(false)}catch(e){}
+  try{if(window.__ptV4Render)window.__ptV4Render()}catch(e){}
+  atualizar();
+  return {ok:true,msg:"Comunicado ao RH: "+motivo};
+}
+var OPCOES=["Tive problema com o ponto","Não tive acesso ao ponto","A equipe saiu fora de hora e não conseguiu bater o ponto"];
+function montar(){
+  if($("pt-btn-problema"))return;
+  var btn=document.createElement("button");
+  btn.type="button";btn.id="pt-btn-problema";btn.textContent="⚠️ Tô com problema";
+  document.body.appendChild(btn);
+  var modal=document.createElement("div");
+  modal.id="pt-problema-modal";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
+  modal.innerHTML='<div class="caixa"><h3>⚠️ Tô com problema</h3>'+
+    '<p>Escolha uma opção. Ela vai direto para o RH.</p>'+
+    '<label>Funcionário</label><select id="pt-problema-func"></select>'+
+    '<label>Data do problema</label><input id="pt-problema-data" type="date">'+
+    OPCOES.map(function(o,i){return '<button type="button" class="pt-problema-opcao" data-opcao="'+i+'">'+esc(o)+'</button>'}).join("")+
+    '<button type="button" id="pt-problema-cancelar">Cancelar</button>'+
+    '<div id="pt-problema-msg" role="status"></div></div>';
+  document.body.appendChild(modal);
+  var aviso=document.createElement("div");
+  aviso.id="pt-saida-anterior";aviso.setAttribute("role","alert");
+  var reconhecido=$("pt-reconhecido");
+  if(reconhecido&&reconhecido.parentNode)reconhecido.parentNode.insertBefore(aviso,reconhecido.nextSibling);
+  btn.onclick=function(){abrir()};
+  $("pt-problema-cancelar").onclick=fechar;
+  modal.addEventListener("click",function(e){if(e.target===modal)fechar()});
+  modal.querySelectorAll("[data-opcao]").forEach(function(b){
+    b.onclick=function(){
+      var r=comunicar($("pt-problema-func").value,$("pt-problema-data").value||isoLocal(new Date()),OPCOES[Number(b.getAttribute("data-opcao"))]);
+      var msg=$("pt-problema-msg");msg.textContent=r.msg;msg.style.color=r.ok?"#15803d":"#b91c1c";
+      if(r.ok)setTimeout(fechar,1400);
+    };
+  });
+}
+function abrir(funcId,data){
+  montar();
+  var sel=$("pt-problema-func");
+  var lista=estado().employees.filter(function(e){return e.ativo!==false})
+    .sort(function(a,b){return String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR")});
+  sel.innerHTML=lista.map(function(e){return '<option value="'+esc(e.id)+'">'+esc(e.nome)+'</option>'}).join("");
+  var escolhido=funcId||idAtual();
+  if(escolhido)sel.value=escolhido;
+  var pend=saidaAnteriorPendente(sel.value);
+  $("pt-problema-data").value=data||(pend?pend.data:isoLocal(new Date()));
+  $("pt-problema-msg").textContent="";
+  $("pt-problema-modal").classList.add("aberto");
+}
+function fechar(){var m=$("pt-problema-modal");if(m)m.classList.remove("aberto")}
+function decidirRH(id,status){
+  var r=estado().requests.filter(function(x){return x.id===id})[0];if(!r)return;
+  r.status=status;r.decididoPor="RH";r.atualizadoEm=new Date().toISOString();
+  try{window.PT.salvar()}catch(e){}
+  enfileirar(r);
+  try{if(window.__ptV4Sync)window.__ptV4Sync()}catch(e){}
+  try{if(window.__ptV4Render)window.__ptV4Render()}catch(e){}
+  atualizar();
+}
+function alertaRH(){
+  var rel=$("aba-relatorios");if(!rel)return;
+  var box=$("pt-v38-alerta-rh");
+  if(!box){box=document.createElement("div");box.id="pt-v38-alerta-rh";rel.insertBefore(box,rel.firstChild)}
+  var pend=estado().requests.filter(function(r){return r.tipo==="problema_ponto"&&r.status==="pendente"})
+    .sort(function(a,b){return String(b.criadoEm).localeCompare(String(a.criadoEm))});
+  if(!pend.length){if(box.className){box.className="";box.innerHTML="";box.dataset.assinatura=""}return}
+  var assinatura=pend.map(function(r){return r.id+r.status}).join("|");
+  if(box.dataset.assinatura===assinatura&&box.className==="mostrar")return;
+  box.dataset.assinatura=assinatura;
+  box.className="mostrar";
+  box.innerHTML="<h2>🚨 Problema de ponto aguardando o RH ("+pend.length+")</h2><ul>"+
+    pend.map(function(r){var f=funcionario(r.funcionarioId);
+      return "<li><b>"+esc(f?f.nome:"Funcionário")+"</b> — "+esc(dataBr(r.data))+"<br>"+esc(r.motivo||"")+
+      '<div><button type="button" class="ok" data-v38-ok="'+esc(r.id)+'">✅ Resolver</button>'+
+      '<button type="button" class="nao" data-v38-nao="'+esc(r.id)+'">Recusar</button></div></li>'}).join("")+"</ul>";
+  box.querySelectorAll("[data-v38-ok]").forEach(function(b){b.onclick=function(){decidirRH(b.getAttribute("data-v38-ok"),"aprovada")}});
+  box.querySelectorAll("[data-v38-nao]").forEach(function(b){b.onclick=function(){decidirRH(b.getAttribute("data-v38-nao"),"recusada")}});
+}
+function atualizar(){
+  montar();
+  var aba=$("aba-ponto"),gate=$("mk-gate"),login=$("pt-v6-login");
+  var mostrar=!!(aba&&aba.classList.contains("ativa")&&(!gate||gate.style.display==="none")&&(!login||!login.classList.contains("aberto")));
+  $("pt-btn-problema").classList.toggle("mostrar",mostrar);
+  var aviso=$("pt-saida-anterior"),funcId=idAtual(),pend=saidaAnteriorPendente(funcId);
+  if(aviso){
+    if(mostrar&&pend){
+      var assinaturaAviso=funcId+"|"+pend.data+"|"+pend.jaComunicado;
+      if(aviso.dataset.assinatura===assinaturaAviso&&aviso.className==="mostrar"){alertaRH();return}
+      aviso.dataset.assinatura=assinaturaAviso;
+      aviso.className="mostrar";
+      aviso.innerHTML="⚠️ A saída de "+esc(dataBr(pend.data))+" não foi batida."+
+        (pend.jaComunicado?"<br>Já comunicado ao RH.":
+        '<button type="button" id="pt-comunicar-rh">Comunicar o RH</button>');
+      var b=$("pt-comunicar-rh");
+      if(b)b.onclick=function(){abrir(funcId,pend.data)};
+    }else if(aviso.className){aviso.className="";aviso.innerHTML="";aviso.dataset.assinatura=""}
+  }
+  alertaRH();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",atualizar);else atualizar();
+setInterval(atualizar,700);
+window.__ptV38={comunicar:comunicar,saidaAnteriorPendente:saidaAnteriorPendente,opcoes:OPCOES.slice()};
 })();
 </script>
 

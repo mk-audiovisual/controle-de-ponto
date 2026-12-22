@@ -1,8 +1,8 @@
-/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v37
+/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v38
    Tempo real: navegação rede-primeiro (versão nova entra sem limpar cache),
    Supabase NUNCA em cache (dado sempre fresco), estáticos stale-while-revalidate.
    Instalação tolera arquivo ausente no destino (tutorial/ícone preservado). */
-var CACHE = "controle-de-ponto-v37";
+var CACHE = "controle-de-ponto-v38";
 var FILES = [
     "./",
     "./index.html",
