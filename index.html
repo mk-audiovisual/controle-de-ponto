@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v33</title>
+<title>Controle de Ponto — MK v34</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -752,7 +752,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
    O mesmo bloco é extraído pelo teste em test/teste-puro.js e rodado no Node. */
 (function(){
 "use strict";
-/* v33 anti-troca de pessoa: em 18/12/2026 duas pessoas diferentes foram
+/* v34 anti-troca de pessoa: em 18/12/2026 duas pessoas diferentes foram
    reconhecidas como o mesmo funcionário (confianças 66% e 53%, ou seja,
    distâncias 0,34 e 0,47 com o limiar antigo de 0,6 e batida forte até
    0,5 na 1ª leitura). Agora: nenhuma leitura acima de 0,50 conta, a
@@ -1006,7 +1006,7 @@ function melhorCandidato(descritor, funcionarios){
            margem: isFinite(segundaDist) ? (segundaDist - melhorDist) : Infinity,
            confianca: Math.max(0, Math.min(1, 1 - melhorDist)) };
 }
-/* Melhor correspondência: devolve null fora do limiar (0,50 na v33). */
+/* Melhor correspondência: devolve null fora do limiar (0,50 na v34). */
 function melhorCorrespondencia(descritor, funcionarios){
   var c = melhorCandidato(descritor, funcionarios);
   return (c && c.distancia <= LIMIAR_RECONHECIMENTO) ? c : null;
@@ -1170,6 +1170,7 @@ function mostrarConfirmacaoCanteiro(texto){
   }, 2600);
 }
 window.__ptConfirmacaoCanteiro = mostrarConfirmacaoCanteiro;
+window.__ptCanteiroLimpo = ptCanteiroLimpo;
 function mostrarMsg(el, texto, tipo){
   if(!el) return;
   el.className = tipo || "";
@@ -1445,7 +1446,7 @@ async function processarFotoCadastro(imgEl){
   if(rOriginal && P.distanciaEuclidiana(rOriginal.descritor, r.descritor) >= 0.01) templates.push(rOriginal.descritor);
   var dupFoto = window.PT.state.employees.filter(function(e){ return e.id !== idFoto && P.descritoresFuncionario(e).some(function(d){ return P.distanciaEuclidiana(d, r.descritor) <= 0.55; }); })[0];
   fotoAtual = { base64: base64, descritor: r.descritor, descritores: templates };
-  /* v33: recadastro com rosto muito diferente do já cadastrado avisa o RH
+  /* v34: recadastro com rosto muito diferente do já cadastrado avisa o RH
      (pode ser outra pessoa na foto). Não bloqueia: quem decide é o RH. */
   var empAtual = null;
   window.PT.state.employees.forEach(function(e){ if(e.id === idFoto) empAtual = e; });
@@ -1695,7 +1696,7 @@ var candidatoId = null, candidatoVezes = 0, candidatoEm = 0;
 var leiturasRecentes = []; /* v28: {id, desc, dist, em} p/ média limítrofe */
 var ultimaSegundaPassada = 0, pertoId = null, pertoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
-var recusadoId = null, recusadoAte = 0, ultimaRecusaLogEm = {}; /* v33 */
+var recusadoId = null, recusadoAte = 0, ultimaRecusaLogEm = {}; /* v34 */
 var semRostoDesde = 0, guiaMostrado = false;
 var ptGuiaMsg = "";
 
@@ -1949,7 +1950,7 @@ function ptMiraDesenhar(){
     ptMira.alpha = Math.min(1, ptMira.alpha + 0.18);
     ptMiraCantos(ctx, ptMira.x, ptMira.y, ptMira.w, ptMira.h,
                  ptMiraAlvo.cor, ptMira.alpha, ptMiraAlvo.apertar ? 5 : 4);
-    if(ptMiraAlvo.texto && !ptCanteiroLimpo()){
+    if(ptMiraAlvo.texto && !(window.__ptCanteiroLimpo&&window.__ptCanteiroLimpo())){
       var fs = Math.max(13, Math.round(dw * 0.04));
       ctx.save();
       ctx.globalAlpha = ptMira.alpha;
@@ -1979,7 +1980,7 @@ function ptMiraDesenhar(){
       var pulso = 1 + Math.sin(Date.now() / 420) * 0.07;
       var bw = Math.min(dw * 0.42, dh * 0.34) * pulso, bh = bw * 1.22;
       ptMiraCantos(ctx, (dw - bw) / 2, (dh - bh) / 2, bw, bh,
-                   "#d4af37", ptCanteiroLimpo() ? 0.4 : 0.55, 3);
+                   "#d4af37", (window.__ptCanteiroLimpo&&window.__ptCanteiroLimpo()) ? 0.4 : 0.55, 3);
       continuar = true;
     }
   }
@@ -2028,7 +2029,7 @@ window.__ptMedidasVideo = medidasVideo;
 window.__ptCaixaParaTela = caixaParaTela;
 window.__ptCaixaPlausivel = caixaPlausivel;
 window.__ptCaixaCentralizada = caixaCentralizada;
-/* v33: tentativa recusada perto de um cadastro vai para o RH (aba
+/* v34: tentativa recusada perto de um cadastro vai para o RH (aba
    Confirmações/Admin RH), com foto, distância, margem e motivo, pela
    mesma fila de solicitações que já sincroniza (pt_point_requests).
    Status "recusada": não é solicitação pendente nem gera batida.
@@ -2167,7 +2168,7 @@ async function detectarUmaVez(){
         avaliados = avaliados.concat(avaliar(dets2));
       } catch(e2){}
     }
-    /* v33: 1ª+2ª passada podem detectar o MESMO rosto duas vezes;
+    /* v34: 1ª+2ª passada podem detectar o MESMO rosto duas vezes;
        sem dedupe ele viraria "outra pessoa" no enquadramento. */
     avaliados = avaliados.filter(function(a, i){
       return !avaliados.some(function(b, j){
@@ -2199,7 +2200,7 @@ async function detectarUmaVez(){
       return;
     }
     semRostoDesde = 0; guiaMostrado = false; ptGuiaMsg = "";
-    /* v33 anti-troca: o rosto que vale é o PRINCIPAL (maior, central e
+    /* v34 anti-troca: o rosto que vale é o PRINCIPAL (maior, central e
        com qualidade), sozinho no enquadramento — não o "mais parecido"
        entre todos os rostos da cena. Rosto ao fundo não rouba a batida
        e duas pessoas juntas não batem: uma por vez. */
@@ -2605,7 +2606,7 @@ async function registrarBatida(tipoForcado){
 }
 async function registrarBatidaInterna(tipoForcado){
   if(!reconhecido){ return; }
-  /* v33: mesmo que algo reconheça fora do fluxo, confiança baixa não bate */
+  /* v34: mesmo que algo reconheça fora do fluxo, confiança baixa não bate */
   if(reconhecido.distancia > P.LIMIAR_MEDIA){
     mostrarMsg($("pt-msg-ponto"), "Rosto não confirmado com segurança. Procure o RH para recadastrar a foto.", "erro");
     reconhecido = null; atualizarReconhecido(); return;
@@ -2613,7 +2614,7 @@ async function registrarBatidaInterna(tipoForcado){
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
   var jaTem = window.PT.state.records.filter(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; })[0];
-  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(tipo) + " já registrado " + horaCurta(jaTem.hora)); atualizarReconhecido(); return; }
+  if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); if(window.__ptConfirmacaoCanteiro)window.__ptConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(tipo) + " já registrado " + horaCurta(jaTem.hora)); atualizarReconhecido(); return; }
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
   btn.disabled = true; btnExtra.disabled = true;
@@ -2663,7 +2664,7 @@ async function registrarBatidaInterna(tipoForcado){
   else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
-  mostrarConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(rec.tipo) + " " + horaCurta(rec.hora));
+  if(window.__ptConfirmacaoCanteiro)window.__ptConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(rec.tipo) + " " + horaCurta(rec.hora));
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
@@ -4480,7 +4481,7 @@ function save(){window.PT.salvar();renderStatus()}
 function emp(id){return state().employees.filter(function(e){return e.id===id})[0]||null}
 function profile(id){return state().profiles.filter(function(p){return p.id===id})[0]||null}
 function session(){try{var s=JSON.parse(localStorage.getItem("mk-sessao-"+APP)||"null");return s&&s.exp>Date.now()?s:null}catch(e){return null}}
-function isAdminSession(){var s=session();return !!(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"||s.abas.indexOf("relatorios")!==-1||s.abas.indexOf("funcionarios")!==-1||s.abas.indexOf("configuracoes")!==-1))}
+function isAdminSession(){var s=session();return !!(s&&(s.admin===true||String(s.login||"").toLowerCase()==="claudinho"||(s.abas||[]).indexOf("relatorios")!==-1||(s.abas||[]).indexOf("funcionarios")!==-1||(s.abas||[]).indexOf("configuracoes")!==-1))}
 function headers(up){var h={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};if(up)h.Prefer="return=minimal,resolution=merge-duplicates";return h}
 function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
 function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -4763,11 +4764,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v33"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v34"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v33</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v34</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5201,6 +5202,19 @@ function renderLoginMode(){
     var b=$("pt-v6-canteiro-admin");if(b)b.onclick=function(){try{localStorage.setItem(MODE_KEY,"canteiro");localStorage.setItem("pt-v6-ativar-canteiro","1")}catch(e){}hideLogin();var g=$("mk-gate");if(g)g.style.display="flex"};
   }
 }
+
+async function centralLogin(login,hash){
+  try{
+    var r=await fetch(SB_URL+"/rest/v1/logins?login=eq."+encodeURIComponent(login)+"&select=login,senha_hash,sistemas,ativo,nome,abas,admin",{headers:headers(false)});
+    if(!r.ok)return null;
+    var rows=await r.json(),reg=rows&&rows[0];
+    if(!reg||reg.ativo!==true||String(reg.senha_hash||"")!==hash)return null;
+    var master=login==="claudinho"||reg.admin===true;
+    var sistemas=String(reg.sistemas||"").split(",").map(function(x){return x.trim()});
+    if(!master&&sistemas.indexOf(APP)===-1)return null;
+    return {nome:reg.nome||login,login:login,admin:master,abas:master?null:((reg.abas&&reg.abas[APP])||null)};
+  }catch(e){return null}
+}
 async function doLogin(){
   var login=($("pt-v6-login-user").value||"").trim().toLowerCase(),pass=$("pt-v6-login-pass").value||"",err=$("pt-v6-login-erro");
   err.textContent="";
@@ -5211,7 +5225,20 @@ async function doLogin(){
   if(loginMode==="individual"){
     var found=null;
     state().profiles.forEach(function(p){if(p&&p.modoIndividual===true&&p.individualAtivo!==false&&String(p.individualLogin||"").toLowerCase()===login&&p.individualSenhaHash===hash)found=p});
-    if(!found){err.textContent=navigator.onLine?"Login ou senha errados, ou o modo individual ainda não foi liberado pelo RH.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
+    if(!found){
+      var centralInd=await centralLogin(login,hash);
+      if(centralInd&&!centralInd.admin){
+        var eid="emp-"+login,ee=emp(eid);
+        if(!ee){ee={id:eid,nome:centralInd.nome,cargo:"Funcionário",ativo:true,almocoSaida:"12:00",almocoRetorno:"13:00",criadoEm:now(),atualizadoEm:now()};state().employees.push(ee)}
+        var pp=profile(eid);
+        if(!pp){pp={id:eid,criadoEm:now(),atualizadoEm:now(),almocoModo:"bater",almocoSaida:"12:00",almocoRetorno:"13:00",almocoDuracaoMin:60,modoIndividual:true,individualAtivo:true,individualLogin:login,individualSenhaHash:hash};state().profiles.push(pp);queueProfile(pp)}
+        save();
+        try{localStorage.setItem(MODE_KEY,"individual")}catch(x){}
+        setLs(IND_KEY,{employeeId:eid,login:login,nome:ee.nome,desde:now()});
+        try{localStorage.setItem("pt-quiosque-v1","0")}catch(x){}
+        applyMode();renderAll();return;
+      }
+      err.textContent=navigator.onLine?"Login ou senha errados, ou o modo individual ainda não foi liberado pelo RH.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
     var e=emp(found.id);
     if(!e||e.ativo===false){err.textContent="Funcionário inativo. Fale com o RH.";return}
     try{localStorage.setItem(MODE_KEY,"individual")}catch(x){}
@@ -5220,7 +5247,14 @@ async function doLogin(){
     applyMode();renderAll();return;
   }
   var a=state().access.filter(function(x){return x.ativo!==false&&String(x.login||"").toLowerCase()===login&&x.senhaHash===hash})[0];
-  if(!a){err.textContent=navigator.onLine?"Login ou senha errados, ou o RH ainda não foi cadastrado pelo administrador.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
+  if(!a){
+    var central=await centralLogin(login,hash);
+    if(central){
+      try{localStorage.setItem(MODE_KEY,"rh");localStorage.removeItem(IND_KEY);localStorage.removeItem(RH_KEY)}catch(x){}
+      setMkSession(central.nome,central.login,central.abas,central.admin);
+      hideLogin();applyMode();renderAll();showTab(central.admin?"ponto":"confirmacoes");return;
+    }
+    err.textContent=navigator.onLine?"Login ou senha errados, ou o RH ainda não foi cadastrado pelo administrador.":"Sem internet e este login ainda não está guardado neste aparelho. Conecte uma vez para o primeiro acesso.";return}
   try{localStorage.setItem(MODE_KEY,"rh")}catch(x){}
   setLs(RH_KEY,{accessId:a.id,login:login,nome:a.nome,desde:now()});
   applyMode();renderAll();showTab("confirmacoes");
@@ -5249,7 +5283,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v33 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v34 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5306,7 +5340,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v33";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v34";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5316,7 +5350,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v33")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v34")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -5344,6 +5378,7 @@ function decideRequest(id,status){
   if(window.__ptV4Sync)window.__ptV4Sync();
   renderAll();
 }
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function renderContacts(){
   var box=$("pt-v6-contatos");if(!box)return;
   var q=($("pt-v6-busca-contato").value||"").toLowerCase();
