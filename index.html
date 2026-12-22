@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v36</title>
+<title>Controle de Ponto — MK v37</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -303,7 +303,7 @@ body.pt-kiosk #pt-v4-admin-exit{display:block!important}
    ao reconhecer. O elemento antigo fica escondido por segurança. */
 #pt-guia-oval{display:none!important}
 #pt-overlay{pointer-events:none;z-index:2}
-/* v36: câmera flutuante + aviso fora do horário */
+/* v37: câmera flutuante + aviso fora do horário */
 #pt-btn-camera-flutuante{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:linear-gradient(145deg,#14532d,#16a34a);color:#fff;font-size:28px;line-height:1;box-shadow:0 10px 28px rgba(2,6,23,.42);cursor:pointer;display:none;align-items:center;justify-content:center;touch-action:manipulation}
 #pt-btn-camera-flutuante.mostrar{display:flex}
 #pt-btn-camera-flutuante.ligada{background:linear-gradient(145deg,#7f1d1d,#dc2626)}
@@ -940,7 +940,7 @@ function proximoTipo(registros, fonteConfig){
   if(!feitos.entrada_hora_extra) return "entrada_hora_extra";
   return "saida_hora_extra";
 }
-/* v36: janela facial pedida pelo Claudinho.
+/* v37: janela facial pedida pelo Claudinho.
    Entrada seg-sex 06:58-07:00 (inclui todo o minuto 07:00);
    saída seg-qui a partir de 16:00 e sex a partir de 14:00.
    Duplicidade e sequência nunca são liberadas pelo botão fora de hora:
@@ -2812,7 +2812,7 @@ async function registrarBatidaInterna(tipoForcado, foraHoraLiberado){
   ultimoReconhecidoId = f.id; ultimaBatidaEm = Date.now();
   reconhecido = null; reconhecidoFoto = null; candidatoId = null; candidatoVezes = 0;
   renderHoje();
-  /* v36: bateu, câmera desativa. O botão flutuante 📷 liga para o próximo. */
+  /* v37: bateu, câmera desativa. O botão flutuante 📷 liga para o próximo. */
   window.__ptCameraManualOff = true;
   pararCameraPonto();
 }
@@ -4929,11 +4929,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v36"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v37"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v36</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v37</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5448,7 +5448,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v36 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v37 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5505,7 +5505,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v36";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v37";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5515,7 +5515,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v36")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v37")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -7316,5 +7316,180 @@ setInterval(function(){ if(!$("pt-v35-card")) injetar(); else preencherFuncionar
 
 <script>window.MK_FACE_AUTH={system:"controle-de-ponto",systemName:"Controle de Ponto",alwaysShow:false}</script>
 <script src="mk-face-auth.js" defer></script>
+<style>
+/* v37: duas entradas no mesmo aplicativo */
+body.pt-v37-usuario nav,body.pt-v37-usuario header,body.pt-v37-usuario footer,
+body.pt-v37-usuario #pt-v4-bar,body.pt-v37-usuario #pt-v4-admin-exit,
+body.pt-v37-usuario .pt-v6-modos{display:none!important}
+body.pt-v37-usuario main>section:not(#aba-ponto){display:none!important}
+body.pt-v37-usuario #aba-ponto>.cartao:nth-of-type(n+2){display:none!important}
+#pt-v37-instalar{position:fixed;left:14px;bottom:14px;z-index:10001;border:0;border-radius:999px;padding:12px 16px;background:#f5d76e;color:#111827;font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+body.pt-v37-usuario #pt-v37-instalar{bottom:64px}
+</style>
+<script>
+/* ===== v37: usuário só câmera / administrador completo =====
+   Links:
+   usuário:       ?modo=usuario&usuario=claudinho01
+   administrador: ?modo=administrador
+   Também migra de forma permanente o cadastro antigo do Claudinho
+   para o usuário funcionário emp-claudinho01, sem apagar batidas. */
+(function(){
+"use strict";
+var OLD_ID="emp-mxs20ug6-tp3uca",NEW_ID="emp-claudinho01",NEW_LOGIN="claudinho01";
+var params;try{params=new URLSearchParams(location.search)}catch(e){params={get:function(){return null}}}
+var modo=String(params.get("modo")||"").toLowerCase();
+var usuario=String(params.get("usuario")||params.get("login")||NEW_LOGIN).trim().toLowerCase();
+var ehUsuario=(modo==="usuario"||modo==="individual"||modo==="funcionario");
+var ehAdmin=(modo==="administrador"||modo==="admin"||modo==="rh");
+function $(id){return document.getElementById(id)}
+function ls(k,f){try{var v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}}
+function setLs(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function agora(){return new Date().toISOString()}
+
+/* Nenhuma sincronização deste aparelho volta a gravar o cadastro antigo. */
+if(window.fetch&&!window.__ptV37Fetch){
+  window.__ptV37Fetch=true;
+  var fetchOriginal=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    try{
+      var url=typeof input==="string"?input:(input&&input.url)||"";
+      if(url.indexOf("supabase.co")!==-1&&init&&typeof init.body==="string"&&init.body.indexOf(OLD_ID)!==-1){
+        init=Object.assign({},init,{body:init.body.split(OLD_ID).join(NEW_ID)});
+      }
+    }catch(e){}
+    return fetchOriginal(input,init);
+  };
+}
+
+function normalizarLista(lista,campo){
+  var mudou=false;
+  (lista||[]).forEach(function(x){
+    if(x&&x[campo]===OLD_ID){x[campo]=NEW_ID;x.atualizadoEm=agora();mudou=true}
+    if(x&&Array.isArray(x.contatos)){
+      x.contatos=x.contatos.map(function(id){return id===OLD_ID?NEW_ID:id});
+    }
+  });
+  return mudou;
+}
+function normalizarEstado(){
+  var mudou=false;
+  try{
+    var ind=ls("pt-individual-session-v6",null);
+    if(ind&&ind.employeeId===OLD_ID){ind.employeeId=NEW_ID;ind.login=NEW_LOGIN;ind.nome="Claudinho";setLs("pt-individual-session-v6",ind);mudou=true}
+  }catch(e){}
+  ["pt-sb-outbox-v1","pt-v4-outbox-v1"].forEach(function(chave){
+    var fila=ls(chave,[]),antes=JSON.stringify(fila);
+    fila=(Array.isArray(fila)?fila:[]).map(function(item){
+      var txt=JSON.stringify(item).split(OLD_ID).join(NEW_ID);
+      return JSON.parse(txt);
+    });
+    if(JSON.stringify(fila)!==antes){setLs(chave,fila);mudou=true}
+  });
+  if(!window.PT||!window.PT.state)return mudou;
+  var st=window.PT.state;
+  ["employees","profiles","records","closures","requests","access"].forEach(function(k){if(!Array.isArray(st[k]))st[k]=[]});
+  var empNovo=st.employees.filter(function(e){return e.id===NEW_ID})[0];
+  var empVelho=st.employees.filter(function(e){return e.id===OLD_ID})[0];
+  if(empVelho&&!empNovo){
+    empVelho.id=NEW_ID;empVelho.nome="Claudinho";empVelho.ativo=true;empVelho.atualizadoEm=agora();mudou=true;
+  }else if(empVelho&&empNovo){
+    if(!empNovo.foto&&empVelho.foto)empNovo.foto=empVelho.foto;
+    if(!empNovo.descritor&&empVelho.descritor)empNovo.descritor=empVelho.descritor;
+    empNovo.nome="Claudinho";empNovo.ativo=true;empNovo.atualizadoEm=agora();
+    st.employees=st.employees.filter(function(e){return e.id!==OLD_ID});mudou=true;
+  }
+  var profNovo=st.profiles.filter(function(p){return p.id===NEW_ID})[0];
+  var profVelho=st.profiles.filter(function(p){return p.id===OLD_ID})[0];
+  if(profVelho&&!profNovo){
+    profVelho.id=NEW_ID;profVelho.modoIndividual=true;profVelho.individualAtivo=true;
+    profVelho.individualLogin=NEW_LOGIN;profVelho.atualizadoEm=agora();mudou=true;
+  }else if(profVelho&&profNovo){
+    Object.keys(profVelho).forEach(function(k){
+      if(profNovo[k]===undefined||profNovo[k]===""||profNovo[k]===null)profNovo[k]=profVelho[k];
+    });
+    profNovo.id=NEW_ID;profNovo.modoIndividual=true;profNovo.individualAtivo=true;
+    profNovo.individualLogin=NEW_LOGIN;profNovo.atualizadoEm=agora();
+    st.profiles=st.profiles.filter(function(p){return p.id!==OLD_ID});mudou=true;
+  }
+  if(normalizarLista(st.records,"funcionarioId"))mudou=true;
+  if(normalizarLista(st.closures,"funcionarioId"))mudou=true;
+  if(normalizarLista(st.requests,"funcionarioId"))mudou=true;
+  if(normalizarLista(st.access,"funcionarioId"))mudou=true;
+  if(mudou){
+    try{window.PT.salvar()}catch(e){}
+    try{if(window.__ptSbOnLocalChange)window.__ptSbOnLocalChange()}catch(e){}
+    try{if(window.__ptV4Sync)window.__ptV4Sync()}catch(e){}
+  }
+  return mudou;
+}
+
+var promptInstalar=null;
+window.addEventListener("beforeinstallprompt",function(e){
+  e.preventDefault();promptInstalar=e;mostrarInstalar();
+});
+function instalado(){
+  return window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+}
+function mostrarInstalar(){
+  if(instalado()||$("pt-v37-instalar"))return;
+  var b=document.createElement("button");
+  b.type="button";b.id="pt-v37-instalar";b.textContent="⬇️ Baixar / instalar";
+  b.onclick=async function(){
+    if(promptInstalar){
+      promptInstalar.prompt();
+      try{await promptInstalar.userChoice}catch(e){}
+      promptInstalar=null;b.remove();return;
+    }
+    alert("Para deixar pronto neste aparelho: toque no menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.");
+  };
+  document.body.appendChild(b);
+}
+
+function aplicarEntrada(){
+  normalizarEstado();
+  if(ehUsuario){
+    document.body.classList.add("pt-v37-usuario");
+    document.body.classList.remove("pt-v37-admin");
+    try{localStorage.setItem("pt-modo-aparelho-v6","individual")}catch(e){}
+    var gate=$("mk-gate");if(gate)gate.style.display="none";
+    var login=$("pt-v6-login");
+    var ind=ls("pt-individual-session-v6",null);
+    if(login&&!ind){
+      login.classList.add("aberto");
+      var btn=login.querySelector('[data-v6-login-mode="individual"]');
+      if(btn&&!btn.classList.contains("ativo"))btn.click();
+      var titulo=$("pt-v6-login-title"),desc=$("pt-v6-login-desc"),campo=$("pt-v6-login-user");
+      if(titulo)titulo.textContent="Ponto do funcionário";
+      if(desc)desc.textContent="Usuário Claudinho: entre uma vez. Depois fica só a câmera para bater o ponto.";
+      if(campo&&campo.value!==usuario)campo.value=usuario;
+    }
+  }else if(ehAdmin){
+    document.body.classList.add("pt-v37-admin");
+    document.body.classList.remove("pt-v37-usuario","pt-v6-individual","pt-employee");
+    try{
+      localStorage.setItem("pt-modo-aparelho-v6","rh");
+      localStorage.removeItem("pt-individual-session-v6");
+    }catch(e){}
+    var loginAdmin=$("pt-v6-login");
+    var sessao=ls("mk-sessao-controle-de-ponto",null);
+    var adminLogado=!!(sessao&&sessao.admin===true&&sessao.exp>Date.now());
+    if(loginAdmin&&!adminLogado){
+      loginAdmin.classList.add("aberto");
+      var btnAdmin=loginAdmin.querySelector('[data-v6-login-mode="rh"]');
+      if(btnAdmin&&!btnAdmin.classList.contains("ativo"))btnAdmin.click();
+      var campoAdmin=$("pt-v6-login-user");
+      if(campoAdmin&&!campoAdmin.value)campoAdmin.value="claudinho";
+    }
+  }
+  mostrarInstalar();
+}
+normalizarEstado();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",aplicarEntrada);
+else aplicarEntrada();
+setInterval(aplicarEntrada,1000);
+window.__ptV37Normalizar=normalizarEstado;
+})();
+</script>
+
 </body>
 </html>
