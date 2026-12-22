@@ -1,8 +1,8 @@
-/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v42
+/* Controle de Ponto — MK Audiovisual — service worker controle-de-ponto-v43
    Tempo real: navegação rede-primeiro (versão nova entra sem limpar cache),
    Supabase NUNCA em cache (dado sempre fresco), estáticos stale-while-revalidate.
    Instalação tolera arquivo ausente no destino (tutorial/ícone preservado). */
-var CACHE = "controle-de-ponto-v42";
+var CACHE = "controle-de-ponto-v43";
 var FILES = [
     "./",
     "./index.html",
@@ -25,7 +25,50 @@ var FILES = [
     "./gravacoes/sincronizado.mp3",
     "./gravacoes/dia-completo.mp3",
     "./gravacoes/ja-registrado.mp3",
-    "./gravacoes/erro-camera.mp3"
+    "./gravacoes/erro-camera.mp3",
+    "./gravacoes/batida-fora-hora.mp3",
+    "./gravacoes/boa-noite.mp3",
+    "./gravacoes/boa-tarde.mp3",
+    "./gravacoes/bom-dia.mp3",
+    "./gravacoes/facial-entrada-sucesso.mp3",
+    "./gravacoes/facial-saida-sucesso.mp3",
+    "./gravacoes/nome-adilton.mp3",
+    "./gravacoes/nome-alisson.mp3",
+    "./gravacoes/nome-andre.mp3",
+    "./gravacoes/nome-carlos.mp3",
+    "./gravacoes/nome-claudinei.mp3",
+    "./gravacoes/nome-claudinho.mp3",
+    "./gravacoes/nome-cleidson.mp3",
+    "./gravacoes/nome-dani.mp3",
+    "./gravacoes/nome-daniel.mp3",
+    "./gravacoes/nome-eduardo.mp3",
+    "./gravacoes/nome-erivaldo.mp3",
+    "./gravacoes/nome-francisco.mp3",
+    "./gravacoes/nome-ivan.mp3",
+    "./gravacoes/nome-jackson.mp3",
+    "./gravacoes/nome-joao.mp3",
+    "./gravacoes/nome-jorge.mp3",
+    "./gravacoes/nome-jose.mp3",
+    "./gravacoes/nome-josimar.mp3",
+    "./gravacoes/nome-juilo.mp3",
+    "./gravacoes/nome-julio.mp3",
+    "./gravacoes/nome-luan.mp3",
+    "./gravacoes/nome-luiz.mp3",
+    "./gravacoes/nome-maicon.mp3",
+    "./gravacoes/nome-marcos.mp3",
+    "./gravacoes/nome-mayara.mp3",
+    "./gravacoes/nome-mikael.mp3",
+    "./gravacoes/nome-mikaelly.mp3",
+    "./gravacoes/nome-rafhael.mp3",
+    "./gravacoes/nome-renato.mp3",
+    "./gravacoes/nome-rodrigo.mp3",
+    "./gravacoes/nome-ryan.mp3",
+    "./gravacoes/nome-stephanie.mp3",
+    "./gravacoes/nome-thiago.mp3",
+    "./gravacoes/nome-wellison.mp3",
+    "./gravacoes/nome-wesley.mp3",
+    "./gravacoes/nome-yago.mp3",
+    "./gravacoes/salva-aparelho.mp3"
 ];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
