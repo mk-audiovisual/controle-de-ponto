@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v34</title>
+<title>Controle de Ponto — MK v35</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -4764,11 +4764,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v34"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v35"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v34</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v35</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5283,7 +5283,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v34 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v35 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5340,7 +5340,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v34";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v35";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5350,7 +5350,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v34")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v35")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -6662,6 +6662,490 @@ function injectClear(){
 window.__ptV10Test={buildData:buildData,buildDataFrom:buildDataFrom,buildTestData:buildTestData,empresa:empresa,logoEmpresa:logoEmpresa,salvarLogoEmpresa:salvarLogoEmpresa,removerLogoEmpresa:removerLogoEmpresa,generate:generate,generateTest:generateTest,isMasterAdmin:isMasterAdmin,clearCounts:clearCounts,collectClear:collectClear,performClear:performClear,exportBackupBeforeClear:exportBackupBeforeClear};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,700)});
 else setTimeout(start,700);
+})();
+</script>
+
+<script>
+/* ===== v35: FDT + AFD + AFDT (exportação em Relatórios) =====
+   FDT  = Arquivo de Dados do Trabalhador (CSV legível, dados do
+          trabalhador + marcações + hash SHA-256 encadeado).
+   AFD  = Arquivo Fonte de Dados, leiaute 004 da Portaria 671
+          (cabeçalho tipo 1, marcações tipo 3 REP-A com CRC-16/Kermit,
+          trailer tipo 9 e linha de assinatura).
+   AFDT = Arquivo Fonte de Dados Tratados, leiaute da Portaria
+          1.510/2009 (cabeçalho, detalhe tipo 2 E/S com origem
+          O/I/P e motivo, trailer).
+   Nada aqui altera batidas, login, facial ou sincronização da v34:
+   é só leitura do estado já carregado e download de arquivo. */
+(function(){
+"use strict";
+var root = (typeof window !== "undefined") ? window : globalThis;
+
+/* ---------- utilidades puras ---------- */
+function digitos(v){ return String(v == null ? "" : v).replace(/\D/g, ""); }
+function padNum(v, n){ var s = digitos(v); if(s.length > n) s = s.slice(-n); while(s.length < n) s = "0" + s; return s; }
+function padTxt(v, n){
+  var s = String(v == null ? "" : v).replace(/[\r\n\t]/g, " ");
+  if(s.length > n) s = s.slice(0, n);
+  while(s.length < n) s += " ";
+  return s;
+}
+function crc16Kermit(str){
+  var crc = 0x0000;
+  for(var i = 0; i < str.length; i++){
+    crc ^= (str.charCodeAt(i) & 0xff);
+    for(var b = 0; b < 8; b++){
+      crc = (crc & 1) ? ((crc >> 1) ^ 0x8408) : (crc >> 1);
+    }
+  }
+  /* CRC-16/KERMIT (CCITT-TRUE): init 0, refletido, sem xor final.
+     Exemplo oficial do leiaute: "123456789" -> "2189". */
+  return ("0000" + (crc & 0xffff).toString(16)).slice(-4);
+}
+function cpfValido(v){
+  var c = digitos(v);
+  if(c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  function dv(qtd){
+    var soma = 0;
+    for(var i = 0; i < qtd; i++) soma += Number(c[i]) * (qtd + 1 - i);
+    var r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  }
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
+}
+function cnpjValido(v){
+  var c = digitos(v);
+  if(c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  function dv(qtd){
+    var soma = 0, peso = qtd - 7;
+    for(var i = 0; i < qtd; i++){ soma += Number(c[i]) * peso--; if(peso < 2) peso = 9; }
+    var r = soma % 11;
+    return r < 2 ? 0 : 11 - r;
+  }
+  return dv(12) === Number(c[12]) && dv(13) === Number(c[13]);
+}
+function idValido(tipo, valor){
+  return tipo === "2" ? cpfValido(valor) : cnpjValido(valor);
+}
+function isoLocal(d){
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function fusoDe(dataIso, hora){
+  var d = new Date(dataIso + "T" + String(hora || "00:00").slice(0, 5) + ":00");
+  if(isNaN(d.getTime())) return "-0300";
+  var off = -d.getTimezoneOffset(); /* minutos a leste de UTC */
+  var sinal = off < 0 ? "-" : "+";
+  var abs = Math.abs(off);
+  return sinal + String(Math.floor(abs / 60)).padStart(2, "0") + String(abs % 60).padStart(2, "0");
+}
+function dhAfd(dataIso, hora){
+  return dataIso + "T" + String(hora || "00:00").slice(0, 5) + ":00" + fusoDe(dataIso, hora);
+}
+function dataDdmmaaaa(iso){ var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + p[1] + p[0] : "00000000"; }
+function horaHhmm(hora){ return digitos(String(hora || "").slice(0, 5)).padEnd(4, "0").slice(0, 4); }
+function latin1Bytes(texto){
+  var out = new Uint8Array(texto.length);
+  for(var i = 0; i < texto.length; i++){
+    var code = texto.charCodeAt(i);
+    out[i] = code <= 0xff ? code : 0x3f; /* fora do ISO 8859-1 vira "?" */
+  }
+  return out;
+}
+function rotuloTipo(tipo){
+  return { entrada: "Entrada", saida_almoco: "Saída almoço", retorno_almoco: "Entrada almoço",
+    saida: "Saída", entrada_hora_extra: "Entrada hora extra", saida_hora_extra: "Saída hora extra" }[tipo] || String(tipo || "");
+}
+function ehEntrada(tipo){ return tipo === "entrada" || tipo === "retorno_almoco" || tipo === "entrada_hora_extra"; }
+function origemTratada(rec){
+  var o = String((rec && rec.origem) || "");
+  if(o === "pre-assinalado" || o === "almoco-automatico") return "P";
+  if(/manual|correcao|corrigid|incluid|digita/i.test(o)) return "I";
+  return "O";
+}
+function ordenarMarcacoes(recs){
+  return recs.slice().sort(function(a, b){
+    var ka = String(a.data || "") + "T" + String(a.hora || "") + "|" + String(a.registradoEm || "") + "|" + String(a.id || "");
+    var kb = String(b.data || "") + "T" + String(b.hora || "") + "|" + String(b.registradoEm || "") + "|" + String(b.id || "");
+    return ka < kb ? -1 : (ka > kb ? 1 : 0);
+  });
+}
+
+/* ---------- AFD (leiaute 004, REP-A) ---------- */
+function montarAFD(cfg, marcacoes, nsrPorId, geradoEm){
+  var linhas = [];
+  var cab = "000000000" + "1" + cfg.empregadorTipo +
+    padTxt(digitos(cfg.empregadorId), 14) +
+    padTxt(digitos(cfg.cnoCaepf), 14) +
+    padTxt(cfg.empregadorNome, 150) +
+    padNum(cfg.processoAcordo || "99999999999999999", 17) +
+    cfg.inicio + cfg.fim +
+    dhAfd(isoLocal(geradoEm), String(geradoEm.getHours()).padStart(2, "0") + ":" + String(geradoEm.getMinutes()).padStart(2, "0")) +
+    "004" + cfg.desenvolvedorTipo +
+    padTxt(digitos(cfg.desenvolvedorId), 14) +
+    padTxt(cfg.modelo || "", 30);
+  linhas.push(cab + crc16Kermit(cab));
+  var qtd3 = 0;
+  marcacoes.forEach(function(m){
+    var nsr = nsrPorId[String(m.rec.id)];
+    var corpo = padNum(nsr, 9) + "3" + dhAfd(m.rec.data, m.rec.hora) + padNum(m.cpf, 12);
+    linhas.push(corpo + crc16Kermit(corpo));
+    qtd3++;
+  });
+  linhas.push("999999999" + padNum(0, 9) + padNum(qtd3, 9) + padNum(0, 9) + padNum(0, 9) + padNum(0, 9) + padNum(0, 9) + "9");
+  linhas.push(padTxt("ASSINATURA_DIGITAL_EM_ARQUIVO_P7S", 100));
+  return linhas.join("\r\n") + "\r\n";
+}
+
+/* ---------- AFDT (Portaria 1.510/2009) ---------- */
+function montarAFDT(cfg, detalhes, geradoEm){
+  var linhas = [], seq = 0;
+  function proximo(){ seq++; return padNum(seq, 9); }
+  linhas.push(proximo() + "1" + cfg.empregadorTipo +
+    padNum(cfg.empregadorId, 14) +
+    padTxt(digitos(cfg.cei), 12) +
+    padTxt(cfg.empregadorNome, 150) +
+    dataDdmmaaaa(cfg.inicio) + dataDdmmaaaa(cfg.fim) +
+    dataDdmmaaaa(isoLocal(geradoEm)) +
+    String(geradoEm.getHours()).padStart(2, "0") + String(geradoEm.getMinutes()).padStart(2, "0"));
+  detalhes.forEach(function(d){
+    linhas.push(proximo() + "2" +
+      dataDdmmaaaa(d.rec.data) + horaHhmm(d.rec.hora) +
+      padNum(d.pis, 12) +
+      padNum(cfg.numeroRep, 17) +
+      d.letra + padNum(d.par, 2) + d.origem +
+      padTxt(d.motivo || "", 100));
+  });
+  linhas.push(proximo() + "9");
+  return linhas.join("\r\n") + "\r\n";
+}
+function prepararDetalhesAFDT(marcacoes){
+  /* Agrupa por funcionário+dia, ordena e numera os pares E/S. */
+  var grupos = {};
+  marcacoes.forEach(function(m){
+    var chave = String(m.rec.funcionarioId) + "|" + String(m.rec.data);
+    (grupos[chave] = grupos[chave] || []).push(m);
+  });
+  var detalhes = [], semPar = 0;
+  Object.keys(grupos).sort().forEach(function(chave){
+    var lista = ordenarMarcacoes(grupos[chave].map(function(m){ return m.rec; }))
+      .map(function(rec){ return grupos[chave].filter(function(m){ return m.rec === rec; })[0]; });
+    var parAtual = 0, aberto = false;
+    lista.forEach(function(m){
+      var entrada = ehEntrada(m.rec.tipo);
+      if(entrada){ parAtual++; aberto = true; }
+      else if(!aberto){ parAtual++; semPar++; }
+      else aberto = false;
+      var origem = origemTratada(m.rec);
+      var motivo = "";
+      if(origem === "I") motivo = String(m.rec.observacao || "").trim() || "Registro incluído/corrigido pelo RH";
+      detalhes.push({ rec: m.rec, pis: m.pis, letra: entrada ? "E" : "S",
+        par: parAtual, origem: origem, motivo: motivo });
+    });
+    if(aberto) semPar++;
+  });
+  detalhes.sort(function(a, b){
+    var ka = String(a.rec.data) + String(a.rec.hora) + String(a.rec.funcionarioId);
+    var kb = String(b.rec.data) + String(b.rec.hora) + String(b.rec.funcionarioId);
+    return ka < kb ? -1 : (ka > kb ? 1 : 0);
+  });
+  return { detalhes: detalhes, semPar: semPar };
+}
+
+/* ---------- FDT (dados do trabalhador + marcações) ---------- */
+function csvCampo(v){
+  var s = String(v == null ? "" : v);
+  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+async function sha256Hex(texto){
+  if(root.crypto && root.crypto.subtle && typeof TextEncoder !== "undefined"){
+    var buf = await root.crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+    return Array.from(new Uint8Array(buf)).map(function(b){ return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+  return "indisponivel-neste-aparelho";
+}
+async function montarFDT(cfg, trabalhadores, marcacoes, geradoEm){
+  var linhas = [];
+  linhas.push("FDT - ARQUIVO DE DADOS DO TRABALHADOR");
+  linhas.push(["Empregador", cfg.empregadorNome].map(csvCampo).join(";"));
+  linhas.push(["CNPJ/CPF do empregador", digitos(cfg.empregadorId)].map(csvCampo).join(";"));
+  linhas.push(["Periodo", cfg.inicio + " a " + cfg.fim].map(csvCampo).join(";"));
+  linhas.push(["Gerado em", geradoEm.toISOString()].map(csvCampo).join(";"));
+  linhas.push("");
+  linhas.push(["Nome", "CPF", "PIS/PASEP", "CTPS", "Cargo", "Departamento", "Matricula", "Cracha",
+    "Admissao", "Escala", "Jornada", "Horario previsto", "Ativo"].join(";"));
+  trabalhadores.forEach(function(t){
+    linhas.push([t.nome, digitos(t.cpf), digitos(t.pis), t.ctps, t.cargo, t.departamento,
+      t.matricula, t.cracha, t.admissao, t.escala, t.jornada, t.horario,
+      t.ativo === false ? "Nao" : "Sim"].map(csvCampo).join(";"));
+  });
+  linhas.push("");
+  linhas.push(["NSR", "Data", "Hora", "Tipo", "Trabalhador", "CPF", "Origem", "Registrado em",
+    "Latitude", "Longitude", "Endereco", "Observacao", "Hash SHA-256 encadeado"].join(";"));
+  var anterior = "FDT-MK-V35";
+  for(var i = 0; i < marcacoes.length; i++){
+    var m = marcacoes[i], r = m.rec;
+    var base = [m.nsr, r.data, String(r.hora || "").slice(0, 8), r.tipo, m.nome, digitos(m.cpf),
+      r.origem || "facial", r.registradoEm || "", r.latitude == null ? "" : r.latitude,
+      r.longitude == null ? "" : r.longitude, r.enderecoLocalizacao || "", r.observacao || ""];
+    var hash = await sha256Hex(anterior + "|" + base.join("|"));
+    anterior = hash;
+    linhas.push(base.concat([hash]).map(csvCampo).join(";"));
+  }
+  linhas.push("");
+  linhas.push(["Total de marcacoes", marcacoes.length].map(csvCampo).join(";"));
+  linhas.push(["Hash final da cadeia", anterior].map(csvCampo).join(";"));
+  return "\ufeff" + linhas.join("\r\n") + "\r\n";
+}
+
+root.__ptV35Test = { crc16Kermit: crc16Kermit, cpfValido: cpfValido, cnpjValido: cnpjValido,
+  montarAFD: montarAFD, montarAFDT: montarAFDT, prepararDetalhesAFDT: prepararDetalhesAFDT,
+  montarFDT: montarFDT, latin1Bytes: latin1Bytes, ordenarMarcacoes: ordenarMarcacoes };
+
+/* ---------- tela (só no navegador) ---------- */
+if(typeof document === "undefined" || !document.getElementById) return;
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+  return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function estado(){
+  var s = (root.PT && root.PT.state) || {};
+  ["employees", "records", "profiles"].forEach(function(k){ if(!Array.isArray(s[k])) s[k] = []; });
+  return s;
+}
+function perfil(id){ return estado().profiles.filter(function(p){ return String(p.id) === String(id); })[0] || {}; }
+function podeVer(id){
+  try { return !root.__ptV6Test || root.__ptV6Test.canSee(id); } catch(e){ return true; }
+}
+function funcionariosVisiveis(){
+  return estado().employees.filter(function(e){ return podeVer(e.id); })
+    .sort(function(a, b){ return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"); });
+}
+var CFG_KEY = "pt-fiscal-v35";
+function cfgSalva(){
+  try { return JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch(e){ return {}; }
+}
+function empresaPadrao(){
+  var p = perfil("__pt_empresa_v10__");
+  return { nome: p.razaoSocial || p.nome || "MK Audiovisual", id: p.cnpj || "55.815.129/0001-40" };
+}
+function baixar(nome, conteudo, tipo){
+  var blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: tipo });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+function msg(texto, erro){
+  var el = $("pt-v35-msg");
+  if(el) el.innerHTML = '<div class="' + (erro ? "erro" : "sucesso") + '" style="margin-top:10px">' + esc(texto) + "</div>";
+}
+function lerCfg(){
+  var cfg = {
+    inicio: $("pt-v35-inicio").value,
+    fim: $("pt-v35-fim").value,
+    funcionarioId: $("pt-v35-func").value,
+    empregadorNome: $("pt-v35-emp-nome").value.trim(),
+    empregadorTipo: $("pt-v35-emp-tipo").value,
+    empregadorId: $("pt-v35-emp-id").value.trim(),
+    cnoCaepf: $("pt-v35-cno").value.trim(),
+    cei: $("pt-v35-cei").value.trim(),
+    processoAcordo: $("pt-v35-acordo").value.trim(),
+    desenvolvedorTipo: $("pt-v35-dev-tipo").value,
+    desenvolvedorId: $("pt-v35-dev-id").value.trim(),
+    modelo: $("pt-v35-modelo").value.trim(),
+    numeroRep: $("pt-v35-rep").value.trim()
+  };
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch(e){}
+  return cfg;
+}
+function coletar(cfg){
+  var s = estado();
+  var funcs = funcionariosVisiveis().filter(function(e){
+    return !cfg.funcionarioId || String(e.id) === String(cfg.funcionarioId);
+  });
+  var ids = {};
+  funcs.forEach(function(e){ ids[String(e.id)] = e; });
+  /* NSR global: posição da marcação entre todas as do sistema,
+     na ordem em que foram registradas (não recomeça a cada arquivo). */
+  var todas = ordenarMarcacoes(s.records.filter(function(r){ return r.data && r.hora; }));
+  var nsrPorId = {};
+  todas.forEach(function(r, i){ nsrPorId[String(r.id)] = i + 1; });
+  var marcacoes = ordenarMarcacoes(s.records.filter(function(r){
+    return r.data >= cfg.inicio && r.data <= cfg.fim && ids[String(r.funcionarioId)];
+  })).map(function(r){
+    var e = ids[String(r.funcionarioId)], p = perfil(r.funcionarioId);
+    return { rec: r, nome: e.nome || "", cpf: p.cpf || "", pis: p.pis || "",
+      nsr: nsrPorId[String(r.id)] };
+  });
+  var trabalhadores = funcs.map(function(e){
+    var p = perfil(e.id);
+    return { nome: e.nome || "", cpf: p.cpf || "", pis: p.pis || "", ctps: p.ctps || "",
+      cargo: e.cargo || "", departamento: p.departamento || "", matricula: p.matricula || "",
+      cracha: p.cracha || "", admissao: p.admissao || "", escala: p.escala || "",
+      jornada: p.jornadaSemanal || "", horario: p.horarioTrabalho || "", ativo: e.ativo };
+  });
+  return { funcs: funcs, marcacoes: marcacoes, trabalhadores: trabalhadores, nsrPorId: nsrPorId };
+}
+function validarBase(cfg, dados){
+  if(!cfg.inicio || !cfg.fim) return "Escolha a data inicial e a data final do período.";
+  if(cfg.inicio > cfg.fim) return "A data inicial está depois da data final. Corrija o período.";
+  if(!dados.funcs.length) return "Nenhum funcionário liberado para exportar.";
+  if(!dados.marcacoes.length) return "Nenhuma marcação encontrada nesse período para a seleção feita.";
+  return "";
+}
+async function exportarFDT(){
+  var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
+  if(erro){ msg(erro, true); return; }
+  var texto = await montarFDT(cfg, dados.trabalhadores, dados.marcacoes, new Date());
+  baixar("FDT_" + digitos(cfg.empregadorId) + "_" + cfg.inicio + "_a_" + cfg.fim + ".csv",
+    texto, "text/csv;charset=utf-8");
+  msg("FDT gerado: " + dados.trabalhadores.length + " trabalhador(es) e " +
+    dados.marcacoes.length + " marcação(ões), com hash de conferência.", false);
+}
+function exportarAFD(){
+  var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
+  if(erro){ msg(erro, true); return; }
+  if(!cfg.empregadorNome){ msg("Informe o nome/razão social do empregador para o cabeçalho do AFD.", true); return; }
+  if(!idValido(cfg.empregadorTipo, cfg.empregadorId)){
+    msg("O CNPJ/CPF do empregador está incompleto ou inválido. Confira antes de gerar o AFD.", true); return;
+  }
+  if(!idValido(cfg.desenvolvedorTipo, cfg.desenvolvedorId)){
+    msg("Informe um CNPJ/CPF válido do desenvolvedor do sistema para o cabeçalho do AFD.", true); return;
+  }
+  var semCpf = [];
+  dados.marcacoes.forEach(function(m){
+    if(!cpfValido(m.cpf) && semCpf.indexOf(m.nome) === -1) semCpf.push(m.nome);
+  });
+  if(semCpf.length){
+    msg("AFD não gerado: falta CPF válido no cadastro de " + semCpf.join(", ") +
+      ". Cadastre o CPF em Funcionários (dados para a folha) e tente de novo.", true);
+    return;
+  }
+  var texto = montarAFD(cfg, dados.marcacoes, dados.nsrPorId, new Date());
+  baixar("AFD" + digitos(cfg.empregadorId) + "REP_A.txt",
+    new Blob([latin1Bytes(texto)], { type: "text/plain;charset=iso-8859-1" }));
+  msg("AFD gerado no leiaute 004 (REP-A): " + dados.marcacoes.length +
+    " marcação(ões) originais do período, com NSR e CRC." +
+    (cfg.funcionarioId ? " Atenção: saiu só do funcionário escolhido; para fiscalização, gere com Todos os liberados." : "") +
+    " A assinatura digital (.p7s) é arquivo separado, do certificado da empresa.", false);
+}
+function exportarAFDT(){
+  var cfg = lerCfg(), dados = coletar(cfg), erro = validarBase(cfg, dados);
+  if(erro){ msg(erro, true); return; }
+  if(!cfg.empregadorNome){ msg("Informe o nome/razão social do empregador para o cabeçalho do AFDT.", true); return; }
+  if(!idValido(cfg.empregadorTipo, cfg.empregadorId)){
+    msg("O CNPJ/CPF do empregador está incompleto ou inválido. Confira antes de gerar o AFDT.", true); return;
+  }
+  if(digitos(cfg.numeroRep).length !== 17){
+    msg("AFDT não gerado: informe o número de fabricação/identificação do REP com 17 dígitos.", true); return;
+  }
+  var semPis = [];
+  dados.marcacoes.forEach(function(m){
+    if(digitos(m.pis).length < 11 && semPis.indexOf(m.nome) === -1) semPis.push(m.nome);
+  });
+  if(semPis.length){
+    msg("AFDT não gerado: falta PIS/PASEP no cadastro de " + semPis.join(", ") +
+      ". Cadastre o PIS em Funcionários (dados para a folha) e tente de novo.", true);
+    return;
+  }
+  /* Almoço automático vira intervalo pré-assinalado (P) no tratado. */
+  var extras = [];
+  dados.funcs.forEach(function(e){
+    var p = perfil(e.id);
+    var modo = p.almocoModo || e.almocoModo || "bater";
+    if(modo !== "automatico") return;
+    var porDia = {};
+    dados.marcacoes.filter(function(m){ return String(m.rec.funcionarioId) === String(e.id); })
+      .forEach(function(m){ (porDia[m.rec.data] = porDia[m.rec.data] || []).push(m); });
+    Object.keys(porDia).forEach(function(data){
+      var dia = porDia[data];
+      var temAlmoco = dia.some(function(m){ return m.rec.tipo === "saida_almoco" || m.rec.tipo === "retorno_almoco"; });
+      var temEntradaSaida = dia.some(function(m){ return m.rec.tipo === "entrada"; }) &&
+        dia.some(function(m){ return m.rec.tipo === "saida"; });
+      if(temAlmoco || !temEntradaSaida) return;
+      var saida = p.almocoSaida || e.almocoSaida || "12:00";
+      var retorno = p.almocoRetorno || e.almocoRetorno || "13:00";
+      [["saida_almoco", saida], ["retorno_almoco", retorno]].forEach(function(par){
+        extras.push({ rec: { id: "pre-" + e.id + "-" + data + "-" + par[0], funcionarioId: e.id,
+          data: data, hora: par[1] + ":00", tipo: par[0], origem: "pre-assinalado" },
+          nome: e.nome || "", cpf: p.cpf || "", pis: p.pis || "" });
+      });
+    });
+  });
+  var prep = prepararDetalhesAFDT(dados.marcacoes.concat(extras));
+  var texto = montarAFDT(cfg, prep.detalhes, new Date());
+  baixar("AFDT" + digitos(cfg.empregadorId) + "_" + cfg.inicio + "_a_" + cfg.fim + ".txt",
+    new Blob([latin1Bytes(texto)], { type: "text/plain;charset=iso-8859-1" }));
+  msg("AFDT gerado: " + prep.detalhes.length + " registro(s) tratados (E/S, origem O/I/P e motivo nas inclusões)." +
+    (prep.semPar ? " Atenção: " + prep.semPar + " jornada(s) com entrada ou saída sem par no período — confira as batidas." : ""), false);
+}
+function preencherFuncionarios(){
+  var sel = $("pt-v35-func");
+  if(!sel) return;
+  var lista = funcionariosVisiveis();
+  if(sel.options.length === lista.length + 1 && sel.dataset.pronto === "1") return;
+  var atual = sel.value;
+  sel.innerHTML = '<option value="">Todos os liberados</option>' + lista.map(function(e){
+    return '<option value="' + esc(e.id) + '">' + esc(e.nome) + "</option>";
+  }).join("");
+  sel.value = atual;
+  sel.dataset.pronto = "1";
+}
+function injetar(){
+  if($("pt-v35-card")){ preencherFuncionarios(); return; }
+  var aba = $("aba-relatorios");
+  if(!aba) return;
+  var salva = cfgSalva(), emp = empresaPadrao();
+  var hoje = new Date();
+  var inicioPadrao = isoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  var card = document.createElement("div");
+  card.className = "cartao";
+  card.id = "pt-v35-card";
+  card.innerHTML =
+    "<h2>🗂️ Arquivos FDT, AFD e AFDT</h2>" +
+    "<p><b>FDT</b> — Arquivo de Dados do Trabalhador: dados cadastrais e marcações em planilha legível, com hash de conferência.<br>" +
+    "<b>AFD</b> — Arquivo Fonte de Dados (leiaute 004, Portaria 671): marcações originais com NSR e CRC, para comprovação/fiscalização.<br>" +
+    "<b>AFDT</b> — Arquivo Fonte de Dados Tratados (Portaria 1.510/2009): marcações tratadas em pares Entrada/Saída, com origem (original, incluída ou pré-assinalada) e motivo.</p>" +
+    '<div class="pt-v6-filtros">' +
+      '<div><label>De</label><input id="pt-v35-inicio" type="date" value="' + esc(salva.inicio || inicioPadrao) + '"></div>' +
+      '<div><label>Até</label><input id="pt-v35-fim" type="date" value="' + esc(salva.fim || isoLocal(hoje)) + '"></div>' +
+      '<div><label>Funcionário</label><select id="pt-v35-func"></select></div>' +
+    "</div>" +
+    "<details><summary style=\"font-weight:800;cursor:pointer\">Dados do empregador e do sistema (cabeçalhos AFD/AFDT)</summary>" +
+    '<div class="pt-v6-filtros" style="margin-top:10px">' +
+      '<div><label>Nome / razão social do empregador</label><input id="pt-v35-emp-nome" value="' + esc(salva.empregadorNome || emp.nome) + '" autocomplete="off"></div>' +
+      '<div><label>Identificador do empregador</label><select id="pt-v35-emp-tipo">' +
+        '<option value="1"' + (salva.empregadorTipo !== "2" ? " selected" : "") + ">CNPJ</option>" +
+        '<option value="2"' + (salva.empregadorTipo === "2" ? " selected" : "") + ">CPF</option></select></div>" +
+      '<div><label>CNPJ/CPF do empregador</label><input id="pt-v35-emp-id" value="' + esc(salva.empregadorId || emp.id) + '" autocomplete="off"></div>' +
+      '<div><label>CNO/CAEPF (se houver)</label><input id="pt-v35-cno" value="' + esc(salva.cnoCaepf || "") + '" autocomplete="off"></div>' +
+      '<div><label>CEI (AFDT, se houver)</label><input id="pt-v35-cei" value="' + esc(salva.cei || "") + '" autocomplete="off"></div>' +
+      '<div><label>Nº do processo do acordo coletivo (REP-A)</label><input id="pt-v35-acordo" value="' + esc(salva.processoAcordo || "") + '" placeholder="Vazio = 99999999999999999" autocomplete="off"></div>' +
+      '<div><label>Identificador do desenvolvedor</label><select id="pt-v35-dev-tipo">' +
+        '<option value="1"' + (salva.desenvolvedorTipo !== "2" ? " selected" : "") + ">CNPJ</option>" +
+        '<option value="2"' + (salva.desenvolvedorTipo === "2" ? " selected" : "") + ">CPF</option></select></div>" +
+      '<div><label>CNPJ/CPF do desenvolvedor</label><input id="pt-v35-dev-id" value="' + esc(salva.desenvolvedorId || emp.id) + '" autocomplete="off"></div>' +
+      '<div><label>Modelo (opcional)</label><input id="pt-v35-modelo" value="' + esc(salva.modelo || "") + '" autocomplete="off"></div>' +
+      '<div><label>Nº de fabricação/identificação do REP (AFDT, 17 dígitos)</label><input id="pt-v35-rep" value="' + esc(salva.numeroRep || "") + '" autocomplete="off"></div>' +
+    "</div></details>" +
+    '<div class="btn-linha">' +
+      '<button type="button" class="btn btn-azul" id="pt-v35-btn-fdt">⬇️ Baixar FDT</button>' +
+      '<button type="button" class="btn btn-dourado" id="pt-v35-btn-afd">⬇️ Baixar AFD</button>' +
+      '<button type="button" class="btn btn-verde" id="pt-v35-btn-afdt">⬇️ Baixar AFDT</button>' +
+    "</div>" +
+    '<div id="pt-v35-msg"></div>' +
+    '<p style="font-size:13px;color:#64748b">Para o AFD é preciso CPF válido de cada trabalhador; para o AFDT, PIS/PASEP e o número do REP. ' +
+    "Os arquivos saem das marcações que estão hoje no sistema: correção ou exclusão feita antes pelo RH não é reconstruída. " +
+    "Validade fiscal completa depende do enquadramento da empresa (acordo coletivo no REP-A ou registro/certificado no REP-P) e da assinatura digital separada.</p>";
+  aba.insertBefore(card, aba.firstChild);
+  preencherFuncionarios();
+  $("pt-v35-btn-fdt").addEventListener("click", function(){ exportarFDT(); });
+  $("pt-v35-btn-afd").addEventListener("click", exportarAFD);
+  $("pt-v35-btn-afdt").addEventListener("click", exportarAFDT);
+}
+if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", function(){ setTimeout(injetar, 800); });
+else setTimeout(injetar, 800);
+setInterval(function(){ if(!$("pt-v35-card")) injetar(); else preencherFuncionarios(); }, 3000);
 })();
 </script>
 
