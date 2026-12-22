@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v41</title>
+<title>Controle de Ponto — MK v42</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -475,13 +475,107 @@ var files={bemVindo:"gravacoes/bem-vindo.mp3",enquadre:"gravacoes/enquadre-rosto
 var audios={},last={},queue=[],playing=false,playingName=null,unlocked=false,holdTimer=null;
 Object.keys(files).forEach(function(k){var a=new Audio(files[k]);a.preload="none";audios[k]=a});
 function enabled(){try{return localStorage.getItem("pt-voz-v1")!=="0"}catch(e){return true}}
-function unlock(){if(unlocked)return;unlocked=true;Object.keys(audios).forEach(function(k){try{audios[k].load()}catch(e){}});next()}
+function unlock(){if(unlocked)return;unlocked=true;Object.keys(audios).forEach(function(k){try{audios[k].load()}catch(e){}});try{if("speechSynthesis" in window)window.speechSynthesis.getVoices()}catch(e){}next()}
 document.addEventListener("pointerdown",unlock,{once:false});document.addEventListener("keydown",unlock);
 function cancelDesconhecido(){
  queue=queue.filter(function(x){return x.name!=="desconhecido"&&x.name!=="enquadre"});
  if(playingName==="desconhecido"&&audios.desconhecido){try{audios.desconhecido.pause();audios.desconhecido.currentTime=0}catch(e){}playing=false;playingName=null;next()}
 }
 window.__ptVozCancelarDesconhecido=cancelDesconhecido;
+/* v42: ao salvar a batida, fala o nome de quem foi reconhecido.
+   A frase é dinâmica (nome/tipo/hora mudam por funcionário), por isso
+   usa a voz pt-BR do aparelho; se ela não existir ou falhar, cai para
+   a gravação antiga "ponto registrado"/"offline", sem ficar sem aviso.
+   Só é chamada depois de salvar: reconhecido sem bater (já batida,
+   fora de hora sem liberar) nunca ouve "registrada com sucesso". */
+var ultimoSucessoVoz={chave:"",em:0};
+function fraseBatidaSucesso(dados){
+ dados=dados||{};
+ var nome=String(dados.nome||"Funcionário").replace(/\s+/g," ").replace(/[.]+$/,"").trim()||"Funcionário";
+ var tipo=String(dados.tipo||"Batida").replace(/\s+/g," ").trim()||"Batida";
+ tipo=tipo.charAt(0).toUpperCase()+tipo.slice(1);
+ var partes=String(dados.hora||"").split(":");
+ var h=parseInt(partes[0],10),m=parseInt(partes[1],10),horaFalada="";
+ if(isFinite(h)&&isFinite(m)&&h>=0&&h<=23&&m>=0&&m<=59){
+   horaFalada=h+(h===1?" hora":" horas")+(m?" e "+m+(m===1?" minuto":" minutos"):"");
+ }
+ var horaSaudacao=(isFinite(h)&&h>=0&&h<=23)?h:new Date().getHours();
+ var saudacao=horaSaudacao>=5&&horaSaudacao<12?"Bom dia":(horaSaudacao>=12&&horaSaudacao<18?"Boa tarde":"Boa noite");
+ return saudacao+", "+nome+". Facial reconhecida. "+tipo+" registrada com sucesso"+
+   (horaFalada?" às "+horaFalada:"")+"."+
+   (dados.foraHora?" Batida fora de hora.":"")+
+   (dados.offline?" Salva no aparelho e será sincronizada quando a internet voltar.":"");
+}
+function escolherVozPtBr(vozes){
+ var lista=(vozes||[]).filter(function(v){return v&&/^pt(?:[-_]|$)/i.test(String(v.lang||""))});
+ if(!lista.length)return null;
+ var masculinas=["daniel","felipe","antonio","ricardo","jorge","joao","carlos","paulo","rafael","thiago","bruno","fernando","marcelo","andre","luiz","lucas","pedro","miguel","gabriel","rodrigo","eduardo","leonardo","vinicius","caio","henrique","otavio","sergio","roberto","francisco","jose","marcos","alexandre","fabio","diego","renan","gustavo","matheus"];
+ function pontos(v){
+   var lang=String(v.lang||"").toLowerCase().replace("_","-");
+   var nome=String(v.name||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+   var total=0;
+   if(lang==="pt-br")total+=50;else if(lang.indexOf("pt-")===0)total+=18;else total+=10;
+   if(v.localService)total+=8;
+   if(v.default)total+=3;
+   for(var i=0;i<masculinas.length;i++){if(nome.indexOf(masculinas[i])!==-1){total+=20;break}}
+   return total;
+ }
+ return lista.slice().sort(function(a,b){return pontos(b)-pontos(a)})[0]||null;
+}
+function cancelarVozesAntesSucesso(){
+ queue=[];
+ if(holdTimer){clearTimeout(holdTimer);holdTimer=null}
+ if(playingName&&audios[playingName]){
+   var atual=audios[playingName];
+   atual.onended=null;atual.onerror=null;
+   try{atual.pause();atual.currentTime=0}catch(e){}
+ }
+ playing=false;playingName=null;
+}
+function falarBatidaSucesso(dados){
+ if(!enabled())return false;
+ dados=dados||{};
+ var frase=fraseBatidaSucesso(dados),agora=Date.now();
+ if(ultimoSucessoVoz.chave===frase&&agora-ultimoSucessoVoz.em<10000)return true;
+ ultimoSucessoVoz={chave:frase,em:agora};
+ cancelDesconhecido();
+ cancelarVozesAntesSucesso();
+ function reserva(){
+   if(window.__ptVoz)window.__ptVoz(dados.offline?"offline":"registrado",10,
+     "registrado:"+(dados.id||dados.nome||"")+":"+(dados.tipoCodigo||dados.tipo||""));
+ }
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
+   reserva();return false;
+ }
+ try{
+   window.speechSynthesis.cancel();
+   var fala=new SpeechSynthesisUtterance(frase);
+   fala.lang="pt-BR";fala.rate=0.94;fala.pitch=0.95;fala.volume=1;
+   var voz=escolherVozPtBr(window.speechSynthesis.getVoices());
+   if(voz)fala.voice=voz;
+   var comecou=false,reservaFeita=false;
+   function falhou(){
+     if(comecou||reservaFeita)return;
+     reservaFeita=true;
+     try{window.speechSynthesis.cancel()}catch(e){}
+     reserva();
+   }
+   fala.onstart=function(){comecou=true};
+   fala.onerror=function(ev){
+     if(ev&&(ev.error==="canceled"||ev.error==="interrupted"))return;
+     falhou();
+   };
+   window.speechSynthesis.speak(fala);
+   /* Se a voz do aparelho não começar (ex.: navegador bloqueou fora
+      do toque), não fica mudo: cancela e toca a gravação antiga. */
+   setTimeout(function(){
+     if(!comecou&&!window.speechSynthesis.speaking)falhou();
+   },1600);
+   return true;
+ }catch(e){reserva();return false}
+}
+window.__ptVozBatidaSucesso=falarBatidaSucesso;
+window.__ptV42VozTest={fraseBatidaSucesso:fraseBatidaSucesso,escolherVozPtBr:escolherVozPtBr};
 function next(){
  if(playing||!queue.length||!enabled())return;
  /* v41: "desconhecido" espera 1,5s — se o rosto confirmar nesse meio
@@ -508,7 +602,7 @@ window.__ptVoz=function(name,cooldownSec,key){
  if(queue.length>3)queue=queue.slice(-3);next();
 };
 window.__ptVozLigada=enabled;
-window.__ptVozAlternar=function(){var on=!enabled();try{localStorage.setItem("pt-voz-v1",on?"1":"0")}catch(e){}if(!on){queue=[];Object.keys(audios).forEach(function(k){try{audios[k].pause()}catch(e){}});playing=false}else{unlock();window.__ptVoz("bemVindo",5,"voz-ligada")}return on};
+window.__ptVozAlternar=function(){var on=!enabled();try{localStorage.setItem("pt-voz-v1",on?"1":"0")}catch(e){}if(!on){queue=[];Object.keys(audios).forEach(function(k){try{audios[k].pause()}catch(e){}});playing=false;playingName=null;try{if("speechSynthesis" in window)window.speechSynthesis.cancel()}catch(e){}}else{unlock();window.__ptVoz("bemVindo",5,"voz-ligada")}return on};
 var pendingBefore=0;
 function pending(){var n=0;["pt-sb-outbox-v1","pt-sb-exc-outbox-v1","pt-v4-outbox-v1"].forEach(function(k){try{n+=(JSON.parse(localStorage.getItem(k)||"[]")).length}catch(e){}});return n}
 setInterval(function(){var n=pending();if(pendingBefore>0&&n===0&&navigator.onLine)window.__ptVoz("sincronizado",60);pendingBefore=n},3000);
@@ -2627,8 +2721,8 @@ function atualizarReconhecido(){
   }
   var f = reconhecido.funcionario;
   var conf = Math.round((reconhecido.confianca || 0) * 100);
-  /* v39: sem voz de "reconhecido" antes da batida — ela segurava a
-     fila e atrasava o "ponto registrado". Nome na tela + efeito. */
+  /* v39/v42: sem voz antes da batida — ela segurava a fila. O nome é
+     falado só depois de salvar, junto do sucesso da batida. */
   box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
   var hoje = registrosHojeDe(f.id);
   var profRec = null;
@@ -3006,7 +3100,10 @@ async function registrarBatidaInterna(tipoForcado, foraHoraLiberado){
   /* v39: efeito em tela toda na mesma hora em que salvou no aparelho;
      a câmera desliga logo abaixo e o efeito fecha sozinho. */
   if(window.__ptV39PontoRegistrado)window.__ptV39PontoRegistrado({nome:f.nome,tipo:P.rotuloTipo(rec.tipo),hora:rec.hora,foraHora:!!regra.foraHora});
-  if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
+  /* v42: fala nome + facial reconhecida + batida com sucesso (só aqui,
+     depois de salvar; a gravação genérica vira reserva). */
+  if(window.__ptVozBatidaSucesso)window.__ptVozBatidaSucesso({id:f.id,nome:f.nome,tipo:P.rotuloTipo(rec.tipo),tipoCodigo:rec.tipo,hora:rec.hora,foraHora:!!regra.foraHora,offline:!navigator.onLine});
+  else if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
   ultimoReconhecidoId = f.id; ultimaBatidaEm = Date.now();
@@ -5129,11 +5226,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v41"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v42"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v41</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v42</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5709,7 +5806,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v41";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v42";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5719,7 +5816,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v41")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v42")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -7863,6 +7960,7 @@ window.__ptV39Test={mostrar:mostrar,esconder:esconder,tempoMs:TEMPO_MS};
 /* v41: expõe a regra de já batida p/ teste e garante Sair/camera
    em cantos opostos mesmo se outro overlay recriar os botões. */
 window.__ptV41={versao:41,textoRH:"Se o problema continuar, toque no botão ⚠️ Tô com problema, no topo, para falar com o RH."};
+window.__ptV42={versao:42,vozSucesso:"Bom dia, boa tarde ou boa noite + nome + facial reconhecida e batida registrada com sucesso."};
 </script>
 </body>
 </html>
