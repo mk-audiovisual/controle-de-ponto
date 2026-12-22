@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v39</title>
+<title>Controle de Ponto — MK v40</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -315,6 +315,16 @@ body.pt-kiosk #pt-aviso-horario{position:fixed;left:50%;transform:translateX(-50
 #pt-btn-fora-hora{display:none;width:100%;margin-top:10px;background:#b45309;color:#fff;border:0;border-radius:14px;padding:15px 16px;font-size:17px;font-weight:900;cursor:pointer;touch-action:manipulation}
 #pt-btn-fora-hora.mostrar{display:block}
 body.pt-kiosk #pt-btn-fora-hora{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px);z-index:36;width:min(92vw,420px);box-shadow:0 10px 28px rgba(2,6,23,.42)}
+
+/* ===== v40 mira do rosto: oval moderno que abraça e segue o rosto =====
+   Saiu o enquadramento quadrado (cantos retos ao redor da caixa).
+   A mira agora é um oval desenhado no canvas a partir dos pontos do
+   rosto (queixo, sobrancelhas e olhos), com anel de progresso da
+   confirmação, varredura suave e selo ✓ ao reconhecer. */
+#pt-video-wrap{border-radius:28px;border:1px solid rgba(245,215,110,.55);box-shadow:0 22px 55px rgba(2,6,23,.38),inset 0 0 0 1px rgba(255,255,255,.06)}
+#pt-video-wrap::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 78% 68% at 50% 46%,transparent 62%,rgba(2,6,23,.38) 100%)}
+#pt-overlay{z-index:2}
+@media (prefers-reduced-motion:reduce){#pt-video-wrap{box-shadow:0 10px 28px rgba(2,6,23,.3)}}
 </style>
 </head>
 <body>
@@ -1969,9 +1979,14 @@ function prepararOverlay(){
   if(!cv) return null;
   var m = medidasVideo();
   if(!m) return null;
-  if(cv.width !== m.dw || cv.height !== m.dh){ cv.width = m.dw; cv.height = m.dh; }
+  /* v40: desenha na resolução real da tela (retina) p/ mira nítida;
+     as coordenadas continuam as do tamanho exibido (CSS). */
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var lw = Math.round(m.dw * dpr), lh = Math.round(m.dh * dpr);
+  if(cv.width !== lw || cv.height !== lh){ cv.width = lw; cv.height = lh; }
   var ctx = cv.getContext("2d");
   if(!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, m.dw, m.dh);
   return { cv: cv, ctx: ctx, m: m };
 }
@@ -1997,99 +2012,208 @@ function caixaCentralizada(box, vw, vh){
   var c = centroCaixa(box, vw, vh);
   return c.x >= 0.27 && c.x <= 0.73 && c.y >= 0.22 && c.y <= 0.78;
 }
-/* ===== v32 mira facial (igual reconhecimento facial) =====
-   Nada de oval/retângulo fixo na tela. Sem rosto: só quatro cantinhos
-   discretos pulsando no centro ("buscando"). Achou o rosto: a mira voa
-   até ele com movimento suave (interpolação a cada quadro), crava nos
-   cantos ao redor do rosto e muda de cor: dourado = confirmando,
-   verde = reconhecido (cantos apertam), vermelho = não reconhecido.
-   No canteiro, nenhum texto na frente; no individual/RH o nome aparece
-   discreto abaixo da mira e o motivo fica na linha abaixo do vídeo. */
-var ptMira = null;        /* {x,y,w,h,alpha} posição atual desenhada */
-var ptMiraAlvo = null;    /* {x,y,w,h,cor,texto,apertar} destino */
+/* ===== v40 mira do rosto (oval moderno que segue o rosto) =====
+   Nada de quadrado/cantos retos ao redor da caixa. O oval nasce dos
+   pontos do rosto detectado (queixo, sobrancelhas e olhos): abraça o
+   rosto, inclina junto com a cabeça e persegue o movimento com
+   interpolação suave a cada quadro. Dourado = confirmando (anel de
+   progresso enche conforme as leituras), verde = reconhecido (selo ✓),
+   vermelho = não reconhecido (selo !). Sem rosto: oval discreto
+   pulsando no centro ("procurando"). Só o rosto CADASTRADO reconhece:
+   a mira é só desenho — quem decide continua sendo o anti-troca
+   (média <= 0,45, margem >= 0,08, qualidade e mesma pessoa na média). */
+var ptMira = null;        /* {cx,cy,rx,ry,ang,alpha,pontos} posição desenhada */
+var ptMiraAlvo = null;    /* destino + cor/texto/estado/progresso */
 var ptMiraRaf = null;
 var ptMiraBuscando = false;
+var ptProgressoMira = null; /* 0..1 da confirmação, p/ o anel */
 function ptMiraParar(){
-  ptMira = null; ptMiraAlvo = null; ptMiraBuscando = false;
+  ptMira = null; ptMiraAlvo = null; ptMiraBuscando = false; ptProgressoMira = null;
   if(ptMiraRaf){ cancelAnimationFrame(ptMiraRaf); ptMiraRaf = null; }
 }
 window.__ptMiraParar = ptMiraParar;
-function ptMiraCantos(ctx, x, y, w, h, cor, alpha, espessura){
-  var c = Math.max(14, Math.min(w, h) * 0.28);   /* comprimento do canto */
-  var r = Math.min(18, c * 0.55);                /* curva do canto */
+function ptMiraSemMovimento(){
+  try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  catch(e){ return false; }
+}
+function ptMiraLimitar(v, min, max){ return Math.max(min, Math.min(max, v)); }
+/* Oval a partir dos pontos do rosto; sem pontos, oval da caixa. */
+function ptMiraOval(boxTela, landmarks, m){
+  var cx = boxTela.x + boxTela.width / 2, cy = boxTela.y + boxTela.height / 2;
+  var rx = boxTela.width * 0.56, ry = boxTela.height * 0.58, ang = 0, pontos = null;
+  try {
+    var pos = landmarks && landmarks.positions;
+    if(pos && pos.length >= 68){
+      function tela(pt){ return { x: m.dw - (pt.x * m.escala + m.offX), y: pt.y * m.escala + m.offY }; }
+      var queixo = pos.slice(0, 17).map(tela);
+      var sobrancelhas = pos.slice(17, 27).map(tela);
+      var olhoA = pos.slice(36, 42).map(tela), olhoB = pos.slice(42, 48).map(tela);
+      function centro(pts){ var x = 0, y = 0; pts.forEach(function(q){ x += q.x; y += q.y; }); return { x: x / pts.length, y: y / pts.length }; }
+      var xs = queixo.map(function(q){ return q.x; }), ys = queixo.map(function(q){ return q.y; });
+      var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+      var queixoY = Math.max.apply(null, ys);
+      var testaY = Math.min.apply(null, sobrancelhas.map(function(q){ return q.y; }));
+      var topo = testaY - (queixoY - testaY) * 0.42;      /* testa acima das sobrancelhas */
+      var base = queixoY + (queixoY - testaY) * 0.06;
+      cx = (minX + maxX) / 2; cy = (topo + base) / 2;
+      rx = (maxX - minX) / 2 * 1.16;                      /* têmporas além do queixo */
+      ry = (base - topo) / 2;
+      var ea = centro(olhoA), eb = centro(olhoB);
+      ang = Math.atan2(eb.y - ea.y, eb.x - ea.x);
+      if(ang > Math.PI / 2) ang -= Math.PI;
+      if(ang < -Math.PI / 2) ang += Math.PI;
+      ang = ptMiraLimitar(ang, -0.45, 0.45);
+      pontos = queixo;
+    }
+  } catch(e){ pontos = null; }
+  rx = ptMiraLimitar(rx, boxTela.width * 0.40, boxTela.width * 0.72);
+  ry = ptMiraLimitar(ry, boxTela.height * 0.44, boxTela.height * 0.72);
+  cx = ptMiraLimitar(cx, boxTela.x - boxTela.width * 0.15, boxTela.x + boxTela.width * 1.15);
+  cy = ptMiraLimitar(cy, boxTela.y - boxTela.height * 0.15, boxTela.y + boxTela.height * 1.15);
+  return { cx: cx, cy: cy, rx: rx, ry: ry, ang: ang, pontos: pontos };
+}
+function ptMiraDesenharOval(ctx, mira, cor, alpha, estado, progresso, agora){
+  var semMov = ptMiraSemMovimento();
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = cor;
-  ctx.lineWidth = espessura || 4;
-  ctx.lineCap = "round";
-  ctx.shadowColor = "rgba(2,6,23,.55)";
-  ctx.shadowBlur = 6;
-  var cantos = [
-    [x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]
-  ];
-  cantos.forEach(function(k){
-    var cx = k[0], cy = k[1], sx = k[2], sy = k[3];
+  ctx.translate(mira.cx, mira.cy);
+  ctx.rotate(mira.ang || 0);
+  var rx = mira.rx, ry = mira.ry;
+  /* brilho suave atrás do oval */
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = cor; ctx.globalAlpha = alpha * 0.20; ctx.lineWidth = 11;
+  ctx.shadowColor = cor; ctx.shadowBlur = 22; ctx.stroke();
+  ctx.shadowBlur = 0; ctx.globalAlpha = alpha;
+  /* oval principal com gradiente (dourado/verde/vermelho -> luz -> cor) */
+  var grad = ctx.createLinearGradient(-rx, -ry, rx, ry);
+  grad.addColorStop(0, cor); grad.addColorStop(0.5, "rgba(255,255,255,.95)"); grad.addColorStop(1, cor);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = grad; ctx.lineWidth = estado === "reconhecido" ? 4.5 : 3.5; ctx.stroke();
+  /* oval interno fino */
+  ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.955, ry * 0.965, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = cor; ctx.globalAlpha = alpha * 0.35; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.globalAlpha = alpha;
+  /* arco tracejado girando devagar por fora (varredura moderna) */
+  if(!semMov && estado !== "reconhecido"){
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.05, ry * 1.045, 0, 0, Math.PI * 2);
+    ctx.setLineDash([rx * 0.30, rx * 0.20]);
+    ctx.lineDashOffset = -(agora / 34) % (rx * 0.5);
+    ctx.strokeStyle = cor; ctx.globalAlpha = alpha * 0.65; ctx.lineWidth = 2; ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = alpha;
+  }
+  /* anel de progresso da confirmação (enche com as leituras) */
+  if(progresso != null && progresso > 0){
     ctx.beginPath();
-    ctx.moveTo(cx + sx * c, cy);
-    ctx.lineTo(cx + sx * r, cy);
-    ctx.quadraticCurveTo(cx, cy, cx, cy + sy * r);
-    ctx.lineTo(cx, cy + sy * c);
-    ctx.stroke();
-  });
+    ctx.ellipse(0, 0, rx * 1.10, ry * 1.09, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progresso));
+    ctx.strokeStyle = cor; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.shadowColor = cor; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  /* linha de varredura suave dentro do oval (só confirmando/buscando) */
+  if(!semMov && (estado === "confirmando" || estado === "buscando")){
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.94, ry * 0.95, 0, 0, Math.PI * 2); ctx.clip();
+    var sy = Math.sin(agora / 680) * ry * 0.72;
+    var faixa = ctx.createLinearGradient(-rx, 0, rx, 0);
+    faixa.addColorStop(0, "rgba(255,255,255,0)"); faixa.addColorStop(0.5, cor); faixa.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.globalAlpha = alpha * 0.16; ctx.fillStyle = faixa;
+    ctx.fillRect(-rx, sy - ry * 0.16, rx * 2, ry * 0.32);
+    ctx.globalAlpha = alpha * 0.75; ctx.fillRect(-rx, sy - 1, rx * 2, 2);
+    ctx.restore(); ctx.globalAlpha = alpha;
+  }
+  /* selo no topo do oval: ✓ reconhecido, ! não reconhecido */
+  if(estado === "reconhecido" || estado === "recusado"){
+    var bx = rx * 0.72, by = -ry * 0.78, br = Math.max(13, rx * 0.20);
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fillStyle = cor; ctx.shadowColor = "rgba(2,6,23,.5)"; ctx.shadowBlur = 10; ctx.fill();
+    ctx.shadowBlur = 0; ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "900 " + Math.round(br * 1.15) + "px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(estado === "reconhecido" ? "✓" : "!", bx, by + 1);
+  }
   ctx.restore();
+  /* contorno do queixo + pontinhos: mostra que está rastreando o rosto */
+  if(mira.pontos && mira.pontos.length > 4){
+    ctx.save(); ctx.globalAlpha = alpha * 0.55;
+    ctx.strokeStyle = cor; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    mira.pontos.forEach(function(q, i){ if(i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+    ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.globalAlpha = alpha * 0.8;
+    mira.pontos.forEach(function(q, i){
+      if(i % 2) return;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 1.9, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
 }
 function ptMiraDesenhar(){
   ptMiraRaf = null;
   var o = prepararOverlay();
   if(!o){ ptMira = null; ptMiraAlvo = null; return; }
-  var ctx = o.ctx, dw = o.m.dw, dh = o.m.dh;
+  var ctx = o.ctx, dw = o.m.dw, dh = o.m.dh, agora = Date.now();
   var continuar = false;
   if(ptMiraAlvo){
     if(!ptMira){
-      /* nasce um pouco maior e fecha sobre o rosto: efeito "cravar" */
-      var a0 = ptMiraAlvo, folga = 0.35;
-      ptMira = { x: a0.x - a0.w * folga / 2, y: a0.y - a0.h * folga / 2,
-                 w: a0.w * (1 + folga), h: a0.h * (1 + folga), alpha: 0 };
+      /* nasce um pouco maior e fecha sobre o rosto: efeito "abraçou" */
+      var a0 = ptMiraAlvo;
+      ptMira = { cx: a0.cx, cy: a0.cy, rx: a0.rx * 1.22, ry: a0.ry * 1.18,
+                 ang: a0.ang, alpha: 0, pontos: a0.pontos };
     }
-    var k = 0.32; /* suavidade do perseguir (0..1 por quadro) */
-    ptMira.x += (ptMiraAlvo.x - ptMira.x) * k;
-    ptMira.y += (ptMiraAlvo.y - ptMira.y) * k;
-    ptMira.w += (ptMiraAlvo.w - ptMira.w) * k;
-    ptMira.h += (ptMiraAlvo.h - ptMira.h) * k;
-    ptMira.alpha = Math.min(1, ptMira.alpha + 0.18);
-    ptMiraCantos(ctx, ptMira.x, ptMira.y, ptMira.w, ptMira.h,
-                 ptMiraAlvo.cor, ptMira.alpha, ptMiraAlvo.apertar ? 5 : 4);
+    var k = 0.30; /* suavidade do perseguir (0..1 por quadro) */
+    ptMira.cx += (ptMiraAlvo.cx - ptMira.cx) * k;
+    ptMira.cy += (ptMiraAlvo.cy - ptMira.cy) * k;
+    ptMira.rx += (ptMiraAlvo.rx - ptMira.rx) * k;
+    ptMira.ry += (ptMiraAlvo.ry - ptMira.ry) * k;
+    var dAng = (ptMiraAlvo.ang || 0) - (ptMira.ang || 0);
+    while(dAng > Math.PI) dAng -= Math.PI * 2;
+    while(dAng < -Math.PI) dAng += Math.PI * 2;
+    ptMira.ang = (ptMira.ang || 0) + dAng * k;
+    if(ptMiraAlvo.pontos && ptMira.pontos && ptMiraAlvo.pontos.length === ptMira.pontos.length){
+      ptMira.pontos = ptMira.pontos.map(function(q, i){
+        var t = ptMiraAlvo.pontos[i];
+        return { x: q.x + (t.x - q.x) * k, y: q.y + (t.y - q.y) * k };
+      });
+    } else ptMira.pontos = ptMiraAlvo.pontos;
+    ptMira.alpha = Math.min(1, ptMira.alpha + 0.16);
+    ptMiraDesenharOval(ctx, ptMira, ptMiraAlvo.cor, ptMira.alpha,
+                       ptMiraAlvo.estado, ptMiraAlvo.progresso, agora);
     if(ptMiraAlvo.texto && !(window.__ptCanteiroLimpo&&window.__ptCanteiroLimpo())){
-      var fs = Math.max(13, Math.round(dw * 0.04));
+      var fs = Math.max(13, Math.round(dw * 0.038));
       ctx.save();
       ctx.globalAlpha = ptMira.alpha;
-      ctx.font = "bold " + fs + "px system-ui, sans-serif";
+      ctx.font = "800 " + fs + "px system-ui, sans-serif";
       var tw = ctx.measureText(ptMiraAlvo.texto).width;
-      var tx = Math.max(4, Math.min(ptMira.x + (ptMira.w - tw) / 2, dw - tw - 8));
-      var ty = ptMira.y + ptMira.h + fs + 10;
-      if(ty > dh - 6) ty = Math.max(fs + 4, ptMira.y - 10);
-      ctx.fillStyle = "rgba(2,6,23,.66)";
+      var pillW = tw + fs * 1.9, pillH = fs + 16;
+      var tx = ptMiraLimitar(ptMira.cx - pillW / 2, 6, Math.max(6, dw - pillW - 6));
+      var ty = ptMira.cy + ptMira.ry + 14;
+      if(ty + pillH > dh - 6) ty = Math.max(6, ptMira.cy - ptMira.ry - pillH - 14);
+      ctx.fillStyle = "rgba(2,6,23,.72)";
       ctx.beginPath();
-      if(ctx.roundRect) ctx.roundRect(tx - 8, ty - fs - 4, tw + 16, fs + 12, 999);
-      else ctx.rect(tx - 8, ty - fs - 4, tw + 16, fs + 12);
+      if(ctx.roundRect) ctx.roundRect(tx, ty, pillW, pillH, 999);
+      else ctx.rect(tx, ty, pillW, pillH);
       ctx.fill();
-      ctx.fillStyle = ptMiraAlvo.cor;
-      ctx.fillText(ptMiraAlvo.texto, tx, ty);
+      ctx.strokeStyle = ptMiraAlvo.cor; ctx.globalAlpha = ptMira.alpha * 0.8; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.globalAlpha = ptMira.alpha;
+      ctx.beginPath(); ctx.arc(tx + fs * 0.85, ty + pillH / 2, Math.max(4, fs * 0.26), 0, Math.PI * 2);
+      ctx.fillStyle = ptMiraAlvo.cor; ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(ptMiraAlvo.texto, tx + fs * 1.35, ty + pillH / 2 + 1);
       ctx.restore();
     }
     continuar = true; /* segue viva enquanto houver rosto (persegue movimento) */
   } else if(ptMira && ptMira.alpha > 0.02){
-    ptMira.alpha *= 0.78; /* rosto sumiu: mira apaga suave, sem pular */
-    ptMiraCantos(ctx, ptMira.x, ptMira.y, ptMira.w, ptMira.h, "#d4af37", ptMira.alpha, 4);
+    ptMira.alpha *= 0.78; /* rosto sumiu: oval apaga suave, sem pular */
+    ptMiraDesenharOval(ctx, ptMira, "#d4af37", ptMira.alpha, "confirmando", null, agora);
     continuar = true;
   } else {
     ptMira = null;
     if(ptMiraBuscando && pontoStream){
-      /* buscando: cantinhos pequenos pulsando no centro, bem discretos */
-      var pulso = 1 + Math.sin(Date.now() / 420) * 0.07;
-      var bw = Math.min(dw * 0.42, dh * 0.34) * pulso, bh = bw * 1.22;
-      ptMiraCantos(ctx, (dw - bw) / 2, (dh - bh) / 2, bw, bh,
-                   "#d4af37", (window.__ptCanteiroLimpo&&window.__ptCanteiroLimpo()) ? 0.4 : 0.55, 3);
+      /* procurando: oval discreto pulsando no centro, sem quadrado */
+      var pulso = ptMiraSemMovimento() ? 1 : 1 + Math.sin(agora / 520) * 0.035;
+      var brx = Math.min(dw * 0.30, dh * 0.235) * pulso, bry = brx * 1.30;
+      ptMiraDesenharOval(ctx, { cx: dw / 2, cy: dh * 0.47, rx: brx, ry: bry, ang: 0, pontos: null },
+                         "#d4af37", (window.__ptCanteiroLimpo&&window.__ptCanteiroLimpo()) ? 0.5 : 0.72,
+                         "buscando", null, agora);
       continuar = true;
     }
   }
@@ -2098,22 +2222,25 @@ function ptMiraDesenhar(){
 function ptMiraAgendar(){
   if(!ptMiraRaf) ptMiraRaf = requestAnimationFrame(ptMiraDesenhar);
 }
-function desenharCaixa(box, cor, texto){
+function desenharCaixa(box, cor, texto, extra){
   var m = medidasVideo();
   if(!m || !box) return;
   var b = caixaParaTela(box, m);
-  var reconhecidoCor = (cor === "#16a34a");
-  /* folga ao redor do rosto; ao reconhecer os cantos apertam ("cravou") */
-  var folgaX = b.width * (reconhecidoCor ? 0.10 : 0.16);
-  var folgaY = b.height * (reconhecidoCor ? 0.08 : 0.13);
+  var estado = cor === "#16a34a" ? "reconhecido" : (cor === "#dc2626" ? "recusado" : "confirmando");
+  var corMira = estado === "reconhecido" ? "#22c55e" : (estado === "recusado" ? "#f87171" : "#f5d76e");
+  var oval = ptMiraOval(b, extra && extra.landmarks, m);
+  /* reconhecido: oval abraça um pouco mais justo ("cravou") */
+  if(estado === "reconhecido"){ oval.rx *= 0.97; oval.ry *= 0.98; }
   ptMiraBuscando = false;
   ptMiraAlvo = {
-    x: b.x - folgaX, y: b.y - folgaY,
-    w: b.width + folgaX * 2, h: b.height + folgaY * 2,
-    cor: cor || "#d4af37", texto: texto || "", apertar: reconhecidoCor
+    cx: oval.cx, cy: oval.cy, rx: oval.rx, ry: oval.ry, ang: oval.ang, pontos: oval.pontos,
+    cor: corMira, texto: texto || "", estado: estado,
+    progresso: estado === "reconhecido" ? 1
+      : (extra && extra.progresso != null ? extra.progresso : ptProgressoMira)
   };
   ptMiraAgendar();
 }
+window.__ptMiraOval = ptMiraOval;
 /* Sem rosto detectado: nada fixo grande na tela — só a busca discreta.
    O motivo (perto/longe/sem cadastro) vai na linha abaixo do vídeo,
    fora da câmera, e no canteiro não aparece texto nenhum na frente. */
@@ -2330,15 +2457,15 @@ async function detectarUmaVez(){
     if(!ativos.length){
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       ptGuiaMsg = "Nenhum rosto válido cadastrado. Recadastre a foto em Funcionários.";
-      desenharCaixa(det.detection.box, "#dc2626", "Sem rosto cadastrado");
+      desenharCaixa(det.detection.box, "#dc2626", "Sem rosto cadastrado", { landmarks: det.landmarks });
     } else if(outraPessoa){
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       ptGuiaMsg = "Uma pessoa por vez: fique sozinho no enquadramento.";
-      desenharCaixa(det.detection.box, "#d4af37", "Uma pessoa por vez");
+      desenharCaixa(det.detection.box, "#d4af37", "Uma pessoa por vez", { landmarks: det.landmarks });
     } else if(!escolhido.central){
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       ptGuiaMsg = "Centralize o rosto na tela";
-      desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto");
+      desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto", { landmarks: det.landmarks });
     } else if(!cand || cand.distancia > 0.68){
       /* longe de qualquer cadastro: desconhecido, sem log (não é troca) */
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
@@ -2346,7 +2473,7 @@ async function detectarUmaVez(){
       ptGuiaMsg = escolhido.qualidade.ok
         ? "Vi o rosto, mas não bateu com nenhum cadastro. Se você já é cadastrado, procure o RH para recadastrar a foto."
         : guiaQualidade(escolhido.qualidade);
-      desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido");
+      desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido", { landmarks: det.landmarks });
       if(window.__ptVoz)window.__ptVoz("desconhecido",20);
     } else {
       /* perto de um cadastro: só leituras com qualidade contam, sempre
@@ -2355,7 +2482,7 @@ async function detectarUmaVez(){
       if(!escolhido.qualidade.ok){
         reconhecido = null;
         ptGuiaMsg = guiaQualidade(escolhido.qualidade);
-        desenharCaixa(det.detection.box, "#d4af37", "Ajuste o rosto");
+        desenharCaixa(det.detection.box, "#d4af37", "Ajuste o rosto", { landmarks: det.landmarks });
         if(pertoId === cand.funcionario.id) pertoVezes++; else { pertoId = cand.funcionario.id; pertoVezes = 1; }
         if(pertoVezes >= 10) registrarTentativaRecusada(cand, "qualidade", escolhido.qualidade, pertoVezes);
       } else {
@@ -2386,12 +2513,13 @@ async function detectarUmaVez(){
         if(recusadoId === cand.funcionario.id && agora < recusadoAte && decisao.acao !== "reconhecer"){
           reconhecido = null;
           ptGuiaMsg = "Rosto não confirmado com segurança. Procure o RH para recadastrar a foto.";
-          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado");
+          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado", { landmarks: det.landmarks });
         } else if(decisao.acao === "reconhecer" && mesmaPessoaMedia){
           recusadoId = null; recusadoAte = 0;
           reconhecido = candMedia;
           reconhecido.leituras = leiturasRecentes.length;
-          desenharCaixa(det.detection.box, "#16a34a", candMedia.funcionario.nome + " ✓");
+          ptProgressoMira = 1;
+          desenharCaixa(det.detection.box, "#16a34a", candMedia.funcionario.nome + " ✓", { landmarks: det.landmarks, progresso: 1 });
         } else if(decisao.acao === "recusar"){
           reconhecido = null;
           registrarTentativaRecusada(candMedia && mesmaPessoaMedia ? candMedia : cand,
@@ -2401,14 +2529,15 @@ async function detectarUmaVez(){
           ptGuiaMsg = decisao.motivo === "ambiguo"
             ? "Rosto parecido com mais de um cadastro. Procure o RH para conferir o cadastro."
             : "Rosto não confirmado com segurança. Aproxime-se de frente, com boa luz; se repetir, procure o RH para recadastrar a foto.";
-          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado");
+          desenharCaixa(det.detection.box, "#dc2626", "Não confirmado", { landmarks: det.landmarks });
           if(window.__ptVoz)window.__ptVoz("desconhecido",20);
         } else {
           reconhecido = null;
           ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera (" +
             Math.min(leiturasRecentes.length, decisao.necessarias || leiturasRecentes.length) +
             "/" + (decisao.necessarias || leiturasRecentes.length) + ")";
-          desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...");
+          ptProgressoMira = Math.min(1, leiturasRecentes.length / Math.max(1, decisao.necessarias || leiturasRecentes.length));
+          desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...", { landmarks: det.landmarks, progresso: ptProgressoMira });
         }
       }
     }
@@ -4944,11 +5073,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v39"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v40"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v39</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v40</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5524,7 +5653,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v39";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v40";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5534,7 +5663,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v39")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v40")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
