@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v38</title>
+<title>Controle de Ponto — MK v39</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -2272,7 +2272,7 @@ async function detectarUmaVez(){
        Date.now() - ultimaSegundaPassada >= 700){
       ultimaSegundaPassada = Date.now();
       try {
-        var dets2 = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.3 }))
+        var dets2 = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }))
           .withFaceLandmarks().withFaceDescriptors();
         avaliados = avaliados.concat(avaliar(dets2));
       } catch(e2){}
@@ -2363,9 +2363,11 @@ async function detectarUmaVez(){
         leiturasRecentes = leiturasRecentes.filter(function(l){
           return agora - l.em <= 4000 && l.id === cand.funcionario.id;
         });
-        /* leituras espaçadas: não vale 4x o mesmo quadro */
+        /* leituras espaçadas: não vale o mesmo quadro repetido.
+           v39: 70ms (era 140ms) — cada leitura já é um quadro novo
+           da câmera; limiar, média, margem e qualidade não mudaram. */
         var ultimaLeitura = leiturasRecentes[leiturasRecentes.length - 1];
-        if(!ultimaLeitura || agora - ultimaLeitura.em >= 140)
+        if(!ultimaLeitura || agora - ultimaLeitura.em >= 70)
           leiturasRecentes.push({ id: cand.funcionario.id, desc: escolhido.desc, dist: cand.distancia, em: agora });
         if(leiturasRecentes.length > 6) leiturasRecentes = leiturasRecentes.slice(-6);
         candidatoId = cand.funcionario.id;
@@ -2432,9 +2434,9 @@ function iniciarDeteccao(){
   (function loop(){
     if(!pontoStream) return;
     detectarUmaVez().then(function(){
-      if(pontoStream) pontoTimer = setTimeout(loop, 90);
+      if(pontoStream) pontoTimer = setTimeout(loop, 16); /* v39: próxima leitura já */
     }, function(){
-      if(pontoStream) pontoTimer = setTimeout(loop, 250);
+      if(pontoStream) pontoTimer = setTimeout(loop, 120);
     });
   })();
 }
@@ -2471,7 +2473,8 @@ function atualizarReconhecido(){
   }
   var f = reconhecido.funcionario;
   var conf = Math.round((reconhecido.confianca || 0) * 100);
-  if(window.__ptVoz)window.__ptVoz("reconhecido",45,"reconhecido:"+f.id);
+  /* v39: sem voz de "reconhecido" antes da batida — ela segurava a
+     fila e atrasava o "ponto registrado". Nome na tela + efeito. */
   box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
   var hoje = registrosHojeDe(f.id);
   var profRec = null;
@@ -2815,6 +2818,9 @@ async function registrarBatidaInterna(tipoForcado, foraHoraLiberado){
   else msg += " Localização em tempo real gravada" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
   mostrarMsg($("pt-msg-ponto"), msg, "sucesso");
   if(window.__ptConfirmacaoCanteiro)window.__ptConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(rec.tipo) + " " + horaCurta(rec.hora));
+  /* v39: efeito em tela toda na mesma hora em que salvou no aparelho;
+     a câmera desliga logo abaixo e o efeito fecha sozinho. */
+  if(window.__ptV39PontoRegistrado)window.__ptV39PontoRegistrado({nome:f.nome,tipo:P.rotuloTipo(rec.tipo),hora:rec.hora,foraHora:!!regra.foraHora});
   if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
   try { if(window.__mkLogUso) window.__mkLogUso("bateu-ponto"); } catch(e){}
   btn.disabled = false; btnExtra.disabled = false;
@@ -4938,11 +4944,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v38"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v39"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v38</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v39</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5070,11 +5076,15 @@ function bind(){
    Trava anti-duplicidade: mesma pessoa/tipo/dia só uma vez; e a mesma
    pessoa parada na frente da câmera não dispara a próxima batida em
    sequência (precisa sair do enquadramento ou passar a pausa curta). */
-var autoKey="",autoUltimoId="",autoUltimoEm=0,autoViuSemRosto=true;
+var autoKey="",autoUltimoId="",autoUltimoEm=0,autoViuSemRosto=true,autoUltimoRender=0;
 setInterval(function(){
-  clock();renderStatus();
+  /* v39: reconheceu, bate já (checagem a cada 40ms). Relógio/status
+     só a cada 500ms para não reler as filas sem parar. */
+  if(Date.now()-autoUltimoRender>=500){autoUltimoRender=Date.now();clock();renderStatus()}
   var rec=window.__ptReconhecidoAtual,btn=$("pt-btn-bater");
-  var active=kioskOn()||document.body.classList.contains("pt-employee");
+  var active=kioskOn()||document.body.classList.contains("pt-employee")||
+    document.body.classList.contains("pt-v6-individual")||
+    document.body.classList.contains("pt-v37-usuario");
   if(!rec)return;
   autoViuSemRosto = !!(window.__ptSemRostoEm && window.__ptSemRostoEm > autoUltimoEm);
   if(!active||!btn||btn.disabled)return;
@@ -5086,7 +5096,7 @@ setInterval(function(){
   if(rec.funcionario.id===autoUltimoId && Date.now()-autoUltimoEm<30000)return;
   autoKey=key;autoUltimoId=rec.funcionario.id;autoUltimoEm=Date.now();autoViuSemRosto=false;
   btn.click();
-},120);
+},40);
 window.__ptV4Render=renderAll;
 window.__ptV4Sync=syncExtra;
 function start(){inject();clock();renderAll();applyKiosk();syncExtra();notifyNew();
@@ -5457,7 +5467,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v38 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v39 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5514,7 +5524,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v38";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v39";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5524,7 +5534,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v38")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v39")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -7576,6 +7586,78 @@ function atualizar(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",atualizar);else atualizar();
 setInterval(atualizar,700);
 window.__ptV38={comunicar:comunicar,saidaAnteriorPendente:saidaAnteriorPendente,opcoes:OPCOES.slice()};
+})();
+</script>
+
+<style>
+/* ===== v39: ponto registrado em tela toda =====
+   Reconheceu, bateu sozinho e a confirmação toma a tela com a hora;
+   fecha sozinha e atrás já está a câmera desligada para a próxima
+   pessoa ligar no botão flutuante. */
+#pt-v39-registrado{position:fixed;inset:0;z-index:10004;display:none;align-items:center;justify-content:center;text-align:center;color:#fff;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));background:radial-gradient(900px 600px at 50% -10%,rgba(74,222,128,.45),transparent 65%),linear-gradient(180deg,#052e16,#14532d 55%,#052e16);cursor:pointer}
+#pt-v39-registrado.mostrar{display:flex}
+#pt-v39-registrado .pt-v39-caixa{max-width:min(92vw,560px);animation:pt-v39-pop .38s cubic-bezier(.2,1.4,.4,1) both}
+#pt-v39-registrado .pt-v39-check{width:118px;height:118px;margin:0 auto 18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:#052e16;background:linear-gradient(145deg,#bbf7d0,#22c55e);box-shadow:0 0 0 0 rgba(74,222,128,.55);animation:pt-v39-anel 1.1s ease-out .1s 2}
+#pt-v39-registrado h2{margin:0;font-size:clamp(34px,9vw,52px);line-height:1.05;font-weight:950;letter-spacing:-.5px}
+#pt-v39-registrado .pt-v39-nome{margin-top:14px;font-size:clamp(22px,6vw,32px);font-weight:850;color:#dcfce7;overflow-wrap:anywhere}
+#pt-v39-registrado .pt-v39-tipo{margin-top:8px;font-size:clamp(18px,5vw,24px);font-weight:800;color:#f5d76e;text-transform:uppercase;letter-spacing:1px}
+#pt-v39-registrado .pt-v39-hora{margin-top:6px;font-size:clamp(52px,16vw,88px);line-height:1;font-weight:950;font-variant-numeric:tabular-nums;text-shadow:0 6px 30px rgba(0,0,0,.45)}
+#pt-v39-registrado .pt-v39-sub{margin-top:18px;font-size:16px;font-weight:700;color:#dcfce7}
+@keyframes pt-v39-pop{from{opacity:0;transform:scale(.82) translateY(26px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes pt-v39-anel{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}100%{box-shadow:0 0 0 42px rgba(74,222,128,0)}}
+@media (prefers-reduced-motion:reduce){#pt-v39-registrado .pt-v39-caixa,#pt-v39-registrado .pt-v39-check{animation:none}}
+</style>
+<script>
+/* ===== v39: confirmação em tela toda ao registrar =====
+   Chamado pelo núcleo logo depois de salvar a batida no aparelho
+   (não espera rede/GPS). Mostra nome, tipo e hora, fecha sozinho
+   e revela a câmera já desligada para a próxima pessoa. */
+(function(){
+"use strict";
+var TEMPO_MS=2300;
+var timer=null,campos={},caixa=null;
+function montar(){
+  var el=document.getElementById("pt-v39-registrado");
+  if(el)return el;
+  el=document.createElement("div");
+  el.id="pt-v39-registrado";
+  el.setAttribute("role","status");
+  el.setAttribute("aria-live","assertive");
+  el.innerHTML='<div class="pt-v39-caixa"><div class="pt-v39-check">✓</div>'+
+    '<h2>Ponto registrado</h2>'+
+    '<div class="pt-v39-nome" data-v39="nome"></div>'+
+    '<div class="pt-v39-tipo" data-v39="tipo"></div>'+
+    '<div class="pt-v39-hora" data-v39="hora"></div>'+
+    '<div class="pt-v39-sub" data-v39="sub"></div></div>';
+  document.body.appendChild(el);
+  caixa=el.querySelector(".pt-v39-caixa");
+  el.querySelectorAll("[data-v39]").forEach(function(c){campos[c.dataset.v39]=c});
+  el.addEventListener("click",esconder);
+  return el;
+}
+function esconder(){
+  if(timer){clearTimeout(timer);timer=null}
+  var el=document.getElementById("pt-v39-registrado");
+  if(el)el.classList.remove("mostrar");
+}
+function mostrar(dados){
+  dados=dados||{};
+  var el=montar();
+  /* textContent: nome do cadastro nunca vira HTML na tela. */
+  if(campos.nome)campos.nome.textContent=dados.nome||"";
+  if(campos.tipo)campos.tipo.textContent=dados.tipo||"";
+  if(campos.hora)campos.hora.textContent=String(dados.hora||"").slice(0,8);
+  if(campos.sub)campos.sub.textContent=(dados.foraHora?"Batida fora de hora registrada. ":"")+
+    "Câmera desligada. Próxima pessoa: toque no botão 📷.";
+  el.classList.remove("mostrar");
+  if(caixa){void caixa.offsetWidth} /* reinicia a animação a cada batida */
+  el.classList.add("mostrar");
+  try{if(navigator.vibrate)navigator.vibrate(60)}catch(e){}
+  if(timer)clearTimeout(timer);
+  timer=setTimeout(esconder,TEMPO_MS); /* fecha sozinho p/ a próxima pessoa */
+}
+window.__ptV39PontoRegistrado=mostrar;
+window.__ptV39Test={mostrar:mostrar,esconder:esconder,tempoMs:TEMPO_MS};
 })();
 </script>
 
