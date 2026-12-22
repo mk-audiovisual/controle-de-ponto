@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v40</title>
+<title>Controle de Ponto — MK v41</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -472,26 +472,40 @@ try{obs=new MutationObserver(function(){tentar()});
 (function(){
 "use strict";
 var files={bemVindo:"gravacoes/bem-vindo.mp3",enquadre:"gravacoes/enquadre-rosto.mp3",aguardando:"gravacoes/aguardando-rosto.mp3",confirmando:"gravacoes/confirmando-rosto.mp3",reconhecido:"gravacoes/reconhecido.mp3",registrado:"gravacoes/ponto-registrado.mp3",desconhecido:"gravacoes/desconhecido.mp3",offline:"gravacoes/offline-salvo.mp3",sincronizado:"gravacoes/sincronizado.mp3",diaCompleto:"gravacoes/dia-completo.mp3",jaRegistrado:"gravacoes/ja-registrado.mp3",erroCamera:"gravacoes/erro-camera.mp3"};
-var audios={},last={},queue=[],playing=false,unlocked=false;
+var audios={},last={},queue=[],playing=false,playingName=null,unlocked=false,holdTimer=null;
 Object.keys(files).forEach(function(k){var a=new Audio(files[k]);a.preload="none";audios[k]=a});
 function enabled(){try{return localStorage.getItem("pt-voz-v1")!=="0"}catch(e){return true}}
 function unlock(){if(unlocked)return;unlocked=true;Object.keys(audios).forEach(function(k){try{audios[k].load()}catch(e){}});next()}
 document.addEventListener("pointerdown",unlock,{once:false});document.addEventListener("keydown",unlock);
+function cancelDesconhecido(){
+ queue=queue.filter(function(x){return x.name!=="desconhecido"&&x.name!=="enquadre"});
+ if(playingName==="desconhecido"&&audios.desconhecido){try{audios.desconhecido.pause();audios.desconhecido.currentTime=0}catch(e){}playing=false;playingName=null;next()}
+}
+window.__ptVozCancelarDesconhecido=cancelDesconhecido;
 function next(){
  if(playing||!queue.length||!enabled())return;
+ /* v41: "desconhecido" espera 1,5s — se o rosto confirmar nesse meio
+    (nome + ✓ na tela), a voz é cancelada e nunca contradiz a tela. */
+ if(queue[0].name==="desconhecido"&&queue[0].notBefore&&Date.now()<queue[0].notBefore){
+   if(!holdTimer)holdTimer=setTimeout(function(){holdTimer=null;next()},queue[0].notBefore-Date.now()+20);
+   return;
+ }
  var item=queue.shift(),a=audios[item.name];if(!a)return;
- playing=true;a.currentTime=0;
- var done=function(){playing=false;a.onended=null;a.onerror=null;next()};
+ playing=true;playingName=item.name;a.currentTime=0;
+ var done=function(){playing=false;playingName=null;a.onended=null;a.onerror=null;next()};
  a.onended=done;a.onerror=done;
  var pr=a.play();
- if(pr&&pr.then)pr.then(function(){last[item.key]=Date.now()}).catch(function(){playing=false;delete last[item.key];setTimeout(next,300)});
+ if(pr&&pr.then)pr.then(function(){last[item.key]=Date.now()}).catch(function(){playing=false;playingName=null;delete last[item.key];setTimeout(next,300)});
 }
 window.__ptVoz=function(name,cooldownSec,key){
  if(!enabled()||!audios[name])return;
  var k=key||name,now=Date.now(),cd=(cooldownSec||10)*1000;
  if(last[k]&&now-last[k]<cd)return;
- if(name==="registrado"||name==="reconhecido")queue=queue.filter(function(x){return x.name!=="desconhecido"&&x.name!=="enquadre"});
- queue=queue.filter(function(x){return x.key!==k});queue.push({name:name,key:k});if(queue.length>3)queue=queue.slice(-3);next();
+ if(name==="registrado"||name==="reconhecido"||name==="jaRegistrado"||name==="diaCompleto")cancelDesconhecido();
+ if(name==="desconhecido"&&window.__ptReconhecidoAtual)return; /* nome na tela: nunca dizer não reconhecido */
+ queue=queue.filter(function(x){return x.key!==k});
+ queue.push({name:name,key:k,notBefore:name==="desconhecido"?now+1500:0});
+ if(queue.length>3)queue=queue.slice(-3);next();
 };
 window.__ptVozLigada=enabled;
 window.__ptVozAlternar=function(){var on=!enabled();try{localStorage.setItem("pt-voz-v1",on?"1":"0")}catch(e){}if(!on){queue=[];Object.keys(audios).forEach(function(k){try{audios[k].pause()}catch(e){}});playing=false}else{unlock();window.__ptVoz("bemVindo",5,"voz-ligada")}return on};
@@ -1806,6 +1820,7 @@ var candidatoId = null, candidatoVezes = 0, candidatoEm = 0;
 var leiturasRecentes = []; /* v28: {id, desc, dist, em} p/ média limítrofe */
 var ultimaSegundaPassada = 0, pertoId = null, pertoVezes = 0;
 var ultimoReconhecidoId = null, ultimaBatidaEm = 0, registrandoAgora = false;
+var ultimoReconhecidoEm = 0; /* v41: suprime "não reconhecido" logo após reconhecer */
 var recusadoId = null, recusadoAte = 0, ultimaRecusaLogEm = {}; /* v34 */
 var semRostoDesde = 0, guiaMostrado = false;
 var ptGuiaMsg = "";
@@ -2467,14 +2482,21 @@ async function detectarUmaVez(){
       ptGuiaMsg = "Centralize o rosto na tela";
       desenharCaixa(det.detection.box, "#d4af37", "Centralize o rosto", { landmarks: det.landmarks });
     } else if(!cand || cand.distancia > 0.68){
-      /* longe de qualquer cadastro: desconhecido, sem log (não é troca) */
+      /* longe de qualquer cadastro: desconhecido, sem log (não é troca).
+         v41: se acabou de reconhecer (nome + ✓), uma leitura ruim não
+         vira "não reconhecido" — fica confirmando por alguns segundos. */
       candidatoId = null; candidatoVezes = 0; leiturasRecentes = []; reconhecido = null;
       pertoId = null; pertoVezes = 0;
-      ptGuiaMsg = escolhido.qualidade.ok
-        ? "Vi o rosto, mas não bateu com nenhum cadastro. Se você já é cadastrado, procure o RH para recadastrar a foto."
-        : guiaQualidade(escolhido.qualidade);
-      desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido", { landmarks: det.landmarks });
-      if(window.__ptVoz)window.__ptVoz("desconhecido",20);
+      if(Date.now() - ultimoReconhecidoEm < 6000){
+        ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera.";
+        desenharCaixa(det.detection.box, "#d4af37", "Confirmando rosto...", { landmarks: det.landmarks });
+      } else {
+        ptGuiaMsg = escolhido.qualidade.ok
+          ? "Vi o rosto, mas não bateu com nenhum cadastro. Se você já é cadastrado, procure o RH para recadastrar a foto."
+          : guiaQualidade(escolhido.qualidade);
+        desenharCaixa(det.detection.box, "#dc2626", "Não reconhecido", { landmarks: det.landmarks });
+        if(window.__ptVoz)window.__ptVoz("desconhecido",20);
+      }
     } else {
       /* perto de um cadastro: só leituras com qualidade contam, sempre
          do mesmo candidato, em janela curta. */
@@ -2517,6 +2539,8 @@ async function detectarUmaVez(){
         } else if(decisao.acao === "reconhecer" && mesmaPessoaMedia){
           recusadoId = null; recusadoAte = 0;
           reconhecido = candMedia;
+          ultimoReconhecidoEm = Date.now(); ultimoReconhecidoId = candMedia.funcionario.id;
+          if(window.__ptVozCancelarDesconhecido)window.__ptVozCancelarDesconhecido();
           reconhecido.leituras = leiturasRecentes.length;
           ptProgressoMira = 1;
           desenharCaixa(det.detection.box, "#16a34a", candMedia.funcionario.nome + " ✓", { landmarks: det.landmarks, progresso: 1 });
@@ -2530,7 +2554,7 @@ async function detectarUmaVez(){
             ? "Rosto parecido com mais de um cadastro. Procure o RH para conferir o cadastro."
             : "Rosto não confirmado com segurança. Aproxime-se de frente, com boa luz; se repetir, procure o RH para recadastrar a foto.";
           desenharCaixa(det.detection.box, "#dc2626", "Não confirmado", { landmarks: det.landmarks });
-          if(window.__ptVoz)window.__ptVoz("desconhecido",20);
+          if(!(ultimoReconhecidoId === cand.funcionario.id && Date.now() - ultimoReconhecidoEm < 6000) && window.__ptVoz)window.__ptVoz("desconhecido",20);
         } else {
           reconhecido = null;
           ptGuiaMsg = "Confirmando rosto... fique de frente para a câmera (" +
@@ -2583,6 +2607,7 @@ function atualizarReconhecido(){
   var avisoHorario = $("pt-aviso-horario");
   var btnForaHora = $("pt-btn-fora-hora");
   btnExtra.style.display = "none";
+  if(!reconhecido){ var bp41 = $("pt-btn-problema"); if(bp41) bp41.classList.remove("pt-v41-insistir"); }
   if(avisoHorario){ avisoHorario.textContent = ""; avisoHorario.classList.remove("mostrar"); }
   if(btnForaHora){ btnForaHora.classList.remove("mostrar"); btnForaHora.removeAttribute("data-tipo-fora-hora"); }
   if(faceErro){
@@ -2610,9 +2635,35 @@ function atualizarReconhecido(){
   (window.PT.state.profiles || []).forEach(function(x){ if(x.id === f.id) profRec = x; });
   var cfgRec = P.configAlmoco(Object.assign({}, f, profRec || {}));
   var prox = P.proximoTipo(hoje, cfgRec);
+  /* v41: reconhecido (nome + ✓) nunca ouve "não reconhecido".
+     Se a batida do período já existe, diz qual já foi batida —
+     entrada de manhã, saída à tarde — e, se insistir, manda falar
+     com o RH pelo botão ⚠️ Tô com problema (destacado no topo). */
+  var feitos41 = {};
+  hoje.forEach(function(r){ if(r && r.tipo && !feitos41[r.tipo]) feitos41[r.tipo] = r; });
+  var agora41 = new Date();
+  var limiteSaida41 = (agora41.getDay() === 5 ? 14 : 16) * 60;
+  var minutos41 = agora41.getHours() * 60 + agora41.getMinutes();
+  var jaBatida41 = null;
+  if(minutos41 >= limiteSaida41 && feitos41.saida) jaBatida41 = { tipo: "saida", rotulo: "A saída", reg: feitos41.saida };
+  else if(feitos41.entrada && prox !== "entrada") jaBatida41 = { tipo: "entrada", rotulo: "A entrada", reg: feitos41.entrada };
+  else if(feitos41.saida) jaBatida41 = { tipo: "saida", rotulo: "A saída", reg: feitos41.saida };
+  var textoJa41 = jaBatida41
+    ? jaBatida41.rotulo + " já foi batida hoje às " + horaCurta(jaBatida41.reg.hora) + ". Não precisa bater de novo."
+    : "";
+  var textoRH41 = " Se o problema continuar, toque no botão ⚠️ Tô com problema, no topo, para falar com o RH.";
+  /* Só vira aviso quando bloqueia (dia completo/fora do horário) ou
+     depois da saída: almoço/saída liberados não ouvem "já registrada". */
+  function ativarJa41(){
+    var bp = $("pt-btn-problema");
+    if(bp) bp.classList.toggle("pt-v41-insistir", !!jaBatida41);
+    if(jaBatida41 && window.__ptVoz) window.__ptVoz("jaRegistrado", 30, "ja41:" + f.id + ":" + jaBatida41.tipo);
+  }
   if(prox === null){
-    proxEl.innerHTML = "Dia completo: todas as batidas de hoje já foram registradas.";
-    if(window.__ptVoz)window.__ptVoz("diaCompleto",90,"dia-completo:"+f.id);
+    ativarJa41();
+    proxEl.innerHTML = "<b>" + esc(textoJa41 || "Dia completo: todas as batidas de hoje já foram registradas.") + "</b>" + esc(textoRH41);
+    if(avisoHorario){ avisoHorario.textContent = "⚠️ " + (textoJa41 || "Dia completo.") + textoRH41; avisoHorario.classList.add("mostrar"); }
+    if(!jaBatida41 && window.__ptVoz)window.__ptVoz("diaCompleto",90,"dia-completo:"+f.id);
     btn.disabled = true;
     return;
   }
@@ -2620,10 +2671,14 @@ function atualizarReconhecido(){
   sel.value = prox;
   var regra = P.regraBatidaFacial(prox, hoje, new Date(), Object.assign({}, f, profRec || {}));
   if(!regra.permitido){
+    ativarJa41();
     btn.disabled = true;
-    proxEl.innerHTML = "<b>" + esc(regra.mensagem) + "</b>";
+    var msg41 = regra.mensagem;
+    if(textoJa41 && msg41.indexOf("já foi batida") === -1) msg41 = textoJa41 + " " + msg41;
+    if(jaBatida41) msg41 += textoRH41;
+    proxEl.innerHTML = "<b>" + esc(msg41) + "</b>";
     if(avisoHorario){
-      avisoHorario.textContent = "⚠️ " + regra.mensagem +
+      avisoHorario.textContent = "⚠️ " + msg41 +
         (regra.podeForaHora ? " Se for uma exceção, toque em Bater fora de hora." : "");
       avisoHorario.classList.add("mostrar");
     }
@@ -2632,14 +2687,15 @@ function atualizarReconhecido(){
       btnForaHora.setAttribute("data-tipo-fora-hora", prox);
       btnForaHora.classList.add("mostrar");
     }
-    if(regra.codigo === "entrada-ja-batida" || regra.codigo === "saida-ja-batida" || regra.codigo === "ja-batida"){
-      if(window.__ptVoz) window.__ptVoz("jaRegistrado", 30, "ja36:" + f.id + ":" + prox);
-    }
+    /* voz de já registrada: disparada acima (ja41), uma vez só */
     return;
   }
   btn.disabled = false;
   var jaSaiu = hoje.some(function(r){ return r.tipo === "saida"; });
-  proxEl.innerHTML = (jaSaiu && prox === "entrada_hora_extra"
+  if(jaSaiu && prox === "entrada_hora_extra") ativarJa41();
+  proxEl.innerHTML = ((jaSaiu && prox === "entrada_hora_extra" && textoJa41)
+    ? "<b>" + esc(textoJa41) + "</b>" + esc(textoRH41) + "<br>" : "") +
+    (jaSaiu && prox === "entrada_hora_extra"
     ? "Expediente encerrado. Se for fazer hora extra, a próxima batida é: <b>Entrada hora extra</b>"
     : "Próxima batida esperada: <b>" + esc(P.rotuloTipo(prox)) + "</b>") +
     (cfgRec.automatico ? "<br><span style=\"color:#64748b\">Almoço automático " + esc(cfgRec.saida) + "–" + esc(cfgRec.retorno) + " (não precisa bater o almoço)</span>" : "");
@@ -5073,11 +5129,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v40"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v41"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v40</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v41</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5653,7 +5709,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v40";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v41";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5663,7 +5719,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v40")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v41")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -7790,5 +7846,23 @@ window.__ptV39Test={mostrar:mostrar,esconder:esconder,tempoMs:TEMPO_MS};
 })();
 </script>
 
+<style>
+/* ===== v41: Sair longe da câmera; câmera flutuante suspensa =====
+   Foto do usuário: 🚪 Sair estava em cima do botão da câmera, no
+   mesmo canto. Sair vai para o topo esquerdo; problema fica no topo
+   direito; a câmera flutua suspensa no canto inferior direito. */
+#pt-v6-sair-individual{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;top:max(12px,env(safe-area-inset-top))!important;bottom:auto!important;z-index:10001!important;box-shadow:0 8px 24px rgba(2,6,23,.38)}
+#pt-btn-camera-flutuante{right:max(18px,env(safe-area-inset-right))!important;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 14px)!important;z-index:10001!important;transform:translateY(-6px);box-shadow:0 18px 38px rgba(2,6,23,.55),0 4px 10px rgba(2,6,23,.35)!important;animation:pt-v41-flutua 2.6s ease-in-out infinite}
+#pt-btn-camera-flutuante:active{transform:translateY(-2px) scale(.96)}
+@keyframes pt-v41-flutua{0%,100%{translate:0 0}50%{translate:0 -5px}}
+#pt-btn-problema.pt-v41-insistir{animation:pt-v41-pulso 1.2s ease-in-out infinite;outline:3px solid rgba(245,215,110,.9);outline-offset:2px}
+@keyframes pt-v41-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#pt-btn-camera-flutuante,#pt-btn-problema.pt-v41-insistir{animation:none}}
+</style>
+<script>
+/* v41: expõe a regra de já batida p/ teste e garante Sair/camera
+   em cantos opostos mesmo se outro overlay recriar os botões. */
+window.__ptV41={versao:41,textoRH:"Se o problema continuar, toque no botão ⚠️ Tô com problema, no topo, para falar com o RH."};
+</script>
 </body>
 </html>
