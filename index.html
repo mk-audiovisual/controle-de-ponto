@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v35</title>
+<title>Controle de Ponto — MK v36</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -303,6 +303,18 @@ body.pt-kiosk #pt-v4-admin-exit{display:block!important}
    ao reconhecer. O elemento antigo fica escondido por segurança. */
 #pt-guia-oval{display:none!important}
 #pt-overlay{pointer-events:none;z-index:2}
+/* v36: câmera flutuante + aviso fora do horário */
+#pt-btn-camera-flutuante{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:linear-gradient(145deg,#14532d,#16a34a);color:#fff;font-size:28px;line-height:1;box-shadow:0 10px 28px rgba(2,6,23,.42);cursor:pointer;display:none;align-items:center;justify-content:center;touch-action:manipulation}
+#pt-btn-camera-flutuante.mostrar{display:flex}
+#pt-btn-camera-flutuante.ligada{background:linear-gradient(145deg,#7f1d1d,#dc2626)}
+#pt-btn-camera-flutuante.abrindo{background:linear-gradient(145deg,#92400e,#f59e0b)}
+#pt-btn-camera-flutuante:active{transform:scale(.96)}
+#pt-aviso-horario{display:none;margin:12px 0;padding:12px 14px;border-radius:14px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-weight:700;text-align:center}
+#pt-aviso-horario.mostrar{display:block}
+body.pt-kiosk #pt-aviso-horario{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 76px);z-index:35;width:min(92vw,620px);background:rgba(124,45,18,.92);color:#fff;border-color:rgba(253,186,116,.85)}
+#pt-btn-fora-hora{display:none;width:100%;margin-top:10px;background:#b45309;color:#fff;border:0;border-radius:14px;padding:15px 16px;font-size:17px;font-weight:900;cursor:pointer;touch-action:manipulation}
+#pt-btn-fora-hora.mostrar{display:block}
+body.pt-kiosk #pt-btn-fora-hora{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px);z-index:36;width:min(92vw,420px);box-shadow:0 10px 28px rgba(2,6,23,.42)}
 </style>
 </head>
 <body>
@@ -538,7 +550,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
 <section class="aba ativa" id="aba-ponto">
   <div class="cartao">
     <h2>Bater o ponto</h2>
-    <p>Olhe para a câmera, de frente e sozinho no enquadramento. O sistema confirma o rosto em leituras seguidas antes de registrar.</p>
+    <p>Olhe para a câmera, de frente e sozinho no enquadramento. O sistema confirma o rosto em leituras seguidas antes de registrar.<br><b>Entrada:</b> segunda a sexta, das 06:58 às 07:00. <b>Saída:</b> segunda a quinta a partir das 16:00; sexta a partir das 14:00. Fora desse período aparece o aviso e o botão <b>Bater fora de hora</b>.</p>
     <div id="pt-localizacao-tempo-real" role="status" aria-live="off"><b>📍 Localização em tempo real</b><span>Buscando o sinal do aparelho…</span></div>
     <div id="pt-video-wrap">
       <video id="pt-video" autoplay muted playsinline></video>
@@ -561,6 +573,8 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
       <option value="entrada_hora_extra">Entrada hora extra</option><option value="saida_hora_extra">Saída hora extra</option>
     </select>
     <button type="button" class="btn btn-verde btn-grande" id="pt-btn-bater" disabled>✓ Registrar batida</button>
+    <div id="pt-aviso-horario" role="alert" aria-live="polite"></div>
+    <button type="button" id="pt-btn-fora-hora">⚠️ Bater fora de hora</button>
     <button type="button" class="btn btn-dourado btn-grande" id="pt-btn-extra" style="display:none">🌙 Registrar saída hora extra</button>
     <div id="pt-msg-ponto"></div>
     <div id="pt-kiosk-confirm" role="status" aria-live="polite"></div>
@@ -572,6 +586,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div style="text-align:center">
     <button type="button" class="discreto" id="pt-btn-sair-modo" style="display:none">Sair do modo ponto</button>
   </div>
+  <button type="button" id="pt-btn-camera-flutuante" aria-label="Ligar câmera" title="Ligar câmera">📷</button>
 </section>
 
 <!-- ==================== ABA FUNCIONÁRIOS ==================== -->
@@ -721,7 +736,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
   <div class="cartao">
     <h2>Sobre este sistema</h2>
     <p><b>Controle de Ponto — MK</b> • Código na Central: <b>controle-de-ponto</b></p>
-    <p>Jornada padrão: 8 horas por dia. Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. O administrador escolhe, por funcionário, se ele bate o almoço ou se o almoço é automático pelo horário/duração cadastrados.</p>
+    <p>Horário facial: entrada de segunda a sexta, das 06:58 às 07:00; saída de segunda a quinta a partir das 16:00 e sexta a partir das 14:00. Fora do período, a batida só sai pelo botão “Bater fora de hora” e fica marcada na origem/observação. Depois de registrar, a câmera desliga; o botão flutuante 📷 liga de novo. Sequência: Entrada → Saída almoço → Entrada almoço → Saída → Entrada extra → Saída extra. O administrador escolhe, por funcionário, se ele bate o almoço ou se o almoço é automático pelo horário/duração cadastrados.</p>
     <div class="aviso"><b>Limite honesto:</b> o reconhecimento facial neste aparelho usa a biblioteca face-api.js e <b>não é antifraude de nível bancário</b> — uma foto da pessoa pode enganar o sistema. A localização em tempo real e a foto de verificação gravada em cada batida ajudam a conferir depois. Os modelos do face-api.js precisam de internet na primeira vez; depois ficam no cache do aplicativo.</div>
     <div class="btn-linha">
       <button type="button" class="btn btn-vermelho" id="pt-btn-sair">Sair (encerrar sessão)</button>
@@ -925,6 +940,81 @@ function proximoTipo(registros, fonteConfig){
   if(!feitos.entrada_hora_extra) return "entrada_hora_extra";
   return "saida_hora_extra";
 }
+/* v36: janela facial pedida pelo Claudinho.
+   Entrada seg-sex 06:58-07:00 (inclui todo o minuto 07:00);
+   saída seg-qui a partir de 16:00 e sex a partir de 14:00.
+   Duplicidade e sequência nunca são liberadas pelo botão fora de hora:
+   ele só libera relógio/dia. Almoço configurado continua existindo,
+   mas não pode ser batido antes do horário cadastrado. */
+function regraBatidaFacial(tipo, registros, agora, fonteConfig, opcoes){
+  var d = (agora instanceof Date) ? agora : new Date(agora == null ? Date.now() : agora);
+  if(isNaN(d.getTime())) d = new Date();
+  var dia = d.getDay();
+  var seg = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  var liberarForaHora = !!(opcoes && opcoes.foraHoraLiberado);
+  var feitos = {};
+  (registros || []).forEach(function(r){ if(r && r.tipo && !feitos[r.tipo]) feitos[r.tipo] = r; });
+  function horaDe(r){ return String((r && r.hora) || "").slice(0, 5); }
+  function limiteSaida(){ return dia === 5 ? 14 * 60 : 16 * 60; }
+  function textoLimiteSaida(){ return dia === 5 ? "14:00" : "16:00"; }
+  function bloqueado(codigo, mensagem, podeForaHora){
+    return { permitido: false, codigo: codigo, mensagem: mensagem,
+      podeForaHora: !!podeForaHora, limiteSaida: textoLimiteSaida() };
+  }
+  function foraDoRelogio(codigo, mensagem){
+    if(liberarForaHora) return { permitido: true, codigo: "fora-hora-liberado",
+      mensagem: mensagem, foraHora: true, limiteSaida: textoLimiteSaida() };
+    return bloqueado(codigo, mensagem, true);
+  }
+  if(tipo === "entrada"){
+    if(feitos.entrada) return bloqueado("entrada-ja-batida",
+      "A entrada já foi batida hoje às " + horaDe(feitos.entrada) + ". Não precisa bater de novo.", false);
+    if(dia === 0 || dia === 6) return foraDoRelogio("fora-horario",
+      "Fora do horário: a entrada facial é de segunda a sexta, das 06:58 às 07:00.");
+    if(seg < (6 * 3600 + 58 * 60) || seg >= (7 * 3600 + 60)) return foraDoRelogio("fora-horario",
+      "Fora do horário: a entrada facial é das 06:58 às 07:00.");
+    return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
+  }
+  if(tipo === "saida"){
+    if(feitos.saida) return bloqueado("saida-ja-batida",
+      "A saída já foi batida hoje às " + horaDe(feitos.saida) + ". Não precisa bater de novo.", false);
+    if(!feitos.entrada) return bloqueado("sem-entrada",
+      "A entrada de hoje ainda não foi batida. A saída não pode ser registrada antes da entrada.", false);
+    if(dia === 0 || dia === 6) return foraDoRelogio("fora-horario",
+      "Fora do horário: a saída facial é de segunda a quinta a partir das 16:00 e sexta a partir das 14:00.");
+    if(seg < limiteSaida() * 60) return foraDoRelogio("fora-horario",
+      "A entrada já foi batida hoje às " + horaDe(feitos.entrada) +
+      ". Fora do horário: a saída só libera a partir das " + textoLimiteSaida() + ".");
+    return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
+  }
+  if(tipo === "saida_almoco" || tipo === "retorno_almoco"){
+    if(feitos[tipo]) return bloqueado("ja-batida",
+      rotuloTipo(tipo) + " já foi batida hoje às " + horaDe(feitos[tipo]) + ".", false);
+    if(!feitos.entrada) return bloqueado("sem-entrada",
+      "A entrada de hoje ainda não foi batida.", false);
+    if(feitos.saida) return bloqueado("saida-ja-batida",
+      "A saída já foi batida hoje às " + horaDe(feitos.saida) + ".", false);
+    if(tipo === "retorno_almoco" && !feitos.saida_almoco) return bloqueado("sem-saida-almoco",
+      "A saída do almoço ainda não foi batida.", false);
+    var cfg = configAlmoco(fonteConfig);
+    var alvo = hhmmParaMin(tipo === "saida_almoco" ? cfg.saida : cfg.retorno);
+    if(alvo != null && seg < alvo * 60) return foraDoRelogio("fora-horario",
+      "A entrada já foi batida hoje às " + horaDe(feitos.entrada) +
+      ". Fora do horário: " + rotuloTipo(tipo).toLowerCase() + " só libera a partir das " +
+      (tipo === "saida_almoco" ? cfg.saida : cfg.retorno) + ".");
+    return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
+  }
+  if(tipo === "entrada_hora_extra" || tipo === "saida_hora_extra"){
+    if(feitos[tipo]) return bloqueado("ja-batida",
+      rotuloTipo(tipo) + " já foi batida hoje às " + horaDe(feitos[tipo]) + ".", false);
+    if(tipo === "entrada_hora_extra" && !feitos.saida) return bloqueado("sem-saida",
+      "A saída normal ainda não foi batida.", false);
+    if(tipo === "saida_hora_extra" && !feitos.entrada_hora_extra) return bloqueado("sem-entrada-extra",
+      "A entrada hora extra ainda não foi batida.", false);
+    return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
+  }
+  return { permitido: true, codigo: "ok", mensagem: "", limiteSaida: textoLimiteSaida() };
+}
 /* Fim esperado do expediente: entrada + 8h de trabalho + duração do almoço. */
 function fimEsperado(entradaHHMM, almocoSaida, almocoRetorno){
   var e = hhmmParaMin(entradaHHMM);
@@ -1095,6 +1185,7 @@ var PURE = {
   configAlmoco: configAlmoco,
   calcularHorasDia: calcularHorasDia,
   proximoTipo: proximoTipo,
+  regraBatidaFacial: regraBatidaFacial,
   fimEsperado: fimEsperado,
   ehHoraExtra: ehHoraExtra,
   distanciaEuclidiana: distanciaEuclidiana,
@@ -1726,6 +1817,15 @@ window.__ptFaceEstado = estadoFace;
 /* v26: estado único dos botões — só aparece o botão da ação possível. */
 function atualizarBotoesCamera(estado){ /* "ligada" | "desligada" | "abrindo" */
   var on = $("pt-btn-camera"), off = $("pt-btn-camera-off");
+  var flutuante = $("pt-btn-camera-flutuante");
+  if(flutuante){
+    flutuante.classList.toggle("ligada", estado === "ligada");
+    flutuante.classList.toggle("abrindo", estado === "abrindo");
+    flutuante.textContent = estado === "ligada" ? "⏹️" : (estado === "abrindo" ? "⏳" : "📷");
+    flutuante.setAttribute("aria-label", estado === "ligada" ? "Desligar câmera" : "Ligar câmera");
+    flutuante.title = estado === "ligada" ? "Desligar câmera" : "Ligar câmera";
+    flutuante.disabled = estado === "abrindo";
+  }
   if(!on || !off) return;
   if(estado === "ligada"){ on.hidden = true; on.disabled = true; off.hidden = false; off.disabled = false; }
   else if(estado === "abrindo"){ on.hidden = false; on.disabled = true; off.hidden = true; off.disabled = true; }
@@ -2340,7 +2440,11 @@ function atualizarReconhecido(){
   var btn = $("pt-btn-bater");
   var btnExtra = $("pt-btn-extra");
   var proxEl = $("pt-proximo");
+  var avisoHorario = $("pt-aviso-horario");
+  var btnForaHora = $("pt-btn-fora-hora");
   btnExtra.style.display = "none";
+  if(avisoHorario){ avisoHorario.textContent = ""; avisoHorario.classList.remove("mostrar"); }
+  if(btnForaHora){ btnForaHora.classList.remove("mostrar"); btnForaHora.removeAttribute("data-tipo-fora-hora"); }
   if(faceErro){
     /* v26: erro aparece uma vez só, no aviso acima dos botões. */
     box.innerHTML = "";
@@ -2371,9 +2475,28 @@ function atualizarReconhecido(){
     btn.disabled = true;
     return;
   }
-  btn.disabled = false;
   var sel = $("pt-tipo-manual");
   sel.value = prox;
+  var regra = P.regraBatidaFacial(prox, hoje, new Date(), Object.assign({}, f, profRec || {}));
+  if(!regra.permitido){
+    btn.disabled = true;
+    proxEl.innerHTML = "<b>" + esc(regra.mensagem) + "</b>";
+    if(avisoHorario){
+      avisoHorario.textContent = "⚠️ " + regra.mensagem +
+        (regra.podeForaHora ? " Se for uma exceção, toque em Bater fora de hora." : "");
+      avisoHorario.classList.add("mostrar");
+    }
+    if(btnForaHora && regra.podeForaHora){
+      btnForaHora.textContent = "⚠️ Bater fora de hora — " + P.rotuloTipo(prox);
+      btnForaHora.setAttribute("data-tipo-fora-hora", prox);
+      btnForaHora.classList.add("mostrar");
+    }
+    if(regra.codigo === "entrada-ja-batida" || regra.codigo === "saida-ja-batida" || regra.codigo === "ja-batida"){
+      if(window.__ptVoz) window.__ptVoz("jaRegistrado", 30, "ja36:" + f.id + ":" + prox);
+    }
+    return;
+  }
+  btn.disabled = false;
   var jaSaiu = hoje.some(function(r){ return r.tipo === "saida"; });
   proxEl.innerHTML = (jaSaiu && prox === "entrada_hora_extra"
     ? "Expediente encerrado. Se for fazer hora extra, a próxima batida é: <b>Entrada hora extra</b>"
@@ -2598,13 +2721,13 @@ window.addEventListener("online", function(){
 setInterval(ptLocRender, 15000); /* só atualiza o "há X s"; texto igual não redesenha */
 window.__ptLocalizacaoAtual = function(){ return ptLocAtual; };
 
-async function registrarBatida(tipoForcado){
+async function registrarBatida(tipoForcado, foraHoraLiberado){
   if(!reconhecido || registrandoAgora){ return; }
   registrandoAgora = true;
-  try { return await registrarBatidaInterna(tipoForcado); }
+  try { return await registrarBatidaInterna(tipoForcado, foraHoraLiberado); }
   finally { registrandoAgora = false; }
 }
-async function registrarBatidaInterna(tipoForcado){
+async function registrarBatidaInterna(tipoForcado, foraHoraLiberado){
   if(!reconhecido){ return; }
   /* v34: mesmo que algo reconheça fora do fluxo, confiança baixa não bate */
   if(reconhecido.distancia > P.LIMIAR_MEDIA){
@@ -2613,6 +2736,21 @@ async function registrarBatidaInterna(tipoForcado){
   }
   var tipo = tipoForcado || $("pt-tipo-manual").value;
   var f = reconhecido.funcionario;
+  var hojeRegra = registrosHojeDe(f.id);
+  var profRegra = null;
+  (window.PT.state.profiles || []).forEach(function(x){ if(x.id === f.id) profRegra = x; });
+  var regra = P.regraBatidaFacial(tipo, hojeRegra, new Date(),
+    Object.assign({}, f, profRegra || {}), { foraHoraLiberado: !!foraHoraLiberado });
+  if(!regra.permitido){
+    if(regra.codigo === "entrada-ja-batida" || regra.codigo === "saida-ja-batida" || regra.codigo === "ja-batida"){
+      if(window.__ptVoz) window.__ptVoz("jaRegistrado", 20, "ja:" + f.id + ":" + tipo);
+    }
+    mostrarMsg($("pt-msg-ponto"), regra.mensagem +
+      (regra.podeForaHora ? " Se for uma exceção, toque em Bater fora de hora." : ""), "aviso");
+    if(window.__ptConfirmacaoCanteiro) window.__ptConfirmacaoCanteiro("⚠️ " + f.nome + " — " + regra.mensagem);
+    atualizarReconhecido();
+    return;
+  }
   var jaTem = window.PT.state.records.filter(function(r){ return r.funcionarioId === f.id && r.data === P.hojeISO() && r.tipo === tipo; })[0];
   if(jaTem){ if(window.__ptVoz)window.__ptVoz("jaRegistrado",20,"ja:"+f.id+":"+tipo); mostrarMsg($("pt-msg-ponto"), "Esta batida já foi registrada hoje para " + f.nome + ".", "aviso"); if(window.__ptConfirmacaoCanteiro)window.__ptConfirmacaoCanteiro("✓ " + f.nome + " — " + P.rotuloTipo(tipo) + " já registrado " + horaCurta(jaTem.hora)); atualizarReconhecido(); return; }
   var btn = $("pt-btn-bater");
@@ -2637,6 +2775,8 @@ async function registrarBatidaInterna(tipoForcado){
     localizacaoIdadeSeg: (pos.idadeSeg == null ? null : pos.idadeSeg),
     localizacaoOrigem: pos.origem || (pos.negada ? "sem-sinal" : "gps-tempo-real"),
     fotoVerificacao: fotoVerificacao(),
+    origem: regra.foraHora ? "facial-fora-hora" : "facial",
+    observacao: regra.foraHora ? "Batida fora do horário liberada pelo botão Bater fora de hora." : "",
     confianca: Math.round((reconhecido.confianca || 0) * 100) / 100,
     registradoEm: new Date().toISOString(),
     atualizadoEm: new Date().toISOString()
@@ -2658,7 +2798,8 @@ async function registrarBatidaInterna(tipoForcado){
       }
     }).catch(function(){});
   }
-  var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + ".";
+  var msg = "Batida registrada: " + f.nome + " — " + P.rotuloTipo(tipo) + " às " + horaCurta(rec.hora) + "." +
+    (regra.foraHora ? " Fora do horário, liberada pelo botão Bater fora de hora." : "");
   if(pos.origem === "buscando") msg += " Localização completando em segundo plano.";
   else if(pos.negada) msg += " Localização não gravada (permissão negada ou sem sinal).";
   else if(pos.origem === "ultima-conhecida") msg += " Localização gravada da última posição conhecida" + (pos.precisao != null ? " (precisão de ±" + Math.round(pos.precisao) + " m)" : "") + ".";
@@ -2670,8 +2811,10 @@ async function registrarBatidaInterna(tipoForcado){
   btn.disabled = false; btnExtra.disabled = false;
   ultimoReconhecidoId = f.id; ultimaBatidaEm = Date.now();
   reconhecido = null; reconhecidoFoto = null; candidatoId = null; candidatoVezes = 0;
-  atualizarReconhecido();
   renderHoje();
+  /* v36: bateu, câmera desativa. O botão flutuante 📷 liga para o próximo. */
+  window.__ptCameraManualOff = true;
+  pararCameraPonto();
 }
 function renderHoje(){
   var hoje = P.hojeISO();
@@ -2690,7 +2833,29 @@ function nomeFuncionarioLocal(id){
 }
 $("pt-btn-camera").addEventListener("click", ligarCameraPonto);
 $("pt-btn-camera-off").addEventListener("click", function(){ window.__ptCameraManualOff = true; pararCameraPonto(); });
-$("pt-btn-bater").addEventListener("click", function(){ registrarBatida(null); });
+$("pt-btn-bater").addEventListener("click", function(){ registrarBatida(null, false); });
+$("pt-btn-fora-hora").addEventListener("click", function(){
+  registrarBatida($("pt-btn-fora-hora").getAttribute("data-tipo-fora-hora") || $("pt-tipo-manual").value, true);
+});
+$("pt-btn-camera-flutuante").addEventListener("click", function(){
+  if(streamAtivo() || ligandoCameraPonto){
+    window.__ptCameraManualOff = true;
+    pararCameraPonto();
+  } else {
+    ligarCameraPonto();
+  }
+});
+setInterval(function(){
+  var flutuante = $("pt-btn-camera-flutuante");
+  if(!flutuante) return;
+  var aba = $("aba-ponto");
+  var gate = $("mk-gate");
+  var login = $("pt-v6-login");
+  var mostrar = !!(aba && aba.classList.contains("ativa") &&
+    (!gate || gate.style.display === "none") &&
+    (!login || !login.classList.contains("aberto")));
+  flutuante.classList.toggle("mostrar", mostrar);
+}, 300);
 $("pt-btn-extra").addEventListener("click", function(){ registrarBatida($("pt-btn-extra").getAttribute("data-tipo-extra") || "entrada_hora_extra"); });
 $("pt-tipo-manual").addEventListener("change", function(){
   if(!reconhecido) return;
@@ -4764,11 +4929,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v35"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v36"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v35</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v36</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5283,7 +5448,7 @@ function inject(){
     '<label>Login</label><input id="pt-v6-login-user" autocomplete="username" autocapitalize="off" placeholder="Seu login">'+
     '<label>Senha</label><input id="pt-v6-login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">'+
     '<div id="pt-v6-login-erro"></div><button type="button" class="btn btn-dourado btn-grande" id="pt-v6-login-btn">Entrar</button><div id="pt-v6-login-extra"></div>'+
-    '<p style="font-size:12px">v35 • Desenvolvido por Claudinho Maceió</p></div>';
+    '<p style="font-size:12px">v36 • Desenvolvido por Claudinho Maceió</p></div>';
     document.body.appendChild(login);
     login.querySelectorAll("[data-v6-login-mode]").forEach(function(b){b.onclick=function(){loginMode=b.getAttribute("data-v6-login-mode");renderLoginMode()}});
     $("pt-v6-login-btn").onclick=doLogin;
@@ -5340,7 +5505,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v35";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v36";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5350,7 +5515,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v35")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v36")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
@@ -5512,7 +5677,7 @@ async function saveAccess(){
   renderAll();alert("RH/administrador salvo. Ele entra com o login e a senha cadastrados e vê somente os contatos liberados.");
 }
 function guardIndividualPunch(){
-  ["pt-btn-bater","pt-btn-extra"].forEach(function(id){
+  ["pt-btn-bater","pt-btn-extra","pt-btn-fora-hora"].forEach(function(id){
     var b=$(id);if(!b||b.__v6guard)return;b.__v6guard=true;
     b.addEventListener("click",function(e){
       var ind=indSession();if(!ind)return;
