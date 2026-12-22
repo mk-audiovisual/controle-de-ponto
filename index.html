@@ -92,7 +92,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <meta name="theme-color" content="#0b1220">
-<title>Controle de Ponto — MK v43</title>
+<title>Controle de Ponto — MK v44</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -482,7 +482,7 @@ function cancelDesconhecido(){
  if(playingName==="desconhecido"&&audios.desconhecido){try{audios.desconhecido.pause();audios.desconhecido.currentTime=0}catch(e){}playing=false;playingName=null;next()}
 }
 window.__ptVozCancelarDesconhecido=cancelDesconhecido;
-/* v43: voz do Claudinho gravada (avocado), sem voz do Google/aparelho.
+/* v44: voz do Claudinho gravada (avocado), sem voz do Google/aparelho.
    Sequencia de gravacoes: saudacao + nome gravado + facial reconhecida
    + entrada/saida com sucesso (+ fora de hora / salva no aparelho).
    Nomes gravados: todas as pessoas cadastradas (Central/EAD/Ponto).
@@ -586,6 +586,7 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     <h1>Verificando acesso...</h1>
     <div class="mk-spin"></div>
     <p id="mk-gate-check-msg">Um momento, conferindo com a Central.</p>
+    <button id="mk-gate-check-btn" type="button">Entrar agora</button>
   </div>
   <div class="mk-box" id="mk-gate-locked" style="display:none">
     <div class="mk-logo">⛔</div>
@@ -614,6 +615,26 @@ window.addEventListener("offline",function(){if(pending()>0)window.__ptVoz("offl
     <button class="mk-link" id="mk-gate-back-link" type="button">Voltar para o login</button>
   </div>
 </div>
+<script>/* v44: vigia independente da tela de verificacao. Se o check ficar
+   visivel por mais de 4s (Central lenta, script quebrado, rede travada),
+   mostra o login direto. Trava real em cache continua valendo. */
+(function(){
+  function ls(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
+  function travadoCache(){var t=ls("mk-trava-controle-de-ponto");return !!(t&&t.travado===true)}
+  function mostrarLogin(){
+    var check=document.getElementById("mk-gate-check"),login=document.getElementById("mk-gate-login"),
+        locked=document.getElementById("mk-gate-locked"),gate=document.getElementById("mk-gate");
+    if(!check||check.style.display==="none")return;
+    if(travadoCache()){check.style.display="none";if(login)login.style.display="none";if(locked)locked.style.display="";return}
+    check.style.display="none";if(locked)locked.style.display="none";
+    if(login){login.style.display="";if(gate)gate.style.display=""}
+    else if(gate)gate.style.display="none";
+  }
+  var btn=document.getElementById("mk-gate-check-btn");
+  if(btn)btn.addEventListener("click",mostrarLogin);
+  setTimeout(mostrarLogin,4000);
+})();
+</script>
 
 <header>
   <div class="linha1">
@@ -2690,7 +2711,7 @@ function atualizarReconhecido(){
   }
   var f = reconhecido.funcionario;
   var conf = Math.round((reconhecido.confianca || 0) * 100);
-  /* v39/v43: sem voz antes da batida — ela segurava a fila. O nome é
+  /* v39/v44: sem voz antes da batida — ela segurava a fila. O nome é
      falado só depois de salvar, junto do sucesso da batida. */
   box.innerHTML = '<div class="nome">' + esc(f.nome) + '</div><div class="conf">' + esc(f.cargo || "") + ' • confiança ' + conf + '%</div>';
   var hoje = registrosHojeDe(f.id);
@@ -3069,7 +3090,7 @@ async function registrarBatidaInterna(tipoForcado, foraHoraLiberado){
   /* v39: efeito em tela toda na mesma hora em que salvou no aparelho;
      a câmera desliga logo abaixo e o efeito fecha sozinho. */
   if(window.__ptV39PontoRegistrado)window.__ptV39PontoRegistrado({nome:f.nome,tipo:P.rotuloTipo(rec.tipo),hora:rec.hora,foraHora:!!regra.foraHora});
-  /* v43: fala nome + facial reconhecida + batida com sucesso (só aqui,
+  /* v44: fala nome + facial reconhecida + batida com sucesso (só aqui,
      depois de salvar; a gravação genérica vira reserva). */
   if(window.__ptVozBatidaSucesso)window.__ptVozBatidaSucesso({id:f.id,nome:f.nome,tipo:P.rotuloTipo(rec.tipo),tipoCodigo:rec.tipo,hora:rec.hora,foraHora:!!regra.foraHora,offline:!navigator.onLine});
   else if(window.__ptVoz)window.__ptVoz(navigator.onLine?"registrado":"offline",10,"registrado:"+f.id+":"+tipo);
@@ -4120,6 +4141,7 @@ function fetchTimeout(url, opts, ms){
   if(c){ t = setTimeout(function(){ try { c.abort(); } catch(e){} }, ms || 2500); }
   var o = opts || {};
   if(c) o.signal = c.signal;
+  o.cache = "no-store";
   return fetch(url, o).then(function(r){ if(t) clearTimeout(t); return r; }, function(e){ if(t) clearTimeout(t); throw e; });
 }
 function sha256hex(str){
@@ -4281,28 +4303,18 @@ function main(){
   $("mk-gate-forgot-link").addEventListener("click", function(){ show("mk-gate-forgot"); });
   $("mk-gate-back-link").addEventListener("click", function(){ show("mk-gate-login"); });
   $("mk-gate-fbtn").addEventListener("click", pedirReset);
-  show("mk-gate-check");
-  /* A tela "Verificando acesso..." nunca pode ficar parada: se a Central
-     demorar mais de 12 s, mostra o motivo em português e cai para o
-     estado salvo neste aparelho (login, se já houve login aqui; senão,
-     libera o sistema). */
+  /* v44: abertura NUNCA espera a Central. Decide na hora pelo estado
+     salvo neste aparelho (trava em cache / sessao valida / login) e
+     confere trava e logins em segundo plano: se a Central confirmar
+     travado=true, a tela de travado entra; se nao houver login ativo,
+     libera. A tela "Verificando acesso..." nao segura mais a abertura. */
+  var cacheInicial = lsGet(TRAVA_KEY) || {};
+  if(cacheInicial.travado === true){ show("mk-gate-locked"); }
+  else if(sessaoValida()){ liberar(); if(window.aplicarPermissoesAbas){ try { window.aplicarPermissoesAbas(); } catch(e){} } }
+  else { show("mk-gate-login"); }
   var gateResolvido = false;
   function fim(){ gateResolvido = true; clearTimeout(vigia); }
-  var vigia = setTimeout(function(){
-    if(gateResolvido) return;
-    gateResolvido = true;
-    var msg = $("mk-gate-check-msg");
-    var c = lsGet(TRAVA_KEY) || {};
-    if(c.temLogin === true){
-      if(msg) msg.textContent = "A Central demorou para responder. Entrando com os dados salvos neste aparelho.";
-      show("mk-gate-login");
-      var err = $("mk-gate-err");
-      if(err) err.textContent = "Sem resposta da Central agora — o login usa os dados salvos neste aparelho.";
-    } else {
-      if(msg) msg.textContent = "A Central demorou para responder. Liberando o sistema com os dados deste aparelho.";
-      liberar();
-    }
-  }, 12000);
+  var vigia = setTimeout(function(){ gateResolvido = true; }, 8000);
   fetchTimeout(SB_URL + "/rest/v1/sistemas?codigo=eq." + encodeURIComponent(APP) + "&select=travado", { headers: headers() }, 2500)
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(rows){ return !!(rows && rows[0] && rows[0].travado === true); })
@@ -4331,18 +4343,18 @@ function main(){
           var temLogin = lista.length > 0;
           lsSet(TRAVA_KEY, { travado: false, temLogin: temLogin, ts: Date.now() });
           fim();
-          if(temLogin){ lsSet(LOGINS_KEY, lista); show("mk-gate-login"); }
-          else { lsDel(LOGINS_KEY); liberar(); }
+          if(temLogin){ lsSet(LOGINS_KEY, lista); if(!sessaoValida() && $("mk-gate-forgot").style.display==="none") show("mk-gate-login"); }
+          else { lsDel(LOGINS_KEY); if(!sessaoValida()) liberar(); }
         })
         .catch(function(){
           if(gateResolvido) return;
           var c2 = lsGet(TRAVA_KEY) || {};
           fim();
-          if(c2.temLogin === true){ show("mk-gate-login"); }
-          else { liberar(); }
+          if(c2.temLogin === true){ if(!sessaoValida() && $("mk-gate-forgot").style.display==="none") show("mk-gate-login"); }
+          else if(!sessaoValida()) { liberar(); }
         });
     })
-    .catch(function(){ if(!gateResolvido){ fim(); liberar(); } });
+    .catch(function(){ if(!gateResolvido){ fim(); if(!sessaoValida() && (lsGet(TRAVA_KEY)||{}).temLogin !== true) liberar(); } });
 }
 try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 /* v28: trava revalidada com o sistema aberto (1x/min + ao voltar). */
@@ -5195,11 +5207,11 @@ async function selectedPdf(){
   doc.save("cartoes-ponto-selecionados-"+range.inicio+"_"+range.fim+".pdf");
 }
 function inject(){
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v43"});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){if(h.textContent.indexOf("v4")===-1)h.textContent+=" • v44"});
   var header=document.querySelector("header");
   if(header&&!$("pt-v4-bar")){
     var bar=document.createElement("div");bar.id="pt-v4-bar";bar.className="pt-v4-bar";
-    bar.innerHTML='<span class="pt-v4-pill">v43</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
+    bar.innerHTML='<span class="pt-v4-pill">v44</span><button type="button" class="pt-v4-btn" id="pt-v4-tutorial-btn">▶ Aprenda comigo</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-employee">👤 Funcionário</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-admin">👑 Admin RH</button>'+
       '<button type="button" class="pt-v4-btn" id="pt-v4-mode-kiosk">🖥️ Quiosque</button>'+
@@ -5775,7 +5787,7 @@ function inject(){
   }
   var bar=$("pt-v4-bar");
   if(bar&&!$("pt-v6-mode-btn")){
-    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v43";
+    var pill=bar.querySelector(".pt-v4-pill");if(pill)pill.textContent="v44";
     var mb=document.createElement("button");mb.type="button";mb.className="pt-v4-btn";mb.id="pt-v6-mode-btn";mb.textContent="🔀 Modos";
     mb.onclick=function(){
       var escolha=prompt("Modo deste aparelho:\n1 = Canteiro (solo, câmera para todos)\n2 = Individual (login do funcionário, só câmera)\n3 = RH / Admin (confirmações e contatos)\nDigite 1, 2 ou 3:");
@@ -5785,7 +5797,7 @@ function inject(){
     };
     bar.appendChild(mb);
   }
-  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v43")});
+  document.querySelectorAll("#mk-gate .mk-box h1").forEach(function(h){h.textContent=h.textContent.replace(/• v[0-9]+/,"• v44")});
 }
 function renderConfirmations(){
   var box=$("pt-v6-confirmacoes");if(!box)return;
